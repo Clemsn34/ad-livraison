@@ -39,7 +39,10 @@
   .modes button { font: inherit; font-size: 14.5px; font-weight: 700; border: 0; border-radius: 9px; padding: 10px; background: transparent; color: var(--muted); }
   .modes.m5 { grid-template-columns: repeat(3, 1fr); }
   .modes.m5 button { padding: 10px 3px; font-size: 13.5px; hyphens: manual; }
-  .modes .devis { grid-column: 1 / -1; justify-self: center; min-width: 40%; }
+  .modes .devis { grid-column: span 2; }
+  .fcalc { background: #fff; border: 1.5px solid #DCE3EE; border-radius: 12px; padding: 10px 12px; margin: 8px 0; }
+  .fcalc .d { display: flex; align-items: baseline; gap: 8px; } .fcalc .d b { font-size: 19px; color: var(--navy); margin-left: auto; }
+  .fcalc .p { font-size: 13.5px; color: #374151; margin-top: 5px; border-top: 1px dashed #DCE3EE; padding-top: 5px; }
   .modes button.on { background: #fff; color: var(--navy); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
   .mat { display: flex; gap: 12px; align-items: center; background: #fff; border: 1.5px solid var(--line); border-radius: 12px; padding: 11px 12px; }
   .mat input { width: 24px; height: 24px; flex-shrink: 0; accent-color: var(--navy); }
@@ -150,8 +153,8 @@ function decouper(txt) {
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let reco = null, ecoute = false, texteBase = '';
 function ecranDictee(auto) {
-  if (MODE === 'devis' && !DEVIS_OK) { MODE = 'tache'; ls.set('dict_mode', MODE); }
-  $('main').innerHTML = '<div class="modes' + (D && D.estAD === false ? '' : ' m5') + '"><button id="mT" class="' + (MODE === 'tache' ? 'on' : '') + '">📝 Tâche</button><button id="mP" class="' + (MODE === 'pret' ? 'on' : '') + '">🔧 Prêt</button><button id="mF" class="' + (MODE === 'fiche' ? 'on' : '') + '">🔎 Fiche client</button>' + (D && D.estAD === false ? '' : '<button id="mD" class="' + (MODE === 'panne' ? 'on' : '') + '">🛠 Panne</button><button id="mI" class="' + (MODE === 'instr' ? 'on' : '') + '">🔩 Instru&shy;ments</button><button id="mR" class="' + (MODE === 'piece' ? 'on' : '') + '">⚙️ Pièces</button>' + (DEVIS_OK ? '<button id="mV" class="devis ' + (MODE === 'devis' ? 'on' : '') + '">📋 Devis</button>' : '')) + '</div>' +
+  if ((MODE === 'devis' || MODE === 'fin') && !DEVIS_OK) { MODE = 'tache'; ls.set('dict_mode', MODE); }
+  $('main').innerHTML = '<div class="modes' + (D && D.estAD === false ? '' : ' m5') + '"><button id="mT" class="' + (MODE === 'tache' ? 'on' : '') + '">📝 Tâche</button><button id="mP" class="' + (MODE === 'pret' ? 'on' : '') + '">🔧 Prêt</button><button id="mF" class="' + (MODE === 'fiche' ? 'on' : '') + '">🔎 Fiche client</button>' + (D && D.estAD === false ? '' : '<button id="mD" class="' + (MODE === 'panne' ? 'on' : '') + '">🛠 Panne</button><button id="mI" class="' + (MODE === 'instr' ? 'on' : '') + '">🔩 Instru&shy;ments</button><button id="mR" class="' + (MODE === 'piece' ? 'on' : '') + '">⚙️ Pièces</button>' + (DEVIS_OK ? '<button id="mV" class="devis ' + (MODE === 'devis' ? 'on' : '') + '">📋 Devis</button><button id="mN" class="' + (MODE === 'fin' ? 'on' : '') + '">💶 Finan&shy;cement</button>' : '')) + '</div>' +
     '<button class="mic" id="mic" aria-label="Dicter"><svg width="58" height="58" viewBox="0 0 24 24" fill="none" stroke="#E3A72F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8"/></svg></button>' +
     '<div class="etat" id="etat">' + (SR ? (MODE === 'pret' ? 'Dictez le cabinet et le matériel prêté' : MODE === 'devis' ? 'Le micro dicte la note du projet' : MODE === 'instr' ? 'Le micro dicte la panne de l\'instrument' : MODE === 'piece' ? 'Le micro dicte la nature de la panne' : MODE === 'panne' ? 'Dites la marque, le modèle et le code d\'erreur' : MODE === 'fiche' ? 'Dites le nom du cabinet' : 'Touchez le micro et dictez la tâche') : 'Dictez avec le micro du clavier') + '</div>' +
     (MODE === 'devis' ? '<div id="devis"></div>' : MODE === 'instr' ? zoneInstr() : MODE === 'piece' ? zonePiece() : MODE === 'panne' ? zonePanne() : MODE === 'fiche' ? zoneFiche() : MODE === 'pret' ? zonePret() : '<label>Tâche</label><textarea id="tx" placeholder="Ex. : Dr Marty, changer le ressort du bras de la seringue"></textarea>' +
@@ -166,6 +169,8 @@ function ecranDictee(auto) {
   if ($('mI')) $('mI').onclick = () => { MODE = 'instr'; ls.set('dict_mode', MODE); arreter(); ecranDictee(false); };
   if ($('mR')) $('mR').onclick = () => { MODE = 'piece'; ls.set('dict_mode', MODE); arreter(); ecranDictee(false); };
   if ($('mD')) $('mD').onclick = () => { MODE = 'panne'; ls.set('dict_mode', MODE); arreter(); ecranDictee(false); };
+  if ($('mN')) $('mN').onclick = () => { MODE = 'fin'; ls.set('dict_mode', MODE); arreter(); ecranDictee(false); };
+  if (MODE === 'fin') { const mo = document.querySelector('#main .modes'); $('main').innerHTML = ''; $('main').appendChild(mo); mo.insertAdjacentHTML('afterend', zoneFinCalc()); initFinCalc(); return; }
   $('mic').onclick = () => ecoute ? arreter() : demarrer();
   if (MODE === 'pret') { initPret(); if (PRE_CAB) { $('pcab').value = PRE_CAB; cabManuel = true; PRE_CAB = ''; listePret(); } return; }
   if (MODE === 'fiche') { initFiche(); return; }
@@ -224,7 +229,7 @@ function derniers() {
   $('dern').innerHTML = l.length ? '<div style="border:0;font-weight:700;color:var(--navy)">Dernières tâches dictées</div>' + l.map(x => '<div>' + esc(x.d) + ' · ' + (x.c ? '<b>' + esc(x.c) + '</b> : ' : '') + esc(x.t) + (x.p !== MOI ? ' <i>(' + esc(x.p) + ')</i>' : '') + '</div>').join('') : '';
 }
 // ----- Prêt de matériel : « Thomasset, une turbine NSK et un détartreur » -----
-let MODE = ['pret', 'fiche', 'panne', 'devis', 'instr', 'piece'].indexOf(ls.get('dict_mode')) >= 0 ? ls.get('dict_mode') : 'tache', PRETS = null, PRE_CAB = '';
+let MODE = ['pret', 'fiche', 'panne', 'devis', 'instr', 'piece', 'fin'].indexOf(ls.get('dict_mode')) >= 0 ? ls.get('dict_mode') : 'tache', PRETS = null, PRE_CAB = '';
 try { PRETS = JSON.parse(ls.get('dict_prets') || 'null'); } catch (e) {}
 function zonePret() {
   return '<label>Ce que vous avez dicté</label><textarea id="ptx" style="min-height:64px" placeholder="Ex. : Dr Marty, une turbine NSK et un détartreur"></textarea>' +
@@ -853,6 +858,44 @@ function estimationTTC() {
   return { ttc: Math.round(tot * 100) / 100, sans };
 }
 const eur = v => v.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+// ----- Calculette de financement (mode « Financement ») : montant TTC → toutes les mensualités, avec 1er loyer majoré -----
+// Même calcul que le serveur (finLoyer_) : loyer terme à échoir sur le TTC majoré (marge + commission), barème Dentaire Finance.
+function finLoyerPlm(b, M, mois, plm) {
+  if (!(M >= 1000 && M <= 500000)) return null;
+  const refi = M * (1 + (b.mrg + b.kom) / 100), refi12 = M * (1 + (b.mrg12 + b.kom) / 100), vr = M * (b.vr || 0) / 100;
+  let l = b.lignes[0]; b.lignes.forEach(x => { if (x.de <= refi) l = x; });
+  const t = l.taux[mois]; if (!(t > 0)) return null;
+  const r = t / 1200, pmt = (n, pv) => { const q = Math.pow(1 + r, n); return (pv * q - vr) * r / ((1 + r) * (q - 1)); };
+  if (!plm) return { loyer: Math.round(pmt(mois, refi12) * 100) / 100 };
+  const premier = M * plm / 100;
+  return { premier: Math.round(premier * 100) / 100, loyer: Math.round(pmt(mois - 1, (refi12 - premier) * (1 + r)) * 100) / 100 };
+}
+function zoneFinCalc() {
+  return '<label>Montant du projet TTC</label><input id="fmt" type="number" inputmode="decimal" placeholder="Ex. : 24500" value="' + esc(ls.get('dict_fin') || '') + '" style="font-size:22px">' +
+    '<div class="chips" id="fdur" style="margin-top:8px"><button data-v="regle" class="' + (ls.get('dict_findur') !== 'tout' ? 'on' : '') + '">Durées conseillées</button><button data-v="tout" class="' + (ls.get('dict_findur') === 'tout' ? 'on' : '') + '">Toutes les durées</button></div>' +
+    '<div id="fres"><p class="etat">Chargement du barème…</p></div>';
+}
+async function initFinCalc() {
+  const maj = () => {
+    const F = CAT && CAT.financement, z = $('fres'); if (!z) return;
+    if (!F) { z.innerHTML = '<p class="etat">Chargement du barème…</p>'; return; }
+    if (!F.ok) { z.innerHTML = '<p class="err">' + esc(F.message) + '</p>'; return; }
+    const M = Number(String($('fmt').value).replace(',', '.').replace(/\s/g, '')); ls.set('dict_fin', $('fmt').value);
+    if (!M) { z.innerHTML = '<p class="etat">Tapez le montant TTC : toutes les mensualités s\'affichent.</p>'; return; }
+    if (M < 1000 || M > 500000) { z.innerHTML = '<p class="err">Montant hors barème (1 000 à 500 000 € TTC).</p>'; return; }
+    const tout = ls.get('dict_findur') === 'tout', durees = tout ? (F.durees || []).slice().sort((a, b) => a - b) : (M < 10000 ? [36, 48, 60] : [60, 72, 84, 96]), plm = F.plm || [];
+    z.innerHTML = durees.map(m => {
+      const l = finLoyerPlm(F, M, m, 0); if (!l) return '';
+      return '<div class="fcalc"><div class="d"><span><b style="font-size:16px">' + m + ' mois</b> (' + (m / 12).toString().replace('.', ',') + ' ans)</span><b>' + eur(l.loyer) + '</b></div><div style="text-align:right;font-size:12px;color:#5A6880">TTC / mois, ' + m + ' loyers identiques</div>' +
+        plm.map(p => { const x = finLoyerPlm(F, M, m, p); return x ? '<div class="p">1er loyer majoré ' + String(p).replace('.', ',') + ' % : <b>' + eur(x.premier) + '</b> à la mise en place, puis <b>' + eur(x.loyer) + '</b> TTC / mois (' + (m - 1) + ' loyers)</div>' : ''; }).join('') + '</div>';
+    }).join('') + '<div class="dern" style="font-size:12px">Barème ' + esc(F.fichier || '') + (F.fin ? ' · valable jusqu\'au ' + esc(F.fin.split('-').reverse().join('/')) : '') + ' · location financière, loyers TTC (le praticien ne récupère pas la TVA)</div>';
+  };
+  $('fmt').oninput = maj;
+  $('fdur').onclick = e => { const b = e.target.closest('button'); if (!b) return; ls.set('dict_findur', b.dataset.v); document.querySelectorAll('#fdur button').forEach(x => x.classList.toggle('on', x === b)); maj(); };
+  maj();
+  try { const r = await api('proj_catalogue', {}); if (r.ok) { CAT = r; ls.set('dict_cat', JSON.stringify(r)); maj(); } else if (!CAT) { $('fres').innerHTML = '<p class="err">' + esc(r.message || 'Barème indisponible.') + '</p>'; } }
+  catch (e) { if (e.message === 'code') { ecranCode('Session expirée : entrez à nouveau votre code.'); return; } if (!CAT) $('fres').innerHTML = '<p class="err">Pas de réseau : barème indisponible.</p>'; }
+}
 function zoneFinancement() {
   const F = CAT.financement;
   if (!F) return '';
