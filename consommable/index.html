@@ -759,12 +759,46 @@
       '<a class="btn-light" style="text-decoration:none;display:inline-block" href="' + esc(p.url) + '" target="_blank">Ouvrir dans Google Drive</a></div>' +
       '<div class="meta">Dossier Drive : ' + esc(p.nom) + (p.dt ? '' : ' · pas de PDF « dossier technique » dedans') + '</div>';
   }
-  // Onglet Financement : proposition seule (montant + nom facultatif) → PDF téléchargé
+  // Onglet Financement : montant TTC → toutes les mensualités à l'écran (loyers identiques et 1er loyer majoré), puis PDF / envoi par e-mail
+  // Même calcul que le serveur (finLoyer_) avec le barème Dentaire Finance (lu via proj_catalogue, gardé sur l'appareil)
+  let FINB = null; try { FINB = JSON.parse(localStorage.getItem('ag_finb') || 'null'); } catch (e) {}
+  function finLoyerPlm(b, M, mois, plm) {
+    if (!(M >= 1000 && M <= 500000)) return null;
+    const refi = M * (1 + (b.mrg + b.kom) / 100), refi12 = M * (1 + (b.mrg12 + b.kom) / 100), vr = M * (b.vr || 0) / 100;
+    let l = b.lignes[0]; b.lignes.forEach(x => { if (x.de <= refi) l = x; });
+    const t = l.taux[mois]; if (!(t > 0)) return null;
+    const r = t / 1200, pmt = (n, pv) => { const q = Math.pow(1 + r, n); return (pv * q - vr) * r / ((1 + r) * (q - 1)); };
+    if (!plm) return { loyer: Math.round(pmt(mois, refi12) * 100) / 100 };
+    const premier = M * plm / 100;
+    return { premier: Math.round(premier * 100) / 100, loyer: Math.round(pmt(mois - 1, (refi12 - premier) * (1 + r)) * 100) / 100 };
+  }
   function vueFinancement() {
-    document.getElementById('main').innerHTML = '<h2>Financement</h2><p class="sub">Indiquez le montant TTC : la proposition Dentaire Finance (loyers identiques et 1er loyer majoré) sort en PDF aux couleurs d\'Alternative Dentaire. Pour la ranger dans le dossier d\'un praticien, passez plutôt par sa fiche client.</p>' +
-      '<div class="card"><div class="g2"><div><label>Montant du projet TTC</label><input id="fsM" type="number" inputmode="decimal" placeholder="Ex. : 24500"></div><div><label>Nom sur la proposition (facultatif)</label><input id="fsN" placeholder="Ex. : Dr Martin"></div></div>' +
+    let dur = 'regle'; try { dur = localStorage.getItem('ag_findur') || 'regle'; } catch (e) {}
+    document.getElementById('main').innerHTML = '<h2>Financement</h2><p class="sub">Tapez le montant TTC : toutes les mensualités s\'affichent (loyers identiques et 1er loyer majoré). Vous pouvez ensuite envoyer la proposition au praticien en PDF aux couleurs d\'Alternative Dentaire. Pour la ranger dans le dossier d\'un praticien, passez plutôt par sa fiche client.</p>' +
+      '<div class="card"><div class="g2"><div><label>Montant du projet TTC</label><input id="fsM" type="number" inputmode="decimal" placeholder="Ex. : 24500" style="font-size:20px" oninput="finCalc()"></div><div><label>Nom sur la proposition (facultatif)</label><input id="fsN" placeholder="Ex. : Dr Martin"></div></div>' +
+      '<div class="toolbar" style="margin-top:8px" id="fsDur"><button class="' + (dur !== 'tout' ? 'btn' : 'btn-light') + '" data-v="regle">Durées conseillées</button><button class="' + (dur === 'tout' ? 'btn' : 'btn-light') + '" data-v="tout">Toutes les durées</button></div>' +
+      '<div id="fsCalc"></div>' +
       '<label>E-mail du praticien (pour lui envoyer)</label><input id="fsMail" type="email" placeholder="praticien@exemple.fr">' +
       '<p class="err" id="fsE"></p><div class="toolbar"><button class="btn" onclick="finSimple(this, true)">✉ Envoyer par e-mail</button><button class="btn-light" onclick="finSimple(this, false)">📄 Créer le PDF seulement</button></div><div id="fsR"></div></div>';
+    document.getElementById('fsDur').onclick = e => { const b = e.target.closest('button'); if (!b) return; try { localStorage.setItem('ag_findur', b.dataset.v); } catch (x) {} document.querySelectorAll('#fsDur button').forEach(x => x.className = x === b ? 'btn' : 'btn-light'); finCalc(); };
+    finCalc();
+    api('proj_catalogue').then(r => { if (r && r.financement) { FINB = r.financement; try { localStorage.setItem('ag_finb', JSON.stringify(FINB)); } catch (e) {} finCalc(); } }).catch(() => {});
+  }
+  function finCalc() {
+    const z = document.getElementById('fsCalc'); if (!z) return;
+    const F = FINB, M = Number(String(document.getElementById('fsM').value).replace(',', '.').replace(/\s/g, ''));
+    const eu = v => v.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+    if (!F) { z.innerHTML = '<div class="meta" style="margin-top:8px">Chargement du barème…</div>'; return; }
+    if (!F.ok) { z.innerHTML = '<p class="err">' + esc(F.message) + '</p>'; return; }
+    if (!M) { z.innerHTML = '<div class="meta" style="margin-top:8px">Barème ' + esc(F.fichier || '') + (F.fin ? ' · valable jusqu\'au ' + esc(F.fin.split('-').reverse().join('/')) : '') + '</div>'; return; }
+    if (M < 1000 || M > 500000) { z.innerHTML = '<p class="err">Montant hors barème (1 000 à 500 000 € TTC).</p>'; return; }
+    let dur = 'regle'; try { dur = localStorage.getItem('ag_findur') || 'regle'; } catch (e) {}
+    const durees = dur === 'tout' ? (F.durees || []).slice().sort((a, b) => a - b) : (M < 10000 ? [36, 48, 60] : [60, 72, 84, 96]), plm = F.plm || [];
+    z.innerHTML = '<div style="overflow-x:auto;margin-top:10px"><table style="width:100%;border-collapse:collapse;font-size:14px"><tr style="background:var(--navy);color:#fff"><th style="padding:7px 8px;text-align:left">Durée</th><th style="padding:7px 8px;text-align:right">Loyers identiques</th>' +
+      plm.map(p => '<th style="padding:7px 8px;text-align:right">1er loyer majoré ' + String(p).replace('.', ',') + ' %<br><span style="font-weight:normal;font-size:12px">1er loyer : ' + eu(Math.round(M * p) / 100) + '</span></th>').join('') + '</tr>' +
+      durees.map((m, i) => { const l = finLoyerPlm(F, M, m, 0); if (!l) return ''; return '<tr style="background:' + (i % 2 ? '#F5F7FB' : '#fff') + '"><td style="padding:7px 8px;border-bottom:1px solid var(--line)"><b>' + m + ' mois</b><br><span class="meta">' + String(m / 12).replace('.', ',') + ' ans</span></td><td style="padding:7px 8px;text-align:right;border-bottom:1px solid var(--line)"><b style="color:var(--navy);font-size:16px">' + eu(l.loyer) + '</b><br><span class="meta">× ' + m + '</span></td>' +
+        plm.map(p => { const x = finLoyerPlm(F, M, m, p); return '<td style="padding:7px 8px;text-align:right;border-bottom:1px solid var(--line)">' + (x ? '<b>' + eu(x.loyer) + '</b><br><span class="meta">× ' + (m - 1) + ' après le 1er</span>' : '–') + '</td>'; }).join('') + '</tr>'; }).join('') + '</table></div>' +
+      '<div class="meta">Loyers TTC par mois (location financière, le praticien ne récupère pas la TVA) · barème ' + esc(F.fichier || '') + (F.fin ? ' valable jusqu\'au ' + esc(F.fin.split('-').reverse().join('/')) : '') + '</div>';
   }
   async function finSimple(b, envoyer) {
     const mt = Number(String(document.getElementById('fsM').value).replace(',', '.')), e = document.getElementById('fsE'), out = document.getElementById('fsR'), mail = document.getElementById('fsMail').value.trim();
