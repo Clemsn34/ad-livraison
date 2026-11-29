@@ -1553,7 +1553,7 @@
     const d = await api('revisions');
     if (!d.ok) { main.innerHTML = '<div class="vide">' + esc(d.message) + '</div>'; return; }
     const l = d.revisions.filter(r => filtreRev === 'tout' || r.jours <= 60);
-    main.innerHTML = '<h2>Révisions annuelles</h2><p class="sub">Les appareils sous contrat d\'entretien, et ceux sans contrat dont la révision est à proposer (badge orange). Notez chaque appel ou e-mail au cabinet avec « + suivi » (réponse, RDV). Après l\'entretien, cochez « Révision faite » : le compteur repart pour un an et le praticien voit sa nouvelle date dans Mon Cabinet AD.</p>' +
+    main.innerHTML = '<div id="ctrBloc"></div><h2>Révisions annuelles</h2><p class="sub">Les appareils sous contrat d\'entretien, et ceux sans contrat dont la révision est à proposer (badge orange). Notez chaque appel ou e-mail au cabinet avec « + suivi » (réponse, RDV). Après l\'entretien, cochez « Révision faite » : le compteur repart pour un an et le praticien voit sa nouvelle date dans Mon Cabinet AD.</p>' +
       '<div class="toolbar"><select onchange="filtreRev=this.value;vueRevs()"><option value="proches">En retard et dans les 60 jours</option><option value="tout"' + (filtreRev === 'tout' ? ' selected' : '') + '>Tous les appareils sous contrat</option></select></div>' +
       (l.length ? l.map(r => '<div class="card row"><div style="flex:1"><b style="color:var(--navy)">' + esc(r.cabinet) + '</b> · ' + esc(r.appareil) + (r.modele ? ' · ' + esc(r.modele) : '') + (r.sansContrat ? ' <span class="bdg o">Sans contrat : à proposer</span>' : '') +
         '<div class="meta">' + (r.repere ? '<b style="color:var(--text)">' + esc(r.repere) + '</b> · ' : '') + (r.serie ? 'N° de série ' + esc(r.serie) + ' · ' : '') + 'Dernière révision : ' + esc(r.derniere || 'jamais') +
@@ -1562,6 +1562,65 @@
         '<label style="margin:0;display:flex;gap:8px;align-items:center;font-size:14px;cursor:pointer;border:1.5px solid var(--line);border-radius:10px;padding:9px 12px">' +
         '<input type="checkbox" style="width:20px;height:20px;accent-color:var(--navy)" onchange="revFaite(this,' + r.ligne + ',\'' + esc(r.cabId) + '\')"> Révision faite</label></div>').join('')
         : '<div class="vide">Aucune révision à prévoir dans les 60 jours.</div>');
+    chargerContrats();
+  }
+  // ---------------- Contrats d'entretien à proposer (un an avant la révision) ----------------
+  // Proposition envoyée au praticien depuis l'appli (PDF + CG + mandat SEPA) ; devis Extrabat créé seulement quand il valide.
+  let CTR = null, ctrOuvert = '', ctrFiltre = 'encours';
+  async function chargerContrats() {
+    const b = document.getElementById('ctrBloc'); if (!b) return;
+    let d; try { d = await api('ctr_liste'); } catch (e) { return; }
+    if (!d.ok) { b.innerHTML = ''; return; }
+    CTR = d; dessinerContrats();
+  }
+  function dessinerContrats() {
+    const b = document.getElementById('ctrBloc'); if (!b || !CTR) return;
+    const ger = D.moi && D.moi.role === 'Gérant', tout = CTR.propositions, l = tout.filter(p => ctrFiltre === 'tout' || p.statut === 'À envoyer' || p.statut === 'Envoyée');
+    const nb = s => tout.filter(p => p.statut === s).length, cls = { 'À envoyer': 'o', 'Envoyée': 't', 'Validée': 'v', 'Refusée': 'r' };
+    if (!tout.length) { b.innerHTML = ''; return; }
+    b.innerHTML = '<h2>Contrats d\'entretien à proposer</h2><p class="sub">Un an avant la révision : la proposition part au praticien depuis ici (PDF aux couleurs AD' + (CTR.docs.length ? ' + ' + CTR.docs.map(esc).join(' + ') : '') + '). Quand il accepte, « Validé » crée le devis dans Extrabat.' +
+      (CTR.docs.length < 2 ? ' <b style="color:#8A5A00">Conditions générales et/ou mandat SEPA introuvables dans le Drive : ils ne seront pas joints.</b>' : '') + '</p>' +
+      '<div class="toolbar"><span class="bdg o">À envoyer : ' + nb('À envoyer') + '</span><span class="bdg t">Envoyées : ' + nb('Envoyée') + '</span><span class="bdg v">Validées : ' + nb('Validée') + '</span>' +
+      '<select onchange="ctrFiltre=this.value;dessinerContrats()"><option value="encours">À envoyer et envoyées</option><option value="tout"' + (ctrFiltre === 'tout' ? ' selected' : '') + '>Toutes</option></select></div>' +
+      l.map(p => {
+        const o = ctrOuvert === p.n;
+        let h = '<div class="card"><div class="row"><div style="flex:1"><b style="color:var(--navy)">' + esc(p.cabinet) + '</b> <span class="bdg ' + (cls[p.statut] || '') + '">' + esc(p.statut) + (p.statut === 'Envoyée' ? ' le ' + esc(p.envoyee) + ' (v' + p.version + ')' : p.statut === 'Validée' ? ' le ' + esc(p.validee) : '') + '</span>' +
+          '<div class="meta">Révision le ' + esc(p.revision) + ' · ' + p.items.length + ' appareil' + (p.items.length > 1 ? 's' : '') + (p.zone ? ' · ' + esc(p.zone.code) + ' (' + p.zone.km + ' km)' : ' · déplacement non compté') + ' · <b style="color:var(--text)">' + euro(p.total) + ' / an, soit ' + euro(p.mens) + ' / mois</b>' + (p.devis ? ' · Extrabat ' + esc(p.devis) : '') + '</div></div>' +
+          '<button class="btn-light" onclick="ctrOuvert=ctrOuvert===\'' + p.n + '\'?\'\':\'' + p.n + '\';dessinerContrats()">' + (o ? 'Fermer' : 'Voir') + '</button></div>';
+        if (o) {
+          h += '<div class="meta" style="margin-top:8px">' + p.items.map(x => '<div style="margin-top:6px"><b style="color:var(--text)">' + esc(x.modele || x.appareil) + '</b>' + (x.repere ? ' · ' + esc(x.repere) : '') + (x.serie ? ' · N° ' + esc(x.serie) : '') + ' · ' + (x.prix ? euro(x.prix) : 'sans prix') +
+            (x.pieces.length ? '<br>Comprend : ' + x.pieces.map(c => (c.q > 1 ? c.q + ' × ' : '') + esc(c.d)).join(' · ') : '<br><i>Pas de nomenclature dans Extrabat pour cette révision</i>') + '</div>').join('') +
+            (p.zone ? '<div style="margin-top:6px"><b style="color:var(--text)">' + esc(p.zone.lib) + '</b> · ' + euro(Math.round(p.zone.ht * 120) / 100) + '</div>' : '') + '</div>';
+          if (ger && (p.statut === 'À envoyer' || p.statut === 'Envoyée')) {
+            const msg = 'Bonjour Docteur,\n\nLa révision annuelle de votre matériel est prévue le ' + p.revision + '. Pour qu\'elle soit réglée sans surprise le moment venu, nous vous proposons notre contrat d\'entretien : ' + euro(p.mens) + ' TTC par mois, prélevés pendant 12 mois, pièces d\'usure, main-d\'œuvre et déplacement compris.\n\nVous trouverez ci-joint le détail de la révision de chaque appareil' + (CTR.docs.length ? ', les conditions générales et le mandat de prélèvement SEPA' : '') + '. Pour valider, il suffit de nous retourner la proposition signée, le RIB du cabinet, le mandat SEPA signé et les conditions générales signées.\n\nJe reste à votre disposition pour en parler.\n\nBien cordialement,';
+            h += '<div style="margin-top:10px;border-top:1px solid var(--line);padding-top:8px"><label>E-mail du praticien</label><input id="ctE" type="email" value="' + esc(p.email) + '" placeholder="E-mail absent d\'Extrabat : le saisir">' +
+              '<label>Objet</label><input id="ctS" value="Contrat d\'entretien de votre matériel – Alternative Dentaire"><label>Message</label><textarea id="ctM" rows="9">' + esc(msg) + '</textarea>' +
+              '<div class="toolbar" style="margin-top:6px"><button class="btn" onclick="ctrEnvoyer(this,\'' + p.n + '\')">' + (p.statut === 'Envoyée' ? 'Renvoyer (v' + (p.version + 1) + ')' : 'Envoyer au praticien') + '</button>' +
+              '<button class="btn-light" onclick="ctrValider(this,\'' + p.n + '\')">✓ Validé → devis Extrabat</button><button class="btn-light" onclick="ctrRefuser(this,\'' + p.n + '\')">Refusé</button></div></div>';
+          }
+        }
+        return h + '</div>';
+      }).join('');
+  }
+  const euro = v => (Math.round(v * 100) / 100).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' €';
+  async function ctrEnvoyer(b, n) {
+    const v = id => document.getElementById(id).value.trim();
+    if (!confirm('Envoyer la proposition au praticien (' + v('ctE') + ') ?')) return;
+    b.disabled = true; b.textContent = 'Envoi…';
+    const r = await api('ctr_envoyer', { n, email: v('ctE'), sujet: v('ctS'), message: v('ctM') });
+    if (!r.ok) { b.disabled = false; b.textContent = 'Envoyer au praticien'; alert(r.message); return; }
+    alert('Proposition envoyée (' + r.version + ') avec : ' + r.pj.join(', ') + '. Copie dans ta boîte.'); ctrOuvert = ''; chargerContrats();
+  }
+  async function ctrValider(b, n) {
+    if (!confirm('Le praticien a validé ? Le devis sera créé dans Extrabat et une tâche « RIB, mandat SEPA, prélèvements » sera ajoutée.')) return;
+    b.disabled = true; const r = await api('ctr_valider', { n });
+    if (!r.ok) { b.disabled = false; alert(r.message); return; }
+    alert('Devis ' + r.devis + (r.existait ? ' déjà présent dans Extrabat.' : ' créé dans Extrabat (brouillon).')); ctrOuvert = ''; chargerContrats();
+  }
+  async function ctrRefuser(b, n) {
+    const note = prompt('Refusé : une raison à noter ? (facultatif)'); if (note === null) return;
+    b.disabled = true; const r = await api('ctr_refuser', { n, note });
+    if (!r.ok) { b.disabled = false; alert(r.message); return; } ctrOuvert = ''; chargerContrats();
   }
   let svOuvert = '';
   function suiviRev(d, r) {
