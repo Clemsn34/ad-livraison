@@ -293,10 +293,14 @@
     }
     const enCours = D.installations.filter(i => i.statut === 'Planifiée'), faites = D.installations.filter(i => i.statut === 'Réalisée');
     // Chantiers en cours : installations planifiées + dossiers praticiens avec un dossier technique (« Dossiers techniciens »)
-    const dosEC = CH && CH.praticiens && CH.praticiens.ok ? CH.praticiens.libres.filter(d => d.enCours).sort((a, b) => a.nom.localeCompare(b.nom, 'fr')) : [];
+    // (un dossier qui a déjà son installation n'est pas affiché en double)
+    const nIns = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/^dr\.?\s+/, '').replace(/[^a-z0-9]/g, '');
+    const dejaIns = new Set(D.installations.filter(i => i.statut !== 'Annulée').map(i => nIns(i.cabinet)));
+    const dosEC = CH && CH.praticiens && CH.praticiens.ok ? CH.praticiens.libres.filter(d => d.enCours && !dejaIns.has(nIns(d.nom))).sort((a, b) => a.nom.localeCompare(b.nom, 'fr')) : [];
     h += '<div class="sec grp">En cours et à venir <em>' + (enCours.length + dosEC.length) + '</em></div>' + enCours.map(carteInstall).join('') +
       dosEC.map(d => '<div class="card"><div class="row" style="flex-wrap:wrap"><div style="flex:1;min-width:180px"><b style="color:var(--navy);font-size:15px">' + esc(d.nom) + '</b><div class="meta">Dossier technique du ' + esc(d.dt.date) + '</div></div>' +
-        '<button class="btn" onclick="pratOuvrir(this,\'' + esc(d.dt.id) + '\')">📄 Dossier technique' + mo(d.dt.taille) + '</button><button class="btn-light" onclick="pratDossier(\'' + esc(d.id) + '\')">📁 Dossier</button></div></div>').join('') +
+        '<button class="btn" onclick="pratOuvrir(this,\'' + esc(d.dt.id) + '\')">📄 Dossier technique' + mo(d.dt.taille) + '</button><button class="btn-light" onclick="pratDossier(\'' + esc(d.id) + '\')">📁 Dossier</button>' +
+        '<button class="btn-light" data-nom="' + esc(d.nom) + '" onclick="blDepuisDossier(this)">📦 Bon de livraison</button></div></div>').join('') +
       (!enCours.length && !dosEC.length ? '<div class="vide">' + (D.chantiers && !CH ? 'Chargement…' : 'Aucune installation en cours.') + '</div>' : '');
     h += '<div class="sec grp">Praticiens installés <em id="nbFaites"></em></div>' +
       '<div class="toolbar"><input id="ifQ" placeholder="Rechercher un praticien, un cabinet, une ville…" style="flex:1;min-width:200px" value="' + esc(ifFiltre) + '" oninput="ifFiltre=this.value;listeFaites()"></div><div id="lFaites"></div>';
@@ -596,6 +600,15 @@
     const r = await api('installation_creer', { cabinet: nom, cabId: cab ? cab.id : '', praticien: v('niP'), date: v('niD'), materiel: mat, financement: v('niF'), organisme: v('niO'), notes: v('niN') });
     if (!r.ok) { b.disabled = false; b.textContent = 'Créer l\'installation et les tâches'; err.textContent = r.message; return; }
     formInstall = false; CH = null; await charger(); alert('Installation ' + r.n + ' créée avec ' + r.taches + ' tâche(s).');
+    if (blApres) { blApres = false; blBasculer(r.n); }
+  }
+  // Bon de livraison depuis une carte de chantier (dossier Drive) : formulaire d'installation prérempli (cabinet, date du jour),
+  // on coche le matériel (tâches automatiques), puis la fiche à cocher s'ouvre toute seule
+  let blApres = false;
+  function blDepuisDossier(b) {
+    const nom = b.dataset.nom, auj = new Date(), iso = auj.getFullYear() + '-' + String(auj.getMonth() + 1).padStart(2, '0') + '-' + String(auj.getDate()).padStart(2, '0');
+    formInstall = true; blApres = true; afficher();
+    setTimeout(() => { const c = document.getElementById('niC'), d = document.getElementById('niD'), n = document.getElementById('niN'); if (c) c.value = nom; if (d) d.value = iso; if (n && !n.value) n.value = 'Bon de livraison du chantier'; const e = document.getElementById('niErr'); if (e) e.textContent = 'Vérifiez la date, cochez le matériel puis « Créer » : le bon de livraison s\'ouvrira tout seul.'; window.scrollTo(0, 0); }, 60);
   }
   async function majInstall(n, data) { const r = await api('installation_maj', Object.assign({ n }, data)); if (r.ok) { CH = null; await charger(); } }
 
