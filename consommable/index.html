@@ -792,7 +792,7 @@
       '<div class="toolbar" style="margin-top:8px" id="fsDur"><button class="' + (dur !== 'tout' ? 'btn' : 'btn-light') + '" data-v="regle">Durées conseillées</button><button class="' + (dur === 'tout' ? 'btn' : 'btn-light') + '" data-v="tout">Toutes les durées</button></div>' +
       '<div id="fsCalc"></div>' +
       '<label>E-mail du praticien (pour lui envoyer)</label><input id="fsMail" type="email" placeholder="praticien@exemple.fr">' +
-      '<p class="err" id="fsE"></p><div class="toolbar"><button class="btn" onclick="finSimple(this, true)">✉ Envoyer par e-mail</button><button class="btn-light" onclick="finSimple(this, false)">📄 Créer le PDF seulement</button></div><div id="fsR"></div></div>';
+      '<div class="meta" id="fsQuoi"></div><p class="err" id="fsE"></p><div class="toolbar"><button class="btn" onclick="finSimple(this, true)">✉ Envoyer par e-mail</button><button class="btn-light" onclick="finSimple(this, false)">📄 Créer le PDF seulement</button></div><div id="fsR"></div></div>';
     document.getElementById('fsDur').onclick = e => { const b = e.target.closest('button'); if (!b) return; try { localStorage.setItem('ag_findur', b.dataset.v); } catch (x) {} document.querySelectorAll('#fsDur button').forEach(x => x.className = x === b ? 'btn' : 'btn-light'); finCalc(); };
     finCalc();
     api('proj_catalogue').then(r => { if (r && r.financement) { FINB = r.financement; try { localStorage.setItem('ag_finb', JSON.stringify(FINB)); } catch (e) {} finCalc(); } }).catch(() => {});
@@ -806,6 +806,7 @@
     if (!M) { z.innerHTML = '<div class="meta" style="margin-top:8px">Barème ' + esc(F.fichier || '') + (F.fin ? ' · valable jusqu\'au ' + esc(F.fin.split('-').reverse().join('/')) : '') + '</div>'; return; }
     if (M < 1000 || M > 500000) { z.innerHTML = '<p class="err">Montant hors barème (1 000 à 500 000 € TTC).</p>'; return; }
     let dur = 'regle'; try { dur = localStorage.getItem('ag_findur') || 'regle'; } catch (e) {}
+    const q = document.getElementById('fsQuoi'); if (q) q.innerHTML = 'La proposition envoyée contiendra <b>' + (dur === 'tout' ? 'toutes les durées (1 à 8 ans)' : 'les durées conseillées') + '</b> : changez avec les boutons au-dessus du tableau.';
     const durees = dur === 'tout' ? (F.durees || []).slice().sort((a, b) => a - b) : (M < 10000 ? [36, 48, 60] : [60, 72, 84, 96]), plm = F.plm || [];
     z.innerHTML = '<div style="overflow-x:auto;margin-top:10px"><table style="width:100%;border-collapse:collapse;font-size:14px"><tr style="background:var(--navy);color:#fff"><th style="padding:7px 8px;text-align:left">Durée</th><th style="padding:7px 8px;text-align:right">Loyers identiques</th>' +
       plm.map(p => '<th style="padding:7px 8px;text-align:right">1er loyer majoré ' + String(p).replace('.', ',') + ' %<br><span style="font-weight:normal;font-size:12px">1er loyer : ' + eu(Math.round(M * p) / 100) + '</span></th>').join('') + '</tr>' +
@@ -818,7 +819,8 @@
     e.textContent = ''; if (!(mt >= 1000 && mt <= 500000)) { e.textContent = 'Montant TTC entre 1 000 et 500 000 €.'; return; }
     if (envoyer && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)) { e.textContent = 'Indiquez l\'e-mail du praticien.'; return; }
     const t = b.textContent; b.disabled = true; b.textContent = envoyer ? 'Envoi…' : 'Création…';
-    let r; try { r = await api('fin_simple', { montant: mt, nom: document.getElementById('fsN').value.trim(), email: envoyer ? mail : '' }); } catch (x) { r = { ok: false, message: 'Connexion impossible.' }; }
+    let dur = 'regle'; try { dur = localStorage.getItem('ag_findur') || 'regle'; } catch (x) {}
+    let r; try { r = await api('fin_simple', { montant: mt, nom: document.getElementById('fsN').value.trim(), email: envoyer ? mail : '', durees: dur }); } catch (x) { r = { ok: false, message: 'Connexion impossible.' }; }
     b.disabled = false; b.textContent = t;
     if (!r.ok) { e.textContent = r.message; return; }
     const bin = Uint8Array.from(atob(r.base64), c => c.charCodeAt(0)), url = URL.createObjectURL(new Blob([bin], { type: 'application/pdf' }));
@@ -836,7 +838,7 @@
     if (!(mt >= 1000 && mt <= 500000)) { out.innerHTML = '<p class="err">Montant TTC entre 1 000 et 500 000 €.</p>'; return; }
     if (envoyer && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)) { out.innerHTML = '<p class="err">Indiquez l\'e-mail du praticien.</p>'; return; }
     b.disabled = true; out.innerHTML = '<div class="meta">' + (envoyer ? 'Création et envoi…' : 'Création de la proposition…') + '</div>';
-    let r; try { r = await api('fin_proposition', { cabId: z.dataset.id, cabinet: z.dataset.nom, contact: z.dataset.contact, ville: z.dataset.ville, montant: mt, email: envoyer ? mail : '' }); } catch (e) { r = { ok: false, message: 'Connexion impossible.' }; }
+    let r; try { r = await api('fin_proposition', { cabId: z.dataset.id, cabinet: z.dataset.nom, contact: z.dataset.contact, ville: z.dataset.ville, montant: mt, email: envoyer ? mail : '', durees: (document.getElementById('finDur') || {}).value || 'regle' }); } catch (e) { r = { ok: false, message: 'Connexion impossible.' }; }
     b.disabled = false;
     if (!r.ok) { out.innerHTML = '<p class="err">' + esc(r.message) + '</p>'; return; }
     const eu = v => v.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
@@ -1104,7 +1106,7 @@
           (D.estAD ? '<div class="sec" style="margin-top:10px">En cours pour ce cabinet</div><div id="cabEnCours" data-id="' + esc(c.id) + '" data-nom="' + esc(c.nom) + '"><div class="meta">Chargement…</div></div>' : '') +
           (c.notes ? '<div class="sec" style="margin-top:10px">Notes</div><div class="meta">' + esc(c.notes) + '</div>' : '') +
           (D.chantiers ? '<div class="sec" style="margin-top:10px">Dossier technique et Drive du praticien</div><div id="cabPrat" data-id="' + esc(c.id) + '" data-nom="' + esc(c.nom) + '" data-contact="' + esc((c.personnes[0] || {}).nom || '') + '"><div class="meta">Chargement…</div></div>' : '') +
-          (D.chantiers ? '<div class="sec" style="margin-top:10px">Financement</div><div id="cabFin" data-id="' + esc(c.id) + '" data-nom="' + esc(c.nom) + '" data-contact="' + esc((c.personnes[0] || {}).nom || '') + '" data-ville="' + esc(c.ville || '') + '"><div class="toolbar"><input id="finMt" type="number" inputmode="decimal" placeholder="Montant du projet TTC" style="max-width:220px" onclick="event.stopPropagation()"><input id="finMail" type="email" placeholder="E-mail du praticien" value="' + esc(c.email || '') + '" style="max-width:260px" onclick="event.stopPropagation()"></div><div class="toolbar"><button class="btn" onclick="event.stopPropagation();finProposition(this, true)">✉ Créer et envoyer par e-mail</button><button class="btn-light" onclick="event.stopPropagation();finProposition(this, false)">💶 Créer seulement</button></div><div id="finRes"></div></div>' : '') +
+          (D.chantiers ? '<div class="sec" style="margin-top:10px">Financement</div><div id="cabFin" data-id="' + esc(c.id) + '" data-nom="' + esc(c.nom) + '" data-contact="' + esc((c.personnes[0] || {}).nom || '') + '" data-ville="' + esc(c.ville || '') + '"><div class="toolbar"><input id="finMt" type="number" inputmode="decimal" placeholder="Montant du projet TTC" style="max-width:220px" onclick="event.stopPropagation()"><input id="finMail" type="email" placeholder="E-mail du praticien" value="' + esc(c.email || '') + '" style="max-width:260px" onclick="event.stopPropagation()"><select id="finDur" style="max-width:300px" onclick="event.stopPropagation()"><option value="regle">Durées conseillées (3 à 5 ans, 5 à 8 ans dès 10 000 €)</option><option value="tout">Toutes les durées (1 à 8 ans)</option></select></div><div class="toolbar"><button class="btn" onclick="event.stopPropagation();finProposition(this, true)">✉ Créer et envoyer par e-mail</button><button class="btn-light" onclick="event.stopPropagation();finProposition(this, false)">💶 Créer seulement</button></div><div id="finRes"></div></div>' : '') +
           (D.extrabat ? '<div class="sec" style="margin-top:10px">Extrabat</div><div id="cabExb" data-id="' + esc(c.id) + '" data-nom="' + esc(c.nom) + '" data-adr="' + esc(c.adresse || '') + '" data-cp="' + esc(c.cp || '') + '" data-ville="' + esc(c.ville || '') + '" data-tel="' + esc(c.tel || '') + '" data-email="' + esc(c.email || '') + '"><button class="btn-light" onclick="event.stopPropagation();chargerExb()">🔗 Voir dans Extrabat</button></div>' : '') +
           '<div class="sec" style="margin-top:10px">Documents du cabinet</div><div id="cabDocs" data-id="' + esc(c.id) + '" data-nom="' + esc(c.nom) + '"><div class="meta">Chargement…</div></div>' + '</div>' : '') + '</div>';
     }).join('') + (l.length > 150 ? '<div class="vide">' + (l.length - 150) + ' autres : affinez la recherche.</div>' : '') + (!l.length ? '<div class="vide">Aucun cabinet trouvé.</div>' : '');
