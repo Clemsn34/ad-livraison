@@ -1,6 +1,6 @@
 // Coquille de l'appli gardée sur le téléphone (jamais les données ni les appels au serveur)
 // Page de l'appli : toujours la dernière version en ligne (copie gardée seulement si pas de réseau)
-const CACHE = 'ad-consommable-v23';
+const CACHE = 'ad-consommable-v24';
 const FICHIERS = ['./', 'index.html', 'logo.png', 'manifest.json'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(FICHIERS.map(f => new Request(f, { cache: 'reload' }))).catch(() => {}))); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== CACHE).map(x => caches.delete(x)))).then(() => self.clients.claim())); });
@@ -9,7 +9,7 @@ self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || u.origin !== location.origin) return;
   const page = e.request.mode === 'navigate' || /\/(index\.html)?$/.test(u.pathname);
   if (page) {
-    e.respondWith(fetch(e.request, { cache: 'no-store' }).then(n => { if (n && n.ok) caches.open(CACHE).then(c => c.put('index.html', n.clone())); return n; })
+    e.respondWith(fetch(e.request, { cache: 'no-store' }).then(n => { if (n && n.ok) { const cl = n.clone(); caches.open(CACHE).then(c => c.put('index.html', cl)); } return n; })
       .catch(() => caches.open(CACHE).then(c => c.match('index.html'))));
     return;
   }
