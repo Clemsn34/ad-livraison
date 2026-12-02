@@ -101,7 +101,19 @@
     if (!b) { b = document.createElement('div'); b.id = 'majBand'; b.style.cssText = 'position:fixed;bottom:12px;left:50%;transform:translateX(-50%);background:var(--navy);color:#fff;padding:6px 14px;border-radius:20px;font-size:12px;z-index:50;box-shadow:0 2px 8px rgba(0,0,0,.25)'; b.textContent = 'Mise à jour…'; document.body.appendChild(b); }
     b.style.display = on ? 'block' : 'none';
   }
+  // Lectures préchargées en arrière-plan après l'ouverture : l'onglet s'affiche tout de suite (3 min max)
+  const PREF = {};
+  function precharger() {
+    if (!D) return;
+    const carte = { clients: 'clients', installs: 'chantiers', prets: 'prets', atelier: 'atelier', revs: 'revisions', conso: 'conso', demandes: 'demandes', docs: 'docs_societe', devis: 'devis_init' };
+    const vus = [...document.querySelectorAll('#nav button')].map(b => (b.getAttribute('onclick') || '').replace(/^aller\('|'\)$/g, ''));
+    const ops = vus.map(o => carte[o]).filter(Boolean);
+    let i = 0;
+    const suivant = () => { const op = ops[i++]; if (!op) return; if (!PREF[op]) { const p = api(op).catch(() => null); PREF[op] = { p, t: Date.now() }; p.then(() => setTimeout(suivant, 150)); } else suivant(); };
+    setTimeout(suivant, 400);
+  }
   async function api(op, data) {
+    if (!data && PREF[op]) { const x = PREF[op]; delete PREF[op]; if (Date.now() - x.t < 180000) { const r = await x.p; if (r && r.ok) return r; } }
     const r = await fetch(EXEC, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ action: 'agence', token: TOKEN, op, qui: QUI }, data || {})) });
     const j = await r.json();
     if (j.expire) {
@@ -149,8 +161,9 @@
     if (D.partage && D.partage.indexOf(QUI) < 0) { choisirQui(); return; }
     // Ne pas effacer une saisie en cours : on rafraîchit seulement si rien n'est en train d'être tapé
     const a = document.activeElement;
-    if (dejaAffiche && a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
+    if (dejaAffiche && a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) { precharger(); return; }
     afficher();
+    precharger();
   }
   // Compte partagé (ex. : consommable@) : chacun choisit son prénom une fois sur son ordinateur
   function choisirQui() {
@@ -191,7 +204,12 @@
     const rq = document.getElementById('rechQ'); if (rq && document.activeElement !== rq) rq.value = RQ;
     ({ recherche: vueRecherche, taches: vueTaches, clients: vueClients, installs: vueInstalls, conso: vueConso, demandes: vueDemandes, orga: vueOrga, docs: vueDocs, revs: vueRevs, chantiers: vueChantiers, devis: vueDevis, prets: vuePrets, atelier: vueAtelier, instr: vueInstr, pieces: vuePieces, publier: vuePublier, aide: vueAide, doctech: vueDocTech, prospects: vueProspects, financement: vueFinancement })[onglet]();
   }
-  function aller(o) { onglet = o; PD = []; facVue = false; afficher(); }
+  function aller(o) {
+    onglet = o; PD = []; facVue = false;
+    // Nouvelle zone d'affichage : un onglet encore en chargement écrit dans l'ancienne (invisible) au lieu d'écraser celui-ci
+    const old = document.getElementById('main'), nm = old.cloneNode(false); old.replaceWith(nm);
+    afficher();
+  }
 
   // ---------------- Tâches ----------------
   function vueTaches() {
@@ -1204,7 +1222,7 @@
   }
 
   // ---------------- Prêts de matériel ----------------
-  let PT = null, ptAjout = false, ptSortie = '', ptFiltre = '';
+  let PT = null, ptAjout = false, ptSortie = '', ptFiltre = '', ptEdit = '';
   async function vuePrets() {
     const main = document.getElementById('main');
     if (!PT) { main.innerHTML = '<h2>Prêts</h2><p class="sub">Chargement…</p>'; const d = await api('prets'); if (!d.ok) { main.innerHTML = '<div class="vide">' + esc(d.message) + '</div>'; return; } PT = d; }
@@ -1223,11 +1241,16 @@
       const p = x.pret, o = ptSortie === x.n;
       return '<div class="card"' + (p && p.retard ? ' style="border-color:#C0392B"' : '') + '><div class="row" style="align-items:flex-start"><div style="flex:1"><b style="color:var(--navy)">' + esc(x.type) + ' ' + esc(x.marque) + (x.modele ? ' ' + esc(x.modele) : '') + '</b>' +
         '<div class="meta">' + esc(x.n) + ' · N° de série ' + esc(x.serie) + (x.notes ? ' · ' + esc(x.notes) : '') + '</div>' +
+        (ptEdit === x.n ? '<div style="margin-top:8px"><div class="g3"><div><label>Type</label><select id="peT">' + PT.types.concat(PT.types.indexOf(x.type) < 0 ? [x.type] : []).map(t => '<option' + (t === x.type ? ' selected' : '') + '>' + esc(t) + '</option>').join('') + '</select></div>' +
+          '<div><label>Marque</label><input id="peM" value="' + esc(x.marque) + '"></div><div><label>N° de série</label><input id="peS" value="' + esc(x.serie) + '"></div></div>' +
+          '<div class="g2"><div><label>Modèle</label><input id="peO" value="' + esc(x.modele) + '"></div><div><label>Note ou couleur</label><input id="peN" value="' + esc(x.notes) + '"></div></div>' +
+          '<p class="err" id="peErr"></p><div class="toolbar"><button class="btn" onclick="ptModifier(this,\'' + esc(x.n) + '\')">Enregistrer</button><button class="btn-light" onclick="ptEdit=\'\';vuePrets()">Annuler</button></div></div>' : '') +
         (!p ? '<div class="meta" style="margin-top:4px">📍 <select style="width:auto;padding:3px 6px;font-size:12.5px" title="Où est-il rangé ?" onchange="ptEmpl(\'' + esc(x.n) + '\',this.value)">' + (x.emplacement ? '' : '<option value="">Emplacement ?</option>') + ptEmplOpts(x.emplacement) + '</select></div>' : '') +
         (p ? '<div style="margin-top:6px"><span class="bdg ' + (p.retard ? 'r' : 'o') + '">Chez ' + esc(p.cabinet) + (p.praticien ? ' · ' + esc(p.praticien) : '') + '</span></div>' +
           '<div class="meta">Prêté le ' + esc(p.le) + ' par ' + esc(p.par) + (p.retour ? ' · retour prévu le ' + esc(p.retour) + (p.retard ? ' (en retard)' : '') : '') + (p.notes ? ' · ' + esc(p.notes) : '') + '</div>'
           : '<div style="margin-top:6px"><span class="bdg ' + (x.etat === 'Disponible' ? 'v' : 'r') + '">' + esc(x.etat) + '</span></div>') + '</div>' +
         '<div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end">' +
+        (ptEdit !== x.n ? '<button class="btn-light" title="Modifier (type, marque, n° de série, modèle, couleur)" onclick="ptEdit=\'' + esc(x.n) + '\';vuePrets()">✎ Modifier</button>' : '') +
         (p ? '<button class="btn" onclick="ptRetour(this,\'' + esc(p.n) + '\')">Récupéré ✓</button>'
           : (x.etat === 'Disponible' ? '<button class="btn" onclick="ptSortie=ptSortie===\'' + esc(x.n) + '\'?\'\':\'' + esc(x.n) + '\';vuePrets()">Prêter</button>' : '') +
             '<select style="width:auto" onchange="ptEtat(\'' + esc(x.n) + '\',this.value)">' + PT.etats.map(e => '<option' + (e === x.etat ? ' selected' : '') + '>' + esc(e) + '</option>').join('') + '</select>') + '</div></div>' +
@@ -1249,6 +1272,15 @@
     const l = ['Showroom'].concat(techs.length ? techs : ['Voiture du technicien'], ['Local informatique', 'Atelier', 'Autre']);
     if (cur && l.indexOf(cur) < 0) l.push(cur);
     return l.map(x => '<option' + (x === cur ? ' selected' : '') + '>' + esc(x) + '</option>').join('');
+  }
+  async function ptModifier(b, n) {
+    const v = id => document.getElementById(id).value.trim(), err = document.getElementById('peErr');
+    if (!v('peM')) { err.textContent = 'Indiquez la marque.'; return; }
+    if (!v('peS')) { err.textContent = 'Indiquez le numéro de série.'; return; }
+    b.disabled = true;
+    const r = await api('pret_modifier', { n, type: v('peT'), marque: v('peM'), serie: v('peS'), modele: v('peO'), notes: v('peN') });
+    if (!r.ok) { b.disabled = false; err.textContent = r.message; return; }
+    ptEdit = ''; ptRecharger();
   }
   async function ptEmpl(n, val) {
     const x = PT && PT.materiels.find(y => y.n === n); if (x) x.emplacement = val;
