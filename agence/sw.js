@@ -1,10 +1,18 @@
 // Coquille de l'appli gardée sur le téléphone (jamais les données ni les appels au serveur)
-const CACHE = 'ad-agence-v28';
-self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', 'index.html', 'logo.png', 'manifest.json']).catch(() => {}))); });
+// Page de l'appli : toujours la dernière version en ligne (copie gardée seulement si pas de réseau)
+const CACHE = 'ad-agence-v29';
+const FICHIERS = ['./', 'index.html', 'logo.png', 'manifest.json'];
+self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(FICHIERS.map(f => new Request(f, { cache: 'reload' }))).catch(() => {}))); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== CACHE).map(x => caches.delete(x)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET' || u.origin !== location.origin) return;
+  const page = e.request.mode === 'navigate' || /\/(index\.html)?$/.test(u.pathname);
+  if (page) {
+    e.respondWith(fetch(e.request, { cache: 'no-store' }).then(n => { if (n && n.ok) caches.open(CACHE).then(c => c.put('index.html', n.clone())); return n; })
+      .catch(() => caches.open(CACHE).then(c => c.match('index.html'))));
+    return;
+  }
   e.respondWith(caches.open(CACHE).then(c => c.match(e.request, { ignoreSearch: true }).then(r => {
     const net = fetch(e.request).then(n => { if (n && n.ok) c.put(e.request, n.clone()); return n; }).catch(() => r);
     return r || net;
