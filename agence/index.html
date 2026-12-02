@@ -1217,12 +1217,13 @@
       '<span class="bdg">' + PT.materiels.length + ' matériel(s)</span><span class="bdg o">' + PT.materiels.filter(x => x.pret).length + ' prêté(s)</span>' + (retard ? '<span class="bdg r">' + retard + ' en retard</span>' : '') + '</div>';
     if (ptAjout) h += '<div class="card"><div class="g3"><div><label>Type</label><select id="ptT"><option value="">Choisir…</option>' + PT.types.map(t => '<option>' + esc(t) + '</option>').join('') + '</select></div>' +
       '<div><label>Marque</label><input id="ptM" placeholder="Ex. : W&H, NSK, KaVo…"></div><div><label>N° de série</label><input id="ptS"></div></div>' +
-      '<div class="g2"><div><label>Modèle (facultatif)</label><input id="ptO"></div><div><label>Notes (facultatif)</label><input id="ptN"></div></div>' +
+      '<div class="g3"><div><label>Modèle (facultatif)</label><input id="ptO"></div><div><label>Note ou couleur (facultatif)</label><input id="ptN" placeholder="Ex. : bleu marine, rayure sur le côté"></div><div><label>Où est-il rangé ?</label><select id="ptE">' + ptEmplOpts('Showroom') + '</select></div></div>' +
       '<p class="err" id="ptErr"></p><button class="btn" onclick="ptAjouter(this)">Ajouter au parc de prêt</button></div>';
     const carte = x => {
       const p = x.pret, o = ptSortie === x.n;
       return '<div class="card"' + (p && p.retard ? ' style="border-color:#C0392B"' : '') + '><div class="row" style="align-items:flex-start"><div style="flex:1"><b style="color:var(--navy)">' + esc(x.type) + ' ' + esc(x.marque) + (x.modele ? ' ' + esc(x.modele) : '') + '</b>' +
         '<div class="meta">' + esc(x.n) + ' · N° de série ' + esc(x.serie) + (x.notes ? ' · ' + esc(x.notes) : '') + '</div>' +
+        (!p ? '<div class="meta" style="margin-top:4px">📍 <select style="width:auto;padding:3px 6px;font-size:12.5px" title="Où est-il rangé ?" onchange="ptEmpl(\'' + esc(x.n) + '\',this.value)">' + (x.emplacement ? '' : '<option value="">Emplacement ?</option>') + ptEmplOpts(x.emplacement) + '</select></div>' : '') +
         (p ? '<div style="margin-top:6px"><span class="bdg ' + (p.retard ? 'r' : 'o') + '">Chez ' + esc(p.cabinet) + (p.praticien ? ' · ' + esc(p.praticien) : '') + '</span></div>' +
           '<div class="meta">Prêté le ' + esc(p.le) + ' par ' + esc(p.par) + (p.retour ? ' · retour prévu le ' + esc(p.retour) + (p.retard ? ' (en retard)' : '') : '') + (p.notes ? ' · ' + esc(p.notes) : '') + '</div>'
           : '<div style="margin-top:6px"><span class="bdg ' + (x.etat === 'Disponible' ? 'v' : 'r') + '">' + esc(x.etat) + '</span></div>') + '</div>' +
@@ -1242,13 +1243,24 @@
     if (window.__pfFocus) { window.__pfFocus = false; const q = document.getElementById('ptQ'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
   }
   async function ptRecharger() { PT = null; await vuePrets(); }
+  // Emplacement au dépôt : showroom, voiture d'un technicien (au choix), local informatique, atelier…
+  function ptEmplOpts(cur) {
+    const techs = (D.equipe || []).filter(e => /technicien|technique/i.test(e.role || '')).map(e => 'Voiture de ' + e.prenom);
+    const l = ['Showroom'].concat(techs.length ? techs : ['Voiture du technicien'], ['Local informatique', 'Atelier', 'Autre']);
+    if (cur && l.indexOf(cur) < 0) l.push(cur);
+    return l.map(x => '<option' + (x === cur ? ' selected' : '') + '>' + esc(x) + '</option>').join('');
+  }
+  async function ptEmpl(n, val) {
+    const x = PT && PT.materiels.find(y => y.n === n); if (x) x.emplacement = val;
+    const r = await api('pret_emplacement', { n, emplacement: val }); if (!r.ok) { alert(r.message); ptRecharger(); }
+  }
   async function ptAjouter(b) {
     const v = id => document.getElementById(id).value.trim(), err = document.getElementById('ptErr');
     if (!v('ptT')) { err.textContent = 'Choisissez le type.'; return; }
     if (!v('ptM')) { err.textContent = 'Indiquez la marque.'; return; }
     if (!v('ptS')) { err.textContent = 'Indiquez le numéro de série.'; return; }
     b.disabled = true;
-    const r = await api('pret_materiel', { type: v('ptT'), marque: v('ptM'), serie: v('ptS'), modele: v('ptO'), notes: v('ptN') });
+    const r = await api('pret_materiel', { type: v('ptT'), marque: v('ptM'), serie: v('ptS'), modele: v('ptO'), notes: v('ptN'), emplacement: v('ptE') });
     if (!r.ok) { b.disabled = false; err.textContent = r.message; return; }
     ptRecharger();
   }
