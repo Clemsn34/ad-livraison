@@ -1917,7 +1917,8 @@
       '<div class="sec">Modèles à vos couleurs</div>' + d.modeles.map(x => '<div class="card row"><div style="flex:1"><b style="color:var(--navy)">' + esc(x.titre) + '</b><div class="meta">' + esc(x.texte) + '</div></div>' +
         '<button class="btn-light" onclick="apercuModele(this,\'' + esc(x.cle) + '\')">👁 Voir et modifier</button><button class="btn" onclick="creerModele(this,\'' + esc(x.cle) + '\')">Créer le PDF à mes couleurs</button></div>').join('') +
       '<div class="sec">Fichiers (' + d.documents.length + ')</div>' + (d.documents.length ? d.documents.map(x => '<div class="card row"><div style="flex:1"><b style="color:var(--navy)">' + esc(x.nom) + '</b>' +
-        '<div class="meta">Ajouté le ' + esc(x.date) + ' · ' + Math.max(1, Math.round(x.taille / 1024)) + ' Ko</div></div><button class="btn-light" onclick="voirDoc(this,\'' + esc(x.id) + '\')">👁 Voir</button><button class="btn-light" onclick="telecharger(this,\'' + esc(x.id) + '\')">Télécharger</button></div>').join('')
+        '<div class="meta">Ajouté le ' + esc(x.date) + ' · ' + Math.max(1, Math.round(x.taille / 1024)) + ' Ko</div></div><button class="btn-light" onclick="voirDoc(this,\'' + esc(x.id) + '\')">👁 Voir</button><button class="btn-light" onclick="telecharger(this,\'' + esc(x.id) + '\')">Télécharger</button>' +
+        (['Gérant', 'Responsable technique', 'Assistante de direction'].indexOf(D.moi.role) >= 0 ? '<button class="btn-light" style="color:#C0392B" title="Supprimer ce document" onclick="supprimerDoc(this,\'' + esc(x.id) + '\',\'' + esc(x.nom).replace(/'/g, '&#39;') + '\')">🗑</button>' : '') + '</div>').join('')
         : '<div class="vide">Aucun document pour le moment.</div>');
   }
   function envoyerFichier(inp) {
@@ -1927,6 +1928,13 @@
     const rd = new FileReader();
     rd.onload = async () => { const r = await api('doc_ajouter', { nom: f.name, mime: f.type, base64: String(rd.result).split(',')[1] }); if (!r.ok) alert(r.message); vueDocs(); };
     rd.readAsDataURL(f);
+  }
+  async function supprimerDoc(b, id, nom) {
+    if (!confirm('Supprimer « ' + nom + ' » ?\n\nIl part dans la corbeille du Google Drive (récupérable 30 jours).')) return;
+    b.disabled = true;
+    const r = await api('doc_supprimer', { id });
+    if (!r.ok) { b.disabled = false; alert(r.message); return; }
+    vueDocs();
   }
   async function telecharger(b, id) {
     b.disabled = true; b.textContent = 'Téléchargement…';
