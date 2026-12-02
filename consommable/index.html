@@ -1523,6 +1523,7 @@
       '<div class="g3"><div><label>Pour qui</label><select id="pbU">' + opt(PB.publics, 'Tous') + '</select></div><div><label>Thème</label><select id="pbT">' + opt(PB.themes, 'Autre') + '</select></div><div><label>Lien Instagram (photos, vidéos)</label><input id="pbI" placeholder="https://www.instagram.com/…"></div></div>';
     else if (pbType === 'info') f = '<div class="g2"><div><label>Thème</label><select id="pbT">' + opt(PB.themes, 'Stérilisation et hygiène') + '</select></div><div><label>Source officielle (lien, facultatif)</label><input id="pbS" placeholder="https://…"></div></div>';
     else f = '<div class="g3"><div><label>Pour quels cabinets</label><select id="pbC">' + opt(PB.cibles, 'Tous') + '</select></div><div><label>Du</label><input id="pbDe" type="date" value="' + new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10) + '"></div><div><label>Au (facultatif)</label><input id="pbFi" type="date"></div></div>' +
+      '<label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" id="pbAn" style="width:18px;height:18px"> Chaque année aux mêmes dates <span class="meta">(ex. : du 1er juillet au 15 août : elle revient toute seule chaque été et se retire toute seule)</span></label>' +
       '<div class="g2"><div><label>Lien (facultatif, si pas de document)</label><input id="pbK" placeholder="https://…"></div><div><label>Texte du bouton</label><input id="pbB" placeholder="En savoir plus"></div></div>';
     main.innerHTML = '<h2>Publier pour les cabinets</h2><p class="sub">Tout le monde à l\'agence peut publier, sauf les techniciens, Mathylda et Sabrina. C\'est en ligne tout de suite dans Mon Cabinet AD de tous les cabinets (actualités, encadré du bureau, « Infos et formations »), avec une notification sur les PC.</p>' +
       '<div class="chips" style="margin-bottom:10px">' + types.map(t => '<label style="padding:10px 14px"><input type="radio" name="pbty"' + (pbType === t[0] ? ' checked' : '') + ' onchange="pbType=\'' + t[0] + '\';vuePublier()"><span><b>' + t[1] + '</b><br><span class="meta">' + t[2] + '</span></span></label>').join('') + '</div>' +
@@ -1533,8 +1534,12 @@
       '<label>Document PDF ou image ' + (pbType === 'info' ? '(obligatoire sans lien)' : '(facultatif)') + '</label><input type="file" id="pbF" accept=".pdf,image/*" onchange="pbFic=this.files[0]||null">' +
       '<label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" id="pbN" checked style="width:18px;height:18px"> ' + (pbType === 'actu' ? 'Notification sur les PC des cabinets' : 'Annoncer aussi dans les actualités (notification sur les PC)') + '</label>' +
       '<p class="err" id="pbErr"></p><button class="btn" onclick="pbEnvoyer(this)">Publier dans tous les cabinets</button></div>' +
-      '<div class="sec">En ligne actuellement (' + PB.publications.length + ')</div>' + (PB.publications.length ? PB.publications.map(x => '<div class="card row"><div style="flex:1"><span class="bdg">' + esc(x.genre) + '</span> <b style="color:var(--navy)">' + esc(x.titre) + '</b><div class="meta">' + esc(x.detail) + '</div></div>' +
-        '<button class="btn-light" onclick="pbRetirer(this,\'' + x.onglet + '\',' + (x.ligne || 0) + ',\'' + esc(x.id || '') + '\')">Retirer</button></div>').join('') : '<div class="vide">Rien en ligne pour le moment.</div>');
+      '<div class="sec">En ligne et programmées (' + PB.publications.length + ')</div>' + (PB.publications.length ? PB.publications.map(x => '<div class="card"><div class="row"><div style="flex:1"><span class="bdg' + (x.onglet === 'actu' && !x.enLigne ? ' o' : '') + '">' + esc(x.onglet === 'actu' && !x.enLigne ? 'Programmée' : x.genre) + '</span> <b style="color:var(--navy)">' + esc(x.titre) + '</b><div class="meta">' + esc(x.detail) + '</div></div>' +
+        (x.onglet === 'actu' ? '<button class="btn-light" title="Dates de publication" onclick="pbDatesEdit=pbDatesEdit===' + x.ligne + '?0:' + x.ligne + ';vuePublier()">📅 Dates</button>' : '') +
+        '<button class="btn-light" title="Ne plus l\'afficher dans Mon Cabinet AD (elle reste dans le tableau)" onclick="pbRetirer(this,\'' + x.onglet + '\',' + (x.ligne || 0) + ',\'' + esc(x.id || '') + '\')">Retirer</button></div>' +
+        (x.onglet === 'actu' && pbDatesEdit === x.ligne ? '<div style="border-top:1px solid var(--line);margin-top:8px"><div class="g2"><div><label>Du</label><input id="pdD" type="date" value="' + esc(x.debut) + '"></div><div><label>Au</label><input id="pdF" type="date" value="' + esc(x.fin) + '"></div></div>' +
+          '<label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" id="pdA" style="width:18px;height:18px"' + (x.annuel ? ' checked' : '') + '> Chaque année aux mêmes dates</label>' +
+          '<p class="err" id="pdErr"></p><div class="toolbar"><button class="btn" onclick="pbDates(this,' + x.ligne + ')">Enregistrer les dates</button><button class="btn-light" onclick="pbDatesEdit=0;vuePublier()">Annuler</button></div></div>' : '') + '</div>').join('') : '<div class="vide">Rien en ligne pour le moment.</div>');
   }
   async function pbEnvoyer(b) {
     const v = id => (document.getElementById(id) || { value: '' }).value.trim(), err = document.getElementById('pbErr');
@@ -1543,7 +1548,7 @@
     if (pbFic && pbFic.size > 15 * 1024 * 1024) { err.textContent = '15 Mo maximum.'; return; }
     const data = { type: pbType, titre: v('pbTi'), texte: v('pbTx'), annoncer: document.getElementById('pbN').checked, notifier: document.getElementById('pbN').checked,
       genre: v('pbG'), date: v('pbD'), horaires: v('pbH'), lieu: v('pbL'), places: v('pbP'), prix: v('pbX'), public: v('pbU'), theme: v('pbT'), instagram: v('pbI'),
-      lien: v('pbK') || v('pbS'), bouton: v('pbB'), cible: v('pbC'), debut: v('pbDe'), fin: v('pbFi'),
+      lien: v('pbK') || v('pbS'), bouton: v('pbB'), cible: v('pbC'), debut: v('pbDe'), fin: v('pbFi'), annuel: !!(document.getElementById('pbAn') || {}).checked,
       publics: [...document.querySelectorAll('input[name=pbQ]:checked')].map(x => x.value) };
     b.disabled = true; b.textContent = 'Publication…';
     if (pbFic) { data.nomFichier = pbFic.name; data.mime = pbFic.type; data.base64 = await new Promise(r => { const rd = new FileReader(); rd.onload = () => r(String(rd.result).split(',')[1]); rd.readAsDataURL(pbFic); }); }
@@ -1552,7 +1557,15 @@
     if (!r.ok) { err.textContent = r.message; return; }
     pbFic = null; PB = null; await vuePublier(); alert(r.message);
   }
-  async function pbRetirer(b, onglet, ligne, id) { if (!confirm('Retirer cette publication de Mon Cabinet AD des cabinets ?')) return; b.disabled = true; const r = await api('depublier', { onglet, ligne, id }); if (!r.ok) alert(r.message); PB = null; vuePublier(); }
+  let pbDatesEdit = 0;
+  async function pbDates(b, ligne) {
+    const v = id => document.getElementById(id).value, err = document.getElementById('pdErr');
+    b.disabled = true;
+    const r = await api('publi_dates', { ligne, debut: v('pdD'), fin: v('pdF'), annuel: document.getElementById('pdA').checked });
+    if (!r.ok) { b.disabled = false; err.textContent = r.message; return; }
+    pbDatesEdit = 0; PB = null; vuePublier();
+  }
+  async function pbRetirer(b, onglet, ligne, id) { if (!confirm('Retirer cette publication ?\n\nElle disparaît tout de suite de Mon Cabinet AD de tous les cabinets (elle reste dans le tableau Google, onglet Actualités). Pour la cacher seulement hors saison, utilisez plutôt « Dates » avec « Chaque année ».')) return; b.disabled = true; const r = await api('depublier', { onglet, ligne, id }); if (!r.ok) alert(r.message); PB = null; vuePublier(); }
 
   // ---------------- Tableaux génériques ----------------
   function tableau(t, colonnes, action) {
