@@ -357,7 +357,7 @@
     const P = CH && CH.praticiens && CH.praticiens.ok ? CH.praticiens : null, chByN = {};
     (CH ? CH.chantiers : []).forEach(c => chByN[c.n] = c);
     const L = D.installations.filter(i => i.statut === 'Réalisée').map(i => { const c = chByN[i.n] || {}; const p = c.prat || (c.pratId ? { id: c.pratId, nom: c.pratNom } : null);
-      return { nom: i.cabinet + (i.praticien ? ' · ' + i.praticien : ''), cab: i.cabinet, cabId: i.cabId, info: 'Installé le ' + i.date + ' · ' + i.materiel, dossier: p ? p.id : '', dt: (c.prat && c.prat.dt) || c.pratDt || null, n: i.n, cle: i.n }; })
+      return { nom: i.cabinet + (i.praticien ? ' · ' + i.praticien : ''), cab: i.cabinet, cabId: i.cabId, info: 'Installé le ' + i.date + ' · ' + i.materiel, dossier: p ? p.id : '', dt: (c.prat && c.prat.dt) || c.pratDt || dtInstall(i) || null, n: i.n, cle: i.n }; })
       .concat(P ? P.libres.filter(d => !d.enCours).map(d => ({ nom: d.nom, cab: (D.cabinets.find(c => c.nom.toLowerCase() === d.nom.toLowerCase()) || {}).nom || d.nom, cabId: (D.cabinets.find(c => c.nom.toLowerCase() === d.nom.toLowerCase()) || {}).id || '', info: 'Dossier praticien · modifié le ' + d.maj, dossier: d.id, cle: d.id })) : []);
     L.sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
     const nrm = x => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''), f = nrm(ifFiltre).split(/\s+/).filter(Boolean);
@@ -366,7 +366,7 @@
     document.getElementById('lFaites').innerHTML = l.length ? l.map(x => '<div class="card" style="padding:9px 12px"><div class="row" style="flex-wrap:wrap"><div style="flex:1;min-width:180px"><b style="color:var(--navy)">' + esc(x.nom) + '</b><div class="meta">' + esc(x.info) + '</div></div>' +
       '<button class="btn-light" onclick="ouvrirParc({ cabId: \'' + esc(x.cabId || '') + '\', cabinet: \'' + esc(x.cab || x.nom).replace(/'/g, '') + '\' })">🧰 Matériel installé</button>' +
       (((CH && CH.parc && CH.parc[x.cle]) || []).length ? '<button class="btn-light" onclick="parcOuvert=parcOuvert===\'' + esc(x.cle) + '\'?\'\':\'' + esc(x.cle) + '\';listeFaites()">🔧 Anciennes saisies (' + ((CH && CH.parc && CH.parc[x.cle]) || []).length + ')</button>' : '') +
-      (x.dossier ? (x.dt ? '<button class="btn-light" onclick="pratOuvrir(this,\'' + esc(x.dt.id) + '\')">📄 Dossier technique</button>' : '') + '<button class="btn-light" onclick="pratDossier(\'' + esc(x.dossier) + '\')">📁 Dossier</button>' : '<span class="meta">pas de dossier praticien</span>') + '</div>' + (parcOuvert === x.cle ? blocParc(x) : '') + '</div>').join('')
+      (x.dt ? '<button class="btn-light" onclick="pratOuvrir(this,\'' + esc(x.dt.id) + '\')">📄 Dossier technique</button>' : '') + (x.dossier ? '<button class="btn-light" onclick="pratDossier(\'' + esc(x.dossier) + '\')">📁 Dossier</button>' : (x.dt ? '' : '<span class="meta">pas de dossier praticien</span>')) + '</div>' + (parcOuvert === x.cle ? blocParc(x) : '') + '</div>').join('')
       : '<div class="vide">' + (L.length ? 'Aucun résultat.' : (D.chantiers && !CH ? 'Chargement…' : 'Aucune installation effectuée.')) + '</div>';
   }
   // Partie « chantier » d'une installation en cours (équipe technique)
@@ -603,7 +603,7 @@
         '<b style="color:var(--navy);font-size:15px">' + esc(i.cabinet) + '</b>' + (i.praticien ? ' · ' + esc(i.praticien) : '') +
         '<div class="meta">' + esc(i.n) + ' · le ' + esc(i.date) + (j !== null && i.statut === 'Planifiée' ? (j >= 0 ? ' (dans ' + j + ' j)' : ' (date passée)') : '') + ' · ' + esc(i.materiel) + '</div>' +
         '<div style="margin-top:6px">' + badgeFin(i.financement) + (i.organisme ? '<span class="bdg">' + esc(i.organisme) + '</span>' : '') + '<span class="bdg">' + esc(i.statut) + '</span></div>' +
-        (i.statut === 'Planifiée' ? '<div class="toolbar" style="margin-top:8px"><button class="btn" onclick="ouvrirParc({ cabId: \'' + esc(i.cabId || '') + '\', cabinet: \'' + esc(i.cabinet).replace(/'/g, '') + '\', install: \'' + esc(i.n) + '\', terminer: true })">✓ Installation effectuée</button></div>' : '') +
+        (() => { const dt = dtInstall(i); return (i.statut === 'Planifiée' || dt) ? '<div class="toolbar" style="margin-top:8px">' + (dt ? '<button class="btn-light" onclick="pratOuvrir(this,\'' + esc(dt.id) + '\')">📄 Dossier technique' + mo(dt.taille) + '</button>' : '') + (i.statut === 'Planifiée' ? '<button class="btn" onclick="ouvrirParc({ cabId: \'' + esc(i.cabId || '') + '\', cabinet: \'' + esc(i.cabinet).replace(/'/g, '') + '\', install: \'' + esc(i.n) + '\', terminer: true })">✓ Installation effectuée</button>' : '') + '</div>' : ''; })() +
         (alerte ? '<div class="meta" style="color:#8A5A00;font-weight:700;margin-top:6px">⚠ Financement non validé : ne pas installer avant validation.</div>' : '') +
         (ts.length ? '<div class="meta">' + faites + ' / ' + ts.length + ' tâches faites</div><div class="prog"><i style="width:' + Math.round(100 * faites / ts.length) + '%"></i></div>' : '') + '</div>' +
         '<div style="width:180px"><label style="margin-top:0">Financement</label><select onchange="majInstall(\'' + esc(i.n) + '\',{financement:this.value})">' + D.financements.map(f => '<option' + (f === i.financement ? ' selected' : '') + '>' + esc(f) + '</option>').join('') + '</select>' +
@@ -631,7 +631,26 @@
     formInstall = true; blApres = true; afficher();
     setTimeout(() => { const c = document.getElementById('niC'), d = document.getElementById('niD'), n = document.getElementById('niN'); if (c) c.value = nom; if (d) d.value = iso; if (n && !n.value) n.value = 'Bon de livraison du chantier'; const e = document.getElementById('niErr'); if (e) e.textContent = 'Vérifiez la date, cochez le matériel puis « Créer » : le bon de livraison s\'ouvrira tout seul.'; window.scrollTo(0, 0); }, 60);
   }
-  async function majInstall(n, data) { const r = await api('installation_maj', Object.assign({ n }, data)); if (r.ok) { CH = null; await charger(); } }
+  // On garde les chantiers déjà chargés (dossier technique toujours affiché) et on les recharge en arrière-plan
+  async function majInstall(n, data) {
+    const r = await api('installation_maj', Object.assign({ n }, data));
+    if (!r.ok) { alert(r.message || 'Modification impossible.'); return; }
+    const i = D.installations.find(x => x.n === n); if (i) Object.assign(i, data);
+    if (document.activeElement) document.activeElement.blur();
+    afficher();
+    charger();
+    api('chantiers', { frais: Date.now() }).then(d => { if (d && d.ok) { CH = d; if (onglet === 'installs') afficher(); } }).catch(() => {});
+  }
+  // Dossier technique d'une installation, quel que soit son statut (mémorisé sur l'appareil pour ne jamais disparaître)
+  function dtInstall(i) {
+    let mem = {}; try { mem = JSON.parse(localStorage.getItem('ag_dt') || '{}'); } catch (e) {}
+    const nIns = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/^dr\.?\s+/, '').replace(/[^a-z0-9]/g, '');
+    const c = CH && CH.chantiers ? CH.chantiers.find(x => x.n === i.n) : null;
+    let dt = c ? ((c.prat && c.prat.dt) || c.pratDt || null) : null;
+    if (!dt && CH && CH.praticiens && CH.praticiens.ok) { const d = (CH.praticiens.libres || []).find(d => d.dt && (nIns(d.nom) === nIns(i.cabinet) || (i.praticien && nIns(d.nom) === nIns(i.praticien)))); if (d) dt = d.dt; }
+    if (dt) { if (!mem[i.n] || mem[i.n].id !== dt.id) { mem[i.n] = { id: dt.id, date: dt.date || '', taille: dt.taille || 0 }; try { localStorage.setItem('ag_dt', JSON.stringify(mem)); } catch (e) {} } return dt; }
+    return mem[i.n] || null;
+  }
 
   // ---------------- Chantiers (Bruno, techniciens) ----------------
   let CH = null, chOuvert = '';
