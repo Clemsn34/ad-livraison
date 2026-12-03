@@ -108,7 +108,7 @@
   const PREF = {};
   function precharger() {
     if (!D) return;
-    const carte = { clients: 'clients', installs: 'chantiers', prets: 'prets', atelier: 'atelier', revs: 'revisions', conso: 'conso', demandes: 'demandes', docs: 'docs_societe', devis: 'devis_init' };
+    const carte = { clients: 'clients', installs: 'chantiers', prets: 'prets', atelier: 'atelier', revs: 'revisions', conso: 'conso', demandes: 'demandes', docs: 'docs_societe', devis: 'devis_init', conges: 'conges' };
     const vus = [...document.querySelectorAll('#nav button')].map(b => (b.getAttribute('onclick') || '').replace(/^aller\('|'\)$/g, ''));
     const ops = vus.map(o => carte[o]).filter(Boolean);
     let i = 0;
@@ -192,10 +192,10 @@
       (D.partage ? ' · <a href="#" onclick="changerQui();return false" style="color:inherit">changer</a>' : '') + '</small>';
     const retard = mesTaches().filter(t => t.statut !== 'Fait' && jour(t.echeance) && jour(t.echeance) <= auj).length;
     let tabs = [['taches', 'Mes tâches', retard]].concat(D.estAD ? [['clients', 'Clients'], ['installs', 'Installations']] : [], D.prets ? [['prets', 'Prêts'], ['atelier', 'Atelier']] : [], D.estAD ? [['instr', 'Réparations instruments'], ['pieces', 'Retours pièces']] : [], D.devis ? [['devis', 'Devis entretien']] : [], D.publier !== false ? [['publier', 'Publier']] : [], D.revisions ? [['revs', 'Révisions']] : [], D.conso ? [['conso', 'Consommables']] : [],
-      D.estAD ? [['demandes', 'Demandes des cabinets'], ['doctech', 'Doc technique'], ['financement', 'Financement']] : [], D.prospects ? [['prospects', 'Prospects']] : [], [['docs', 'Documents'], ['aide', 'Mode d\'emploi']]);
+      D.estAD ? [['demandes', 'Demandes des cabinets'], ['doctech', 'Doc technique'], ['financement', 'Financement']] : [], D.prospects ? [['prospects', 'Prospects']] : [], [['conges', 'Congés'], ['docs', 'Documents'], ['aide', 'Mode d\'emploi']]);
     // Le gérant voit tout, dans les deux applis
     if (D.voitTout) { /* tous les onglets */ }
-    else if (APP === 'conso') tabs = [['taches', 'Mes tâches', retard], ['clients', 'Clients']].concat(D.publier !== false ? [['publier', 'Publier']] : [], [['conso', 'Consommables'], ['demandes', 'Demandes des cabinets']], D.prospects ? [['prospects', 'Prospects']] : [], [['docs', 'Documents'], ['aide', 'Mode d\'emploi']]);
+    else if (APP === 'conso') tabs = [['taches', 'Mes tâches', retard], ['clients', 'Clients']].concat(D.publier !== false ? [['publier', 'Publier']] : [], [['conso', 'Consommables'], ['demandes', 'Demandes des cabinets']], D.prospects ? [['prospects', 'Prospects']] : [], [['conges', 'Congés'], ['docs', 'Documents'], ['aide', 'Mode d\'emploi']]);
     else if (D.estAD) tabs = tabs.filter(t => t[0] !== 'conso');
     if (onglet !== 'recherche' && !tabs.some(t => t[0] === onglet)) onglet = 'taches';
     // Rubriques (une ligne) puis sous-onglets de la rubrique ouverte
@@ -205,7 +205,7 @@
     const sous = (dispo.find(r => r[0] === rubOn) || ['', '', []])[2];
     document.getElementById('sousnav').innerHTML = sous.length > 1 ? sous.map(t => '<button class="' + (onglet === t[0] ? 'on' : '') + '" onclick="aller(\'' + t[0] + '\')">' + t[1] + (t[2] ? '<span class="nb">' + t[2] + '</span>' : '') + '</button>').join('') : '';
     const rq = document.getElementById('rechQ'); if (rq && document.activeElement !== rq) rq.value = RQ;
-    ({ recherche: vueRecherche, taches: vueTaches, clients: vueClients, installs: vueInstalls, conso: vueConso, demandes: vueDemandes, orga: vueOrga, docs: vueDocs, revs: vueRevs, chantiers: vueChantiers, devis: vueDevis, prets: vuePrets, atelier: vueAtelier, instr: vueInstr, pieces: vuePieces, publier: vuePublier, aide: vueAide, doctech: vueDocTech, prospects: vueProspects, financement: vueFinancement })[onglet]();
+    ({ recherche: vueRecherche, taches: vueTaches, clients: vueClients, installs: vueInstalls, conso: vueConso, demandes: vueDemandes, orga: vueOrga, docs: vueDocs, revs: vueRevs, chantiers: vueChantiers, devis: vueDevis, prets: vuePrets, atelier: vueAtelier, instr: vueInstr, pieces: vuePieces, publier: vuePublier, aide: vueAide, doctech: vueDocTech, prospects: vueProspects, financement: vueFinancement, conges: vueConges })[onglet]();
   }
   function aller(o) {
     onglet = o; PD = []; facVue = false;
@@ -1486,10 +1486,112 @@
   async function pcMaj(b, n) { const v = id => document.getElementById(id).value.trim(); b.disabled = true; const r = await api('piece_maj', { n, mode: v('peMo'), reference: v('peRf'), serie: v('peSe'), commande: v('peCm'), rma: v('peRm'), suivi: v('peSv'), montant: v('peMt'), notes: v('peNo'), casier: v('peCa') }); if (!r.ok) { b.disabled = false; alert(r.message); return; } pcEdit = ''; PCS = null; vuePieces(); }
 
   // ---------------- Rubriques, recherche globale, liens entre onglets ----------------
-  const RUBRIQUES = [['jour', '📋 Ma journée', ['taches', 'demandes']], ['sav', '🔧 SAV', ['pieces', 'instr', 'prets', 'atelier', 'revs', 'doctech']],
+  const RUBRIQUES = [['jour', '📋 Ma journée', ['taches', 'demandes', 'conges']], ['sav', '🔧 SAV', ['pieces', 'instr', 'prets', 'atelier', 'revs', 'doctech']],
     ['cab', '👥 Cabinets', ['clients', 'installs', 'prospects']], ['com', '💶 Commercial', ['devis', 'financement', 'publier']], ['conso', '📦 Consommables', ['conso']], ['docs', '📁 Docs', ['docs', 'aide']]];
   let RQ = '';
   function rechercher(v) { RQ = v; clearTimeout(window.__rq); window.__rq = setTimeout(() => { if (RQ.trim().length >= 2) { onglet = 'recherche'; afficher(); } else if (onglet === 'recherche') { onglet = 'taches'; afficher(); } }, 250); }
+  // ---------------- Congés du personnel : demande → validation (Bruno) → agenda Extrabat (Séverine) ----------------
+  let CG = null, cgDecal = 0, cgForm = false, cgEquipe = 'tous';
+  const CG_COUL = { 'Demandée': '#F0A830', 'Acceptée': '#2E6FD8', "Sur l'agenda": '#1E8449' };
+  async function vueConges() {
+    const main = document.getElementById('main');
+    if (!CG) { main.innerHTML = '<h2>Congés</h2><p class="sub">Chargement…</p>'; const d = await api('conges'); if (!d.ok) { main.innerHTML = '<div class="vide">' + esc(d.message || 'Erreur') + '</div>'; return; } CG = d; }
+    const moi = D.moi.prenom, an = new Date().getFullYear(), ajd = new Date(); ajd.setHours(0, 0, 0, 0);
+    const actifs = CG.conges.filter(c => c.statut !== 'Refusée' && c.statut !== 'Annulée');
+    const aValider = CG.conges.filter(c => c.statut === 'Demandée'), aAgenda = CG.conges.filter(c => c.statut === 'Acceptée');
+    const surAgenda = CG.conges.filter(c => c.statut === "Sur l'agenda" && new Date(c.au + 'T00:00') >= ajd);
+    const mesJours = CG.conges.filter(c => c.prenom === moi && (c.statut === 'Acceptée' || c.statut === "Sur l'agenda") && c.du.slice(0, 4) === String(an)).reduce((s, c) => s + c.jours, 0);
+    const kpi = (t, n, coul, sous) => '<div class="card" style="flex:1;min-width:150px;margin:0;border-top:4px solid ' + coul + '"><div class="meta">' + t + '</div><div style="font-size:26px;font-weight:800;color:' + coul + '">' + n + '</div>' + (sous ? '<div class="meta">' + sous + '</div>' : '') + '</div>';
+    const per = c => { const f = s => s.split('-').reverse().join('/'); return c.du === c.au ? 'le ' + f(c.du) + (c.demi ? ' (' + c.demi.toLowerCase() + ')' : '') : 'du ' + f(c.du) + ' au ' + f(c.au); };
+    const bdg = s => '<span class="bdg" style="background:' + (CG_COUL[s] || '#999') + ';color:#fff;border-color:transparent">' + esc(s) + '</span>';
+    let h = '<h2>Congés</h2><p class="sub">Demande → validation par ' + esc(CG.valideurs.join(', ')) + ' → ' + esc(CG.agenda) + ' le met sur l\'agenda Extrabat (tâche automatique).</p>' +
+      '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px">' + kpi('Demandes faites, à valider', aValider.length, CG_COUL['Demandée']) + kpi('Acceptées, à mettre sur l\'agenda', aAgenda.length, CG_COUL['Acceptée']) +
+      kpi('Sur l\'agenda (à venir)', surAgenda.length, CG_COUL["Sur l'agenda"]) + kpi('Mes jours posés en ' + an, String(mesJours).replace('.', ','), 'var(--navy)', 'acceptés ou sur l\'agenda') + '</div>' +
+      '<div class="toolbar"><button class="btn" onclick="cgForm=!cgForm;vueConges()">' + (cgForm ? 'Fermer' : '+ Demander des congés') + '</button><button class="btn-light" onclick="CG=null;vueConges()">↻ Actualiser</button></div>';
+    if (cgForm) {
+      const pers = CG.gere ? CG.personnes : CG.personnes.filter(p => p.prenom === moi);
+      h += '<div class="card"><div class="g3"><div><label>Pour</label><select id="cgP">' + pers.map(p => '<option' + (p.prenom === moi ? ' selected' : '') + '>' + esc(p.prenom) + '</option>').join('') + '</select></div>' +
+        '<div><label>Du</label><input id="cgD" type="date" oninput="if(!document.getElementById(\'cgA\').value||document.getElementById(\'cgA\').value<this.value)document.getElementById(\'cgA\').value=this.value"></div><div><label>Au (inclus)</label><input id="cgA" type="date"></div></div>' +
+        '<div class="g3"><div><label>Type</label><select id="cgT">' + CG.types.map(t => '<option>' + esc(t) + '</option>').join('') + '</select></div>' +
+        '<div><label>Demi-journée (si 1 seul jour)</label><select id="cgH"><option value="">Journée entière</option><option>Matin</option><option>Après-midi</option></select></div>' +
+        '<div><label>Motif (facultatif)</label><input id="cgM"></div></div><p class="err" id="cgErr"></p><button class="btn" onclick="cgDemander(this)">Envoyer la demande à ' + esc(CG.valideurs.join(', ')) + '</button></div>';
+    }
+    if (CG.valideur && aValider.length) {
+      h += '<div class="sec grp">À valider <em>' + aValider.length + '</em></div>' + aValider.map(c => '<div class="card"><div class="row" style="flex-wrap:wrap;gap:8px"><div style="flex:1;min-width:200px"><b style="color:var(--navy)">' + esc(c.prenom) + '</b> · ' + esc(c.type) + ' · <b>' + per(c) + '</b> · ' + String(c.jours).replace('.', ',') + ' j ouvré' + (c.jours > 1 ? 's' : '') +
+        '<div class="meta">Demandé le ' + esc(c.le) + (c.motif ? ' · ' + esc(c.motif) : '') + '</div>' + cgChevauche(c) + '</div>' +
+        '<input id="cgR' + esc(c.n) + '" placeholder="Remarque (facultatif)" style="max-width:200px"><button class="btn" style="background:#1E8449;border-color:#1E8449" onclick="cgDecider(this,\'' + esc(c.n) + '\',\'Acceptée\')">✓ Accepter</button><button class="btn-light" style="color:#C0392B" onclick="cgDecider(this,\'' + esc(c.n) + '\',\'Refusée\')">✕ Refuser</button></div></div>').join('');
+    }
+    if (CG.gere && aAgenda.length) {
+      h += '<div class="sec grp">À mettre sur l\'agenda Extrabat <em>' + aAgenda.length + '</em></div>' + aAgenda.map(c => '<div class="card"><div class="row" style="flex-wrap:wrap;gap:8px"><div style="flex:1;min-width:200px"><b style="color:var(--navy)">' + esc(c.prenom) + '</b> · ' + esc(c.type) + ' · <b>' + per(c) + '</b>' +
+        '<div class="meta">Accepté par ' + esc(c.par) + ' le ' + esc(c.decideLe) + (c.tache ? ' · tâche ' + esc(c.tache) + ' pour ' + esc(CG.agenda) : '') + '</div></div><button class="btn" onclick="cgAgenda(this,\'' + esc(c.n) + '\')">📅 C\'est sur l\'agenda</button></div></div>').join('');
+    }
+    h += cgPlanning(actifs);
+    const miens = CG.conges.filter(c => c.prenom === moi).slice().reverse().slice(0, 20);
+    h += '<div class="sec grp">Mes demandes <em>' + miens.length + '</em></div>' + (miens.length ? miens.map(c => '<div class="card" style="padding:9px 12px"><div class="row" style="flex-wrap:wrap;gap:8px"><div style="flex:1;min-width:200px">' + bdg(c.statut) + ' <b>' + per(c) + '</b> · ' + esc(c.type) + ' · ' + String(c.jours).replace('.', ',') + ' j' +
+      '<div class="meta">Demandé le ' + esc(c.le) + (c.par ? ' · ' + (c.statut === 'Refusée' ? 'refusé' : 'accepté') + ' par ' + esc(c.par) + ' le ' + esc(c.decideLe) : '') + (c.agendaLe ? ' · sur l\'agenda le ' + esc(c.agendaLe) : '') + (c.remarque ? ' · « ' + esc(c.remarque) + ' »' : '') + '</div></div>' +
+      (c.statut !== 'Refusée' && c.statut !== 'Annulée' && new Date(c.au + 'T00:00') >= ajd ? '<button class="btn-light" onclick="cgAnnuler(this,\'' + esc(c.n) + '\')">Annuler</button>' : '') + '</div></div>').join('') : '<div class="vide">Aucune demande.</div>');
+    main.innerHTML = h;
+  }
+  // Collègues déjà absents sur la même période (aide à la décision)
+  function cgChevauche(c) {
+    const l = CG.conges.filter(x => x.n !== c.n && x.prenom !== c.prenom && x.statut !== 'Refusée' && x.statut !== 'Annulée' && x.du <= c.au && x.au >= c.du);
+    return l.length ? '<div class="meta" style="color:#8A5A00;font-weight:700">⚠ Déjà absent(s) sur cette période : ' + l.map(x => esc(x.prenom) + ' (' + esc(x.statut.toLowerCase()) + ')').join(', ') + '</div>' : '';
+  }
+  // Emploi du temps sur 3 mois : une ligne par personne, une colonne par jour
+  function cgPlanning(actifs) {
+    const d0 = new Date(); d0.setDate(1); d0.setHours(0, 0, 0, 0); d0.setMonth(d0.getMonth() + cgDecal);
+    const fin = new Date(d0); fin.setMonth(fin.getMonth() + 3);
+    const jours = []; for (let d = new Date(d0); d < fin; d.setDate(d.getDate() + 1)) jours.push(new Date(d));
+    const iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    const fer = new Set(CG.feries || []), aujI = iso(new Date());
+    let pers = CG.personnes;
+    if (cgEquipe === 'ad') pers = pers.filter(p => !/consommable/i.test(p.societe)); else if (cgEquipe === 'conso') pers = pers.filter(p => /consommable/i.test(p.societe));
+    const W = 22, NOMW = 110, MOIS = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'], JS = ['D', 'L', 'M', 'M', 'J', 'V', 'S'];
+    const cell = 'display:inline-block;width:' + W + 'px;height:26px;box-sizing:border-box;vertical-align:top;border-right:1px solid #EEF1F6;';
+    const spc = h => '<div style="display:inline-block;width:' + NOMW + 'px;height:' + h + 'px;vertical-align:top;position:sticky;left:0;background:#fff;z-index:2"></div>';
+    let ent1 = '<div style="white-space:nowrap">' + spc(18), ent2 = '<div style="white-space:nowrap">' + spc(30);
+    let mPrec = -1;
+    jours.forEach((d, i) => {
+      if (d.getMonth() !== mPrec) { mPrec = d.getMonth(); const nb = jours.filter(x => x.getMonth() === mPrec && x.getFullYear() === d.getFullYear()).length; ent1 += '<div style="display:inline-block;width:' + (nb * W) + 'px;font-weight:800;color:var(--navy);border-left:2px solid var(--gold);padding-left:4px;box-sizing:border-box">' + MOIS[mPrec] + ' ' + d.getFullYear() + '</div>'; }
+      const we = d.getDay() === 0 || d.getDay() === 6 || fer.has(iso(d)), a = iso(d) === aujI;
+      ent2 += '<div ' + (a ? 'id="cgAuj" ' : '') + 'style="' + cell + 'height:30px;text-align:center;font-size:10px;line-height:13px;color:' + (we ? '#9AA6B8' : '#33415C') + ';background:' + (a ? '#FFF3D6' : we ? '#F3F5F9' : '#fff') + (d.getDate() === 1 ? ';border-left:2px solid var(--gold)' : '') + '">' + JS[d.getDay()] + '<br><b>' + d.getDate() + '</b></div>';
+    });
+    ent1 += '</div>'; ent2 += '</div>';
+    const lignes = pers.map(p => {
+      const sesC = actifs.filter(c => c.prenom === p.prenom);
+      let l = '<div style="white-space:nowrap;border-top:1px solid #E3E8F0"><div style="display:inline-block;width:' + NOMW + 'px;height:26px;line-height:26px;font-weight:700;color:var(--navy);font-size:13px;position:sticky;left:0;background:#fff;z-index:1;padding-left:6px;box-sizing:border-box;overflow:hidden;text-overflow:ellipsis">' + esc(p.prenom) + '</div>';
+      jours.forEach(d => {
+        const k = iso(d), we = d.getDay() === 0 || d.getDay() === 6 || fer.has(k), c = sesC.find(x => x.du <= k && x.au >= k), a = k === aujI;
+        let bg = we ? '#F3F5F9' : '#fff', inner = '';
+        if (c && !we) { const col = CG_COUL[c.statut] || '#999'; bg = c.statut === 'Demandée' ? 'repeating-linear-gradient(45deg,' + col + ',' + col + ' 4px,#FBE3B5 4px,#FBE3B5 8px)' : col; if (c.demi) inner = '<span style="font-size:9px;color:#fff;font-weight:700">½</span>'; }
+        l += '<div title="' + (c ? esc(p.prenom + ' · ' + c.type + ' · ' + c.statut + (c.demi ? ' · ' + c.demi : '')) : esc(p.prenom)) + '" style="' + cell + 'background:' + bg + ';text-align:center;line-height:26px' + (a ? ';box-shadow:inset 0 0 0 2px var(--gold)' : '') + (d.getDate() === 1 ? ';border-left:2px solid var(--gold)' : '') + '">' + inner + '</div>';
+      });
+      return l + '</div>';
+    }).join('');
+    const lg = (t, bg) => '<span style="display:inline-flex;align-items:center;gap:5px;margin-right:14px;font-size:12.5px"><i style="display:inline-block;width:16px;height:12px;border-radius:3px;background:' + bg + '"></i>' + t + '</span>';
+    return '<div class="sec grp">Emploi du temps · 3 mois</div><div class="toolbar"><button class="btn-light" onclick="cgDecal-=3;vueConges()">◀ 3 mois avant</button><button class="btn-light" onclick="cgDecal=0;vueConges()">Aujourd\'hui</button><button class="btn-light" onclick="cgDecal+=3;vueConges()">3 mois après ▶</button>' +
+      '<select style="width:auto" onchange="cgEquipe=this.value;vueConges()"><option value="tous"' + (cgEquipe === 'tous' ? ' selected' : '') + '>Toute l\'équipe</option><option value="ad"' + (cgEquipe === 'ad' ? ' selected' : '') + '>Alternative Dentaire</option><option value="conso"' + (cgEquipe === 'conso' ? ' selected' : '') + '>Consommable</option></select></div>' +
+      '<div style="margin:2px 0 8px">' + lg('Demande faite', 'repeating-linear-gradient(45deg,#F0A830,#F0A830 3px,#FBE3B5 3px,#FBE3B5 6px)') + lg('Acceptée', CG_COUL['Acceptée']) + lg('Sur l\'agenda', CG_COUL["Sur l'agenda"]) + lg('Week-end / férié', '#E3E8F0') + '</div>' +
+      '<div class="card" style="padding:8px 0;overflow:hidden"><div id="cgScroll" style="overflow-x:auto;padding-bottom:6px">' + ent1 + ent2 + lignes + '</div></div>';
+  }
+  async function cgDemander(b) {
+    const v = id => document.getElementById(id).value, err = document.getElementById('cgErr');
+    if (!v('cgD')) { err.textContent = 'Indiquez la date de début.'; return; }
+    b.disabled = true;
+    const r = await api('conge_demander', { pour: v('cgP'), du: v('cgD'), au: v('cgA') || v('cgD'), type: v('cgT'), demi: v('cgH'), motif: v('cgM').trim() });
+    if (!r.ok) { b.disabled = false; err.textContent = r.message; return; }
+    cgForm = false; CG = null; vueConges();
+  }
+  async function cgDecider(b, n, decision) {
+    if (decision === 'Refusée' && !confirm('Refuser cette demande de congés ?')) return;
+    b.disabled = true;
+    const rq = document.getElementById('cgR' + n);
+    const r = await api('conge_decider', { n, decision, remarque: rq ? rq.value.trim() : '' });
+    if (!r.ok) { b.disabled = false; alert(r.message); return; }
+    CG = null; vueConges(); charger();
+  }
+  async function cgAgenda(b, n) { b.disabled = true; const r = await api('conge_agenda', { n }); if (!r.ok) { b.disabled = false; alert(r.message); return; } CG = null; vueConges(); charger(); }
+  async function cgAnnuler(b, n) { if (!confirm('Annuler cette demande de congés ?')) return; b.disabled = true; const r = await api('conge_annuler', { n }); if (!r.ok) { b.disabled = false; alert(r.message); return; } CG = null; vueConges(); }
   async function chargerSuivis() {
     const p = [];
     if (D.estAD && !PCS) p.push(api('piece_liste').then(d => { if (d.ok) PCS = d; }).catch(() => {}));
