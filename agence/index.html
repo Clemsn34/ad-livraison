@@ -184,7 +184,7 @@
   }
   function ecranCode(msg) {
     document.getElementById('nav').innerHTML = ''; document.getElementById('moi').innerHTML = '';
-    document.getElementById('main').innerHTML = '<div class="card" style="max-width:420px;margin:40px auto"><h2>Connexion</h2><p class="sub">Entrez votre code personnel (donné par Clément). Il sera retenu sur cet appareil.<br>Sur l\'ordinateur du bureau, la connexion avec le compte @alternativedentaire.fr se fait toute seule.</p>' +
+    document.getElementById('main').innerHTML = '<div class="card" style="max-width:420px;margin:40px auto"><h2>Connexion</h2><p class="sub">Entrez votre code personnel (donné par Clément). Il sera retenu sur cet appareil.<br>Le même code sert sur l\'ordinateur et sur le téléphone.</p>' +
       '<input id="cdIn" autocomplete="off" autocapitalize="characters" placeholder="Code personnel" style="font-size:18px;letter-spacing:2px;text-transform:uppercase" onkeydown="if(event.key===\'Enter\')essaiCode(this)">' +
       '<label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" style="width:auto" onchange="document.getElementById(\'cdIn\').type=this.checked?\'text\':\'password\'" checked> Afficher le code</label>' +
       '<p class="err" id="cdErr">' + (msg || '') + '</p><button class="btn" style="width:100%" onclick="essaiCode(document.getElementById(\'cdIn\'))">Se connecter</button></div>';
@@ -2446,6 +2446,13 @@
       '<p><b>Consommables</b> : les commandes et produits à recommander d\'AD Stock. Bouton « Traité » quand c\'est fait.</p>' +
       '<p><b>Demandes des cabinets</b> : « ➕ Tâche » transforme une demande en tâche, déjà remplie (cabinet, demande, contact) : choisissez à qui, la date, les techniciens et le temps à prévoir. Pannes (notifiées au responsable technique), devis, opportunités et étudiants.</p>' +
       '<p style="color:var(--muted)">Les modèles de tâches (quoi, pour quel rôle, combien de jours avant ou après l\'installation) se modifient dans l\'onglet « Modèles de tâches » du tableau. L\'accès à cette page se gère dans l\'onglet « Équipe agence ».</p></div>';
+  }
+  // Ancienne adresse (page servie par Google, avec son bandeau) : on indique la nouvelle
+  if (/script\.google|googleusercontent/.test(location.hostname)) {
+    const nb = document.createElement('div');
+    nb.style.cssText = 'background:#FFF4DC;border-bottom:2px solid var(--gold);color:#5A4100;padding:9px 16px;font-size:13.5px;text-align:center';
+    nb.innerHTML = '<b>Nouvelle adresse de l\'application, plus rapide et sans bandeau Google :</b> <a href="https://clemsn34.github.io/ad-livraison/agence/" target="_blank" rel="noopener" style="color:var(--navy);font-weight:700">clemsn34.github.io/ad-livraison/agence/</a> · mettez-la en favori (ou « Installer » dans la barre d\'adresse) ; votre code personnel vous sera demandé une fois.';
+    document.body.insertBefore(nb, document.body.firstChild);
   }
   charger().catch(e => { if (e.message !== 'expire') document.getElementById('main').innerHTML = '<div class="vide">Connexion impossible. Rechargez la page.</div>'; });
 </script>
