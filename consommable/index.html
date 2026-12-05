@@ -878,9 +878,12 @@
     return { premier: Math.round(premier * 100) / 100, loyer: Math.round(pmt(mois - 1, (refi12 - premier) * (1 + r)) * 100) / 100 };
   }
   function vueFinancement() {
+    finCabinet.fait = '';
     let dur = 'regle'; try { dur = localStorage.getItem('ag_findur') || 'regle'; } catch (e) {}
     document.getElementById('main').innerHTML = '<h2>Financement</h2><p class="sub">Tapez le montant TTC : toutes les mensualités s\'affichent (loyers identiques et 1er loyer majoré). Vous pouvez ensuite envoyer la proposition au praticien en PDF aux couleurs d\'Alternative Dentaire. Pour la ranger dans le dossier d\'un praticien, passez plutôt par sa fiche client.</p>' +
-      '<div class="card"><div class="g2"><div><label>Montant du projet TTC</label><input id="fsM" type="number" inputmode="decimal" placeholder="Ex. : 24500" style="font-size:20px" oninput="finCalc()"></div><div><label>Nom sur la proposition (facultatif)</label><input id="fsN" placeholder="Ex. : Dr Martin"></div></div>' +
+      '<div class="card"><label>Cabinet (tapez le nom : l\'e-mail du praticien est récupéré tout seul)</label><input id="fsCab" list="cabsFin" placeholder="Ex. : Martin, Lavérune…" autocomplete="off" onchange="finCabinet()" oninput="if(document.getElementById(\'cabsFin\')&&[...document.getElementById(\'cabsFin\').options].some(o=>o.value===this.value))finCabinet()">' +
+      '<datalist id="cabsFin">' + (D.cabinets || []).map(c => '<option value="' + esc(c.nom) + '">' + esc(c.id + (c.ville ? ' · ' + c.ville : '')) + '</option>').join('') + '</datalist><div id="fsCabInfo" class="meta"></div>' +
+      '<div class="g2"><div><label>Montant du projet TTC</label><input id="fsM" type="number" inputmode="decimal" placeholder="Ex. : 24500" style="font-size:20px" oninput="finCalc()"></div><div><label>Nom sur la proposition (facultatif)</label><input id="fsN" placeholder="Ex. : Dr Martin"></div></div>' +
       '<div class="toolbar" style="margin-top:8px" id="fsDur"><button class="' + (dur !== 'tout' ? 'btn' : 'btn-light') + '" data-v="regle">Durées conseillées</button><button class="' + (dur === 'tout' ? 'btn' : 'btn-light') + '" data-v="tout">Toutes les durées</button></div>' +
       '<div id="fsCalc"></div>' +
       '<label>E-mail du praticien (pour lui envoyer)</label><input id="fsMail" type="email" placeholder="praticien@exemple.fr">' +
@@ -888,6 +891,29 @@
     document.getElementById('fsDur').onclick = e => { const b = e.target.closest('button'); if (!b) return; try { localStorage.setItem('ag_findur', b.dataset.v); } catch (x) {} document.querySelectorAll('#fsDur button').forEach(x => x.className = x === b ? 'btn' : 'btn-light'); finCalc(); };
     finCalc();
     api('proj_catalogue').then(r => { if (r && r.financement) { FINB = r.financement; try { localStorage.setItem('ag_finb', JSON.stringify(FINB)); } catch (e) {} finCalc(); } }).catch(() => {});
+  }
+  // Cabinet choisi : coordonnées et e-mails (cabinet + praticiens) ; plusieurs e-mails → on choisit
+  async function finCabinet() {
+    const v = document.getElementById('fsCab').value.trim(), z = document.getElementById('fsCabInfo'); if (!v || !z || finCabinet.fait === v) return;
+    finCabinet.fait = v;
+    const cab = (D.cabinets || []).find(c => c.nom === v) || (D.cabinets || []).find(c => c.nom.toLowerCase() === v.toLowerCase());
+    if (!cab) { finCabinet.fait = ''; z.innerHTML = 'Cabinet introuvable : choisissez-le dans la liste.'; return; }
+    z.innerHTML = 'Recherche des coordonnées…';
+    if (!CL) { try { const d = await api('clients'); if (d.ok) CL = d.clients; } catch (e) {} }
+    if (document.getElementById('fsCab').value.trim() !== v) return;
+    const c = (CL || []).find(x => x.id === cab.id); if (!c) { z.innerHTML = 'Fiche du cabinet introuvable.'; return; }
+    const ok = m => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(m), mails = [];
+    const ajout = (m, qui) => String(m || '').split(/[;,\s]+/).map(x => x.trim().toLowerCase()).filter(ok).forEach(x => { if (!mails.some(y => y.m === x)) mails.push({ m: x, qui }); });
+    (c.personnes || []).forEach(p => ajout(p.email, p.nom + (p.fonction ? ' (' + p.fonction + ')' : '')));
+    ajout(c.email, c.contact || 'Cabinet');
+    const n = document.getElementById('fsN'); if (n && !n.value.trim()) n.value = c.contact || ((c.personnes || [])[0] || {}).nom || c.nom;
+    const coord = esc([c.nom, [c.adresse, c.cp, c.ville].filter(Boolean).join(' '), c.tel].filter(Boolean).join(' · '));
+    const mail = document.getElementById('fsMail');
+    if (!mails.length) { z.innerHTML = coord + '<br><b style="color:#8A5A00">Aucun e-mail dans la fiche : tapez-le ci-dessous.</b>'; if (mail) mail.value = ''; return; }
+    if (mails.length === 1) { if (mail) mail.value = mails[0].m; z.innerHTML = coord + '<br>✓ E-mail repris : <b>' + esc(mails[0].m) + '</b> (' + esc(mails[0].qui) + ')'; return; }
+    if (mail) mail.value = '';
+    z.innerHTML = coord + '<br><b>Plusieurs e-mails : choisissez celui du praticien</b><div style="display:flex;flex-direction:column;gap:4px;margin-top:4px">' +
+      mails.map(x => '<label style="display:flex;gap:8px;align-items:center;font-weight:normal;margin:0;cursor:pointer"><input type="radio" name="fsMch" style="width:auto" value="' + esc(x.m) + '" onchange="document.getElementById(\'fsMail\').value=this.value"><span><b>' + esc(x.m) + '</b> · ' + esc(x.qui) + '</span></label>').join('') + '</div>';
   }
   function finCalc() {
     const z = document.getElementById('fsCalc'); if (!z) return;
@@ -1553,23 +1579,24 @@
     if (!CG) { main.innerHTML = '<h2>Congés</h2><p class="sub">Chargement…</p>'; const d = await api('conges'); if (!d.ok) { main.innerHTML = '<div class="vide">' + esc(d.message || 'Erreur') + '</div>'; return; } CG = d; }
     const moi = D.moi.prenom, an = new Date().getFullYear(), ajd = new Date(); ajd.setHours(0, 0, 0, 0);
     const actifs = CG.conges.filter(c => c.statut !== 'Refusée' && c.statut !== 'Annulée');
-    const aValider = CG.conges.filter(c => c.statut === 'Demandée'), aAgenda = CG.conges.filter(c => c.statut === 'Acceptée');
+    const aValider = CG.conges.filter(c => c.statut === 'Demandée' && c.peutValider), aAgenda = CG.conges.filter(c => c.statut === 'Acceptée');
     const surAgenda = CG.conges.filter(c => c.statut === "Sur l'agenda" && new Date(c.au + 'T00:00') >= ajd);
     const mesJours = CG.conges.filter(c => c.prenom === moi && (c.statut === 'Acceptée' || c.statut === "Sur l'agenda") && c.du.slice(0, 4) === String(an)).reduce((s, c) => s + c.jours, 0);
     const kpi = (t, n, coul, sous) => '<div class="card" style="flex:1;min-width:150px;margin:0;border-top:4px solid ' + coul + '"><div class="meta">' + t + '</div><div style="font-size:26px;font-weight:800;color:' + coul + '">' + n + '</div>' + (sous ? '<div class="meta">' + sous + '</div>' : '') + '</div>';
     const per = c => { const f = s => s.split('-').reverse().join('/'); return c.du === c.au ? 'le ' + f(c.du) + (c.demi ? ' (' + c.demi.toLowerCase() + ')' : '') : 'du ' + f(c.du) + ' au ' + f(c.au); };
     const bdg = s => '<span class="bdg" style="background:' + (CG_COUL[s] || '#999') + ';color:#fff;border-color:transparent">' + esc(s) + '</span>';
-    let h = '<h2>Congés</h2><p class="sub">Demande → validation par ' + esc(CG.valideurs.join(', ')) + ' → ' + esc(CG.agenda) + ' le met sur l\'agenda Extrabat (tâche automatique).</p>' +
-      '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px">' + kpi('Demandes faites, à valider', aValider.length, CG_COUL['Demandée']) + kpi('Acceptées, à mettre sur l\'agenda', aAgenda.length, CG_COUL['Acceptée']) +
+    const moiP = CG.personnes.find(p => p.prenom === moi), circ = moiP ? (moiP.valideur ? 'vos congés sont validés par ' + esc(moiP.valideur) : 'vous posez vos congés directement, sans validation') : '';
+    let h = '<h2>Congés</h2><p class="sub">Demande → validation → ' + esc(CG.agenda) + ' le met sur l\'agenda Extrabat (tâche automatique). ' + (circ ? 'Pour vous : ' + circ + '.' : '') + '</p>' +
+      '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px">' + kpi('Demandes faites, en attente', CG.conges.filter(c => c.statut === 'Demandée').length, CG_COUL['Demandée'], aValider.length ? aValider.length + ' à valider par vous' : '') + kpi('Acceptées, à mettre sur l\'agenda', aAgenda.length, CG_COUL['Acceptée']) +
       kpi('Sur l\'agenda (à venir)', surAgenda.length, CG_COUL["Sur l'agenda"]) + kpi('Mes jours posés en ' + an, String(mesJours).replace('.', ','), 'var(--navy)', 'acceptés ou sur l\'agenda') + '</div>' +
       '<div class="toolbar"><button class="btn" onclick="cgForm=!cgForm;vueConges()">' + (cgForm ? 'Fermer' : '+ Demander des congés') + '</button><button class="btn-light" onclick="perime();CG=null;vueConges()">↻ Actualiser</button></div>';
     if (cgForm) {
-      const pers = CG.gere ? CG.personnes : CG.personnes.filter(p => p.prenom === moi);
-      h += '<div class="card"><div class="g3"><div><label>Pour</label><select id="cgP">' + pers.map(p => '<option' + (p.prenom === moi ? ' selected' : '') + '>' + esc(p.prenom) + '</option>').join('') + '</select></div>' +
+      const pers = CG.pourTous ? CG.personnes : CG.personnes.filter(p => p.prenom === moi || p.pourMoi);
+      h += '<div class="card"><div class="g3"><div><label>Pour</label><select id="cgP" onchange="cgCircuit()">' + pers.map(p => '<option' + (p.prenom === moi ? ' selected' : '') + '>' + esc(p.prenom) + '</option>').join('') + '</select></div>' +
         '<div><label>Du</label><input id="cgD" type="date" oninput="if(!document.getElementById(\'cgA\').value||document.getElementById(\'cgA\').value<this.value)document.getElementById(\'cgA\').value=this.value"></div><div><label>Au (inclus)</label><input id="cgA" type="date"></div></div>' +
         '<div class="g3"><div><label>Type</label><select id="cgT">' + CG.types.map(t => '<option>' + esc(t) + '</option>').join('') + '</select></div>' +
         '<div><label>Demi-journée (si 1 seul jour)</label><select id="cgH"><option value="">Journée entière</option><option>Matin</option><option>Après-midi</option></select></div>' +
-        '<div><label>Motif (facultatif)</label><input id="cgM"></div></div><p class="err" id="cgErr"></p><button class="btn" onclick="cgDemander(this)">Envoyer la demande à ' + esc(CG.valideurs.join(', ')) + '</button></div>';
+        '<div><label>Motif (facultatif)</label><input id="cgM"></div></div><p class="meta" id="cgCirc"></p><p class="err" id="cgErr"></p><button class="btn" id="cgEnv" onclick="cgDemander(this)">Envoyer la demande</button></div>';
     }
     if (CG.valideur && aValider.length) {
       h += '<div class="sec grp">À valider <em>' + aValider.length + '</em></div>' + aValider.map(c => '<div class="card"><div class="row" style="flex-wrap:wrap;gap:8px"><div style="flex:1;min-width:200px"><b style="color:var(--navy)">' + esc(c.prenom) + '</b> · ' + esc(c.type) + ' · <b>' + per(c) + '</b> · ' + String(c.jours).replace('.', ',') + ' j ouvré' + (c.jours > 1 ? 's' : '') +
@@ -1585,7 +1612,14 @@
     h += '<div class="sec grp">Mes demandes <em>' + miens.length + '</em></div>' + (miens.length ? miens.map(c => '<div class="card" style="padding:9px 12px"><div class="row" style="flex-wrap:wrap;gap:8px"><div style="flex:1;min-width:200px">' + bdg(c.statut) + ' <b>' + per(c) + '</b> · ' + esc(c.type) + ' · ' + String(c.jours).replace('.', ',') + ' j' +
       '<div class="meta">Demandé le ' + esc(c.le) + (c.par ? ' · ' + (c.statut === 'Refusée' ? 'refusé' : 'accepté') + ' par ' + esc(c.par) + ' le ' + esc(c.decideLe) : '') + (c.agendaLe ? ' · sur l\'agenda le ' + esc(c.agendaLe) : '') + (c.remarque ? ' · « ' + esc(c.remarque) + ' »' : '') + '</div></div>' +
       (c.statut !== 'Refusée' && c.statut !== 'Annulée' && new Date(c.au + 'T00:00') >= ajd ? '<button class="btn-light" onclick="cgAnnuler(this,\'' + esc(c.n) + '\')">Annuler</button>' : '') + '</div></div>').join('') : '<div class="vide">Aucune demande.</div>');
-    main.innerHTML = h;
+    main.innerHTML = h; cgCircuit();
+  }
+  function cgCircuit() {
+    const s = document.getElementById('cgP'), z = document.getElementById('cgCirc'), b = document.getElementById('cgEnv'); if (!s || !z || !CG) return;
+    const p = CG.personnes.find(x => x.prenom === s.value), moi = D.moi.prenom;
+    if (!p || !p.valideur) { z.textContent = 'Pas de validation : les congés sont enregistrés directement, puis ' + CG.agenda + ' les met sur l\'agenda.'; if (b) b.textContent = 'Enregistrer les congés'; }
+    else if (p.valideur === moi) { z.textContent = 'Vous validez les congés de ' + p.prenom + ' : ils sont enregistrés directement.'; if (b) b.textContent = 'Enregistrer les congés'; }
+    else { z.textContent = 'Demande envoyée à ' + p.valideur + ' pour validation.'; if (b) b.textContent = 'Envoyer la demande à ' + p.valideur; }
   }
   // Collègues déjà absents sur la même période (aide à la décision)
   function cgChevauche(c) {
