@@ -2451,7 +2451,8 @@
   if (/script\.google|googleusercontent/.test(location.hostname)) {
     const nb = document.createElement('div');
     nb.style.cssText = 'background:#FFF4DC;border-bottom:2px solid var(--gold);color:#5A4100;padding:9px 16px;font-size:13.5px;text-align:center';
-    nb.innerHTML = '<b>Nouvelle adresse de l\'application, plus rapide et sans bandeau Google :</b> <a href="https://clemsn34.github.io/ad-livraison/agence/" target="_blank" rel="noopener" style="color:var(--navy);font-weight:700">clemsn34.github.io/ad-livraison/agence/</a> · mettez-la en favori (ou « Installer » dans la barre d\'adresse) ; votre code personnel vous sera demandé une fois.';
+    const nu = 'https://clemsn34.github.io/ad-livraison/' + (APP === 'conso' ? 'consommable' : 'agence') + '/';
+    nb.innerHTML = '<b>Nouvelle adresse de l\'application, plus rapide et sans bandeau Google :</b> <a href="' + nu + '" target="_blank" rel="noopener" style="color:var(--navy);font-weight:700">' + nu.replace('https://', '') + '</a> · mettez-la en favori (ou « Installer » dans la barre d\'adresse) ; votre code personnel vous sera demandé une fois.';
     document.body.insertBefore(nb, document.body.firstChild);
   }
   charger().catch(e => { if (e.message !== 'expire') document.getElementById('main').innerHTML = '<div class="vide">Connexion impossible. Rechargez la page.</div>'; });
