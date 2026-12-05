@@ -1744,7 +1744,7 @@
   function cgCircuit() {
     const s = document.getElementById('cgP'), z = document.getElementById('cgCirc'), b = document.getElementById('cgEnv'); if (!s || !z || !CG) return;
     const p = CG.personnes.find(x => x.prenom === s.value), moi = D.moi.prenom;
-    if (!p || !p.valideur) { z.textContent = 'Pas de validation : les congés sont enregistrés directement, puis ' + CG.agenda + ' les met sur l\'agenda.'; if (b) b.textContent = 'Enregistrer les congés'; }
+    if (!p || !p.valideur) { z.textContent = 'Pas de validation : les congés sont enregistrés directement « Sur l\'agenda » (pas de tâche pour ' + CG.agenda + ' : vous les mettez vous-même sur votre emploi du temps).'; if (b) b.textContent = 'Enregistrer les congés'; }
     else if (p.valideur === moi) { z.textContent = 'Vous validez les congés de ' + p.prenom + ' : ils sont enregistrés directement.'; if (b) b.textContent = 'Enregistrer les congés'; }
     else { z.textContent = 'Demande envoyée à ' + p.valideur + ' pour validation.'; if (b) b.textContent = 'Envoyer la demande à ' + p.valideur; }
   }
