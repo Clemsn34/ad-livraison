@@ -101,24 +101,75 @@
     if (!b) { b = document.createElement('div'); b.id = 'majBand'; b.style.cssText = 'position:fixed;bottom:12px;left:50%;transform:translateX(-50%);background:var(--navy);color:#fff;padding:6px 14px;border-radius:20px;font-size:12px;z-index:50;box-shadow:0 2px 8px rgba(0,0,0,.25)'; b.textContent = 'Mise à jour…'; document.body.appendChild(b); }
     b.style.display = on ? 'block' : 'none';
   }
-  // Lectures préchargées en arrière-plan après l'ouverture : l'onglet s'affiche tout de suite (3 min max)
-  const PREF = {};
+  // ---------------- Vitesse : les lectures sont gardées en mémoire ET sur l'appareil ----------------
+  // Un onglet s'affiche tout de suite avec les dernières données connues, puis se met à jour tout seul en arrière-plan.
+  const LECT_OPS = { clients: ['clients'], installs: ['chantiers'], prets: ['prets'], atelier: ['atelier'], revs: ['revisions'], conso: ['conso'], demandes: ['demandes'], docs: ['docs_societe'], devis: ['devis_init'], conges: ['conges'], instr: ['instr_liste'], pieces: ['piece_liste'], publier: ['publications'], prospects: ['prospects'] };
+  const LECT = { factures: 1 }; Object.keys(LECT_OPS).forEach(k => LECT_OPS[k].forEach(o => { LECT[o] = 1; }));
+  // Appels qui ne modifient rien : ils ne périment pas la mémoire
+  const SANS_EFFET = /^(init|login|cab_docs|client_dossiers|fiche_client|parc_cabinet|doc_recherche|doc_dossier|resultats|projets|postes|doublons|devis_liste|exb_fiche|modele_textes|modele_apercu|doc_fichier|cab_doc_ouvrir|doc_ouvrir|facture_pdf|factures_envoyees|traduire|tache_infos)$/;
+  const MEM = {}, EN_COURS = {}, ATTENTE = {}; let GEN = 0, saisie = false, TABS = [];
+  const cleMem = op => cleCache() + '|' + op;
+  const bdd = new Promise(res => { try { const q = indexedDB.open('agence_lect', 1); q.onupgradeneeded = () => q.result.createObjectStore('l'); q.onsuccess = () => res(q.result); q.onerror = () => res(null); q.onblocked = () => res(null); } catch (e) { res(null); } });
+  const memPret = Promise.race([new Promise(res => setTimeout(res, 1500)), bdd.then(db => new Promise(res => {
+    if (!db) return res();
+    try { const tx = db.transaction('l'), st = tx.objectStore('l'), rk = st.getAllKeys(), rv = st.getAll(); tx.oncomplete = () => { rk.result.forEach((k, i) => { const e = rv.result[i]; if (e && e.r && !MEM[k]) MEM[k] = { r: e.r, t: e.t || 0, v: true }; }); res(); }; tx.onerror = tx.onabort = () => res(); } catch (e) { res(); }
+  }))]);
+  function memEcrire(op, r) { const k = cleMem(op), t = Date.now(); MEM[k] = { r, t, v: true }; bdd.then(db => { if (db) try { db.transaction('l', 'readwrite').objectStore('l').put({ r, t }, k); } catch (e) {} }); }
+  // Après une modification : tout est relu sur le serveur
+  function perime() { GEN++; Object.keys(MEM).forEach(k => { MEM[k].v = false; }); Object.keys(ATTENTE).forEach(k => delete ATTENTE[k]); }
+  // Changement de personne sur l'appareil : on oublie tout
+  function memVider() { memPret.then(() => { perime(); Object.keys(MEM).forEach(k => delete MEM[k]); bdd.then(db => { if (db) try { db.transaction('l', 'readwrite').objectStore('l').clear(); } catch (e) {} }); }); }
+  const MEM_SET = { clients: r => { if (CL) CL = r.clients; }, chantiers: r => { if (CH) CH = r; }, prets: r => { if (PT) PT = r; }, atelier: r => { if (AT) AT = r; }, instr_liste: r => { if (IN) IN = r; }, piece_liste: r => { if (PCS) PCS = r; },
+    conges: r => { if (CG) CG = r; }, publications: r => { if (PB) PB = r; }, devis_init: r => { if (DV) DV = r; }, prospects: r => { if (PR) PR = r; }, factures: r => { if (FAC) FAC = r; } };
+  // Données plus récentes arrivées en arrière-plan : on met l'écran à jour, sauf si la personne a déjà cliqué ou tapé dans l'onglet
+  function majVue(op, r) {
+    const a = document.activeElement, occupe = saisie || (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.id !== 'rechQ');
+    if (occupe) { ATTENTE[op] = r; return; }
+    try { if (MEM_SET[op]) MEM_SET[op](r); } catch (e) {}
+    if ((LECT_OPS[onglet] || []).indexOf(op) >= 0 || (op === 'clients' && onglet === 'clients')) { try { afficher(); } catch (e) {} }
+  }
+  function rafraichir(op) {
+    const ec = EN_COURS[op]; if (ec && ec.g === GEN) return ec.p;
+    const k = cleMem(op), avant = MEM[k] && MEM[k].v ? JSON.stringify(MEM[k].r) : null, g = GEN, moi = {};
+    moi.g = g; moi.p = envoyer(op).then(r => {
+      if (EN_COURS[op] === moi) delete EN_COURS[op];
+      if (!r || !r.ok || g !== GEN) return r;
+      memEcrire(op, r);
+      if (avant !== null && JSON.stringify(r) !== avant) majVue(op, r);
+      return r;
+    }).catch(() => { if (EN_COURS[op] === moi) delete EN_COURS[op]; return null; });
+    EN_COURS[op] = moi; return moi.p;
+  }
+  // Après l'ouverture : tous les onglets de la personne sont préparés en arrière-plan, 3 à la fois (l'onglet ouvert d'abord)
   function precharger() {
     if (!D) return;
-    const carte = { clients: 'clients', installs: 'chantiers', prets: 'prets', atelier: 'atelier', revs: 'revisions', conso: 'conso', demandes: 'demandes', docs: 'docs_societe', devis: 'devis_init', conges: 'conges' };
-    const vus = [...document.querySelectorAll('#nav button')].map(b => (b.getAttribute('onclick') || '').replace(/^aller\('|'\)$/g, ''));
-    const ops = vus.map(o => carte[o]).filter(Boolean);
-    let i = 0;
-    const suivant = () => { const op = ops[i++]; if (!op) return; if (!PREF[op]) { const p = api(op).catch(() => null); PREF[op] = { p, t: Date.now() }; p.then(() => setTimeout(suivant, 150)); } else suivant(); };
-    setTimeout(suivant, 400);
+    memPret.then(() => {
+      const ordre = [onglet].concat(TABS.filter(t => t !== onglet)), ops = [];
+      ordre.forEach(t => (LECT_OPS[t] || []).forEach(o => { const e = MEM[cleMem(o)]; if (ops.indexOf(o) < 0 && !(e && e.v && Date.now() - e.t < 60000)) ops.push(o); }));
+      let i = 0; const suivant = () => { const op = ops[i++]; if (!op) return; rafraichir(op).then(suivant, suivant); };
+      setTimeout(() => { suivant(); suivant(); suivant(); }, 200);
+    });
   }
+  document.addEventListener('input', e => { if (e.target && e.target.closest && e.target.closest('#main')) saisie = true; }, true);
+  document.addEventListener('click', e => { if (e.target && e.target.closest && e.target.closest('#main')) saisie = true; }, true);
   async function api(op, data) {
-    if (!data && PREF[op]) { const x = PREF[op]; delete PREF[op]; if (Date.now() - x.t < 180000) { const r = await x.p; if (r && r.ok) return r; } }
+    if (!data && LECT[op]) {
+      await memPret;
+      const e = MEM[cleMem(op)];
+      if (e && e.v) { if (Date.now() - e.t > 30000) rafraichir(op); return e.r; }
+      const g = GEN, r0 = await rafraichir(op); if (r0 && (r0.ok || g === GEN)) return r0;
+      return envoyer(op);
+    }
+    const ecrit = !SANS_EFFET.test(op);
+    if (ecrit) perime();
+    try { return await envoyer(op, data); } finally { if (ecrit) perime(); }
+  }
+  async function envoyer(op, data) {
     const r = await fetch(EXEC, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ action: 'agence', token: TOKEN, op, qui: QUI }, data || {})) });
     const j = await r.json();
     if (j.expire) {
       let code = ''; try { code = localStorage.getItem('ag_code') || ''; } catch (e) {}
-      if (code && !api.relance) { api.relance = true; const l = await connecter(code); api.relance = false; if (l) return api(op, data); }
+      if (code && !api.relance) { api.relance = true; const l = await connecter(code); api.relance = false; if (l) return envoyer(op, data); }
       ecranCode(); throw new Error('expire');
     }
     return j;
@@ -128,6 +179,7 @@
     const r = await fetch(EXEC, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'agence', op: 'login', code }) });
     const j = await r.json();
     if (!j.ok) { try { localStorage.removeItem('ag_code'); } catch (e) {} return false; }
+    try { const av = localStorage.getItem('ag_code'); if (av && av !== code) memVider(); } catch (e) {}
     TOKEN = j.token; try { localStorage.setItem('ag_code', code); localStorage.setItem('ag_tok', JSON.stringify({ t: j.token, ts: Date.now() })); } catch (e) {} return true;
   }
   function ecranCode(msg) {
@@ -156,6 +208,7 @@
     try { N = await api('init', { cabV: c && c.cabV && c.cabinets ? c.cabV : '' }); } catch (e) { bandeauMaj(false); return; }
     bandeauMaj(false);
     if (!N.ok) { if (!dejaAffiche) document.getElementById('main').innerHTML = '<div class="vide">' + esc(N.message) + '</div>'; return; }
+    if (c && c.moi && N.moi && c.moi.prenom !== N.moi.prenom) memVider();
     if (!N.cabinets && c && c.cabinets) N.cabinets = c.cabinets;
     D = N; ecrireCache(N);
     if (D.partage && D.partage.indexOf(QUI) < 0) { choisirQui(); return; }
@@ -194,6 +247,7 @@
     if (D.voitTout) { /* tous les onglets */ }
     else if (APP === 'conso') tabs = [['taches', 'Mes tâches', retard], ['clients', 'Clients']].concat(D.publier !== false ? [['publier', 'Publier']] : [], [['conso', 'Consommables'], ['demandes', 'Demandes des cabinets']], D.prospects ? [['prospects', 'Prospects']] : [], [['conges', 'Congés'], ['docs', 'Documents'], ['aide', 'Mode d\'emploi']]);
     else if (D.estAD) tabs = tabs.filter(t => t[0] !== 'conso');
+    TABS = tabs.map(t => t[0]);
     if (onglet !== 'recherche' && !tabs.some(t => t[0] === onglet)) onglet = 'taches';
     // Rubriques (une ligne) puis sous-onglets de la rubrique ouverte
     const dispo = RUBRIQUES.map(r => [r[0], r[1], r[2].map(k => tabs.find(t => t[0] === k)).filter(Boolean)]).filter(r => r[2].length);
@@ -205,7 +259,8 @@
     ({ recherche: vueRecherche, taches: vueTaches, clients: vueClients, installs: vueInstalls, conso: vueConso, demandes: vueDemandes, orga: vueOrga, docs: vueDocs, revs: vueRevs, chantiers: vueChantiers, devis: vueDevis, prets: vuePrets, atelier: vueAtelier, instr: vueInstr, pieces: vuePieces, publier: vuePublier, aide: vueAide, doctech: vueDocTech, prospects: vueProspects, financement: vueFinancement, conges: vueConges })[onglet]();
   }
   function aller(o) {
-    onglet = o; PD = []; facVue = false;
+    onglet = o; PD = []; facVue = false; saisie = false;
+    Object.keys(ATTENTE).forEach(k => { try { if (MEM_SET[k]) MEM_SET[k](ATTENTE[k]); } catch (e) {} delete ATTENTE[k]; });
     // Nouvelle zone d'affichage : un onglet encore en chargement écrit dans l'ancienne (invisible) au lieu d'écraser celui-ci
     const old = document.getElementById('main'), nm = old.cloneNode(false); old.replaceWith(nm);
     afficher();
@@ -1396,7 +1451,7 @@
       '<div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end">' + (IN_SUIV[o.statut] || []).map(s => '<button class="btn-light" onclick="inEtape(this,\'' + esc(o.n) + '\',\'' + esc(s).replace(/'/g, '\\\'') + '\')">› ' + esc(s) + '</button>').join('') +
       (o.statut !== 'Retourné au client' ? '<button class="btn-light" onclick="inEdit=\'' + esc(o.n) + '\';vueInstr()">✎ Détails</button>' : '') + '<button class="btn-light" style="color:var(--ko)" onclick="inSuppr(this,\'' + esc(o.n) + '\')">🗑 Supprimer</button></div></div></div>';
     let h = '<h2>Réparations d\'instruments</h2><p class="sub">Turbines, contre-angles, détartreurs… envoyés chez le fournisseur. Les nouvelles fiches se créent dans Dicter (onglet 🔩 Instruments, avec le bon de réparation à imprimer) ou par le praticien depuis son appli. W&amp;H, KaVo et Sirona : on ne fait pas, orienter vers La Clinique de l\'Instrument.</p>' +
-      '<div class="toolbar"><a class="btn" style="text-decoration:none" href="https://clemsn34.github.io/ad-livraison/dicter/" target="_blank">+ Nouvel instrument (Dicter)</a><span class="bdg">' + IN.enCours.length + ' en cours</span><button class="btn-light" onclick="IN=null;vueInstr()">↻ Actualiser</button></div>';
+      '<div class="toolbar"><a class="btn" style="text-decoration:none" href="https://clemsn34.github.io/ad-livraison/dicter/" target="_blank">+ Nouvel instrument (Dicter)</a><span class="bdg">' + IN.enCours.length + ' en cours</span><button class="btn-light" onclick="perime();IN=null;vueInstr()">↻ Actualiser</button></div>';
     IN.statuts.filter(st => st !== 'Retourné au client').forEach(st => { const l = IN.enCours.filter(o => o.statut === st); if (l.length) h += '<div class="sec">' + esc(st) + ' (' + l.length + ')</div>' + l.map(carte).join(''); });
     if (!IN.enCours.length) h += '<div class="vide">Aucun instrument en réparation.</div>';
     if (IN.finis.length) h += '<div class="sec">Derniers retournés au client</div>' + IN.finis.map(carte).join('');
@@ -1453,7 +1508,7 @@
       '<button class="btn-light" onclick="pcEdit=\'' + esc(o.n) + '\';vuePieces()">✎ Détails</button><button class="btn-light" style="color:var(--ko)" onclick="pcSuppr(this,\'' + esc(o.n) + '\')">🗑 Supprimer</button></div></div></div>'; };
     const ret = PCS.enCours.filter(pcRetard).length;
     let h = '<h2>Retours de pièces détachées</h2><p class="sub">Pièces commandées pour un praticien, sous garantie ou en échange standard, jusqu\'au renvoi de l\'ancienne pièce et à l\'avoir du fournisseur. Chaque étape crée la tâche suivante : le bureau commande, le technicien change la pièce, le bureau renvoie l\'ancienne. Les techniciens créent les fiches dans Dicter (⚙️ Pièces, avec le bon de retour à imprimer) ou ici.</p>' +
-      '<div class="toolbar"><input id="pcQ" style="flex:1;min-width:200px" placeholder="🔎 Cabinet, n° RP, référence, n° de série, casier…" value="' + esc(pcFiltre) + '" oninput="pcFiltre=this.value;vuePieces();const q=document.getElementById(\'pcQ\');q.focus();q.setSelectionRange(q.value.length,q.value.length)"><button class="btn" onclick="pcNouv=!pcNouv;if(!pcNouv)pcPre=null;vuePieces()">' + (pcNouv ? 'Fermer' : '+ Nouvelle pièce') + '</button><span class="bdg">' + PCS.enCours.length + ' en cours</span>' + (ret ? '<span class="bdg r">⚠ ' + ret + ' en retard</span>' : '') + '<button class="btn-light" onclick="PCS=null;vuePieces()">↻ Actualiser</button></div>';
+      '<div class="toolbar"><input id="pcQ" style="flex:1;min-width:200px" placeholder="🔎 Cabinet, n° RP, référence, n° de série, casier…" value="' + esc(pcFiltre) + '" oninput="pcFiltre=this.value;vuePieces();const q=document.getElementById(\'pcQ\');q.focus();q.setSelectionRange(q.value.length,q.value.length)"><button class="btn" onclick="pcNouv=!pcNouv;if(!pcNouv)pcPre=null;vuePieces()">' + (pcNouv ? 'Fermer' : '+ Nouvelle pièce') + '</button><span class="bdg">' + PCS.enCours.length + ' en cours</span>' + (ret ? '<span class="bdg r">⚠ ' + ret + ' en retard</span>' : '') + '<button class="btn-light" onclick="perime();PCS=null;vuePieces()">↻ Actualiser</button></div>';
     if (pcNouv) h += '<div class="card"><div class="g3"><div><label>Cabinet / praticien</label><input id="pnCab" list="pnCabs" value="' + esc(pcPre ? pcPre.cabinet : '') + '"><datalist id="pnCabs">' + (D.cabinets || []).slice(0, 4000).map(c => '<option value="' + esc(c.nom) + '">').join('') + '</datalist></div><div><label>Appareil (marque et modèle)</label><input id="pnApp"></div><div><label>N° de série appareil</label><input id="pnSe"></div></div>' +
       '<div class="g3"><div><label>Fournisseur</label><select id="pnFr">' + opt(PC_FRS, '') + '</select></div><div><label>Type de pièce</label><select id="pnTy">' + opt(PC_TYPES, '') + '</select></div><div><label>Référence</label><input id="pnRf"></div></div>' +
       '<div class="g2"><div><label>Désignation</label><input id="pnDs"></div><div><label>Nature de la panne</label><input id="pnPa" value="' + esc(pcPre ? pcPre.panne : '') + '"></div></div>' + (pcPre && pcPre.tacheOrigine ? '<div class="meta">Liée à la tâche ' + esc(pcPre.tacheOrigine) + ' : elle affichera où en est la pièce.</div>' : '') +
@@ -1504,7 +1559,7 @@
     let h = '<h2>Congés</h2><p class="sub">Demande → validation par ' + esc(CG.valideurs.join(', ')) + ' → ' + esc(CG.agenda) + ' le met sur l\'agenda Extrabat (tâche automatique).</p>' +
       '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px">' + kpi('Demandes faites, à valider', aValider.length, CG_COUL['Demandée']) + kpi('Acceptées, à mettre sur l\'agenda', aAgenda.length, CG_COUL['Acceptée']) +
       kpi('Sur l\'agenda (à venir)', surAgenda.length, CG_COUL["Sur l'agenda"]) + kpi('Mes jours posés en ' + an, String(mesJours).replace('.', ','), 'var(--navy)', 'acceptés ou sur l\'agenda') + '</div>' +
-      '<div class="toolbar"><button class="btn" onclick="cgForm=!cgForm;vueConges()">' + (cgForm ? 'Fermer' : '+ Demander des congés') + '</button><button class="btn-light" onclick="CG=null;vueConges()">↻ Actualiser</button></div>';
+      '<div class="toolbar"><button class="btn" onclick="cgForm=!cgForm;vueConges()">' + (cgForm ? 'Fermer' : '+ Demander des congés') + '</button><button class="btn-light" onclick="perime();CG=null;vueConges()">↻ Actualiser</button></div>';
     if (cgForm) {
       const pers = CG.gere ? CG.personnes : CG.personnes.filter(p => p.prenom === moi);
       h += '<div class="card"><div class="g3"><div><label>Pour</label><select id="cgP">' + pers.map(p => '<option' + (p.prenom === moi ? ' selected' : '') + '>' + esc(p.prenom) + '</option>').join('') + '</select></div>' +
