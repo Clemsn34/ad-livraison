@@ -103,7 +103,7 @@
   }
   // ---------------- Vitesse : les lectures sont gardées en mémoire ET sur l'appareil ----------------
   // Un onglet s'affiche tout de suite avec les dernières données connues, puis se met à jour tout seul en arrière-plan.
-  const LECT_OPS = { clients: ['clients'], installs: ['chantiers'], prets: ['prets'], atelier: ['atelier'], revs: ['revisions'], conso: ['conso'], demandes: ['demandes'], docs: ['docs_societe'], devis: ['devis_init'], conges: ['conges'], instr: ['instr_liste'], pieces: ['piece_liste'], publier: ['publications'], prospects: ['prospects'] };
+  const LECT_OPS = { clients: ['clients'], installs: ['chantiers'], prets: ['prets'], atelier: ['atelier'], revs: ['revisions', 'ctr_liste'], financement: ['proj_catalogue'], conso: ['conso'], demandes: ['demandes', 'projets', 'resultats'], docs: ['docs_societe'], devis: ['devis_init'], conges: ['conges'], instr: ['instr_liste'], pieces: ['piece_liste'], publier: ['publications'], prospects: ['prospects'] };
   const LECT = { factures: 1 }; Object.keys(LECT_OPS).forEach(k => LECT_OPS[k].forEach(o => { LECT[o] = 1; }));
   // Appels qui ne modifient rien : ils ne périment pas la mémoire
   const SANS_EFFET = /^(init|login|cab_docs|client_dossiers|fiche_client|parc_cabinet|doc_recherche|doc_dossier|resultats|projets|postes|doublons|devis_liste|exb_fiche|modele_textes|modele_apercu|doc_fichier|cab_doc_ouvrir|doc_ouvrir|facture_pdf|factures_envoyees|traduire|tache_infos|install_exb_chercher)$/;
@@ -140,14 +140,14 @@
     }).catch(() => { if (EN_COURS[op] === moi) delete EN_COURS[op]; return null; });
     EN_COURS[op] = moi; return moi.p;
   }
-  // Après l'ouverture : tous les onglets de la personne sont préparés en arrière-plan, 3 à la fois (l'onglet ouvert d'abord)
+  // Après l'ouverture : tous les onglets de toutes les rubriques sont préparés en arrière-plan, 6 à la fois (l'onglet ouvert d'abord)
   function precharger() {
     if (!D) return;
     memPret.then(() => {
       const ordre = [onglet].concat(TABS.filter(t => t !== onglet)), ops = [];
-      ordre.forEach(t => (LECT_OPS[t] || []).forEach(o => { const e = MEM[cleMem(o)]; if (ops.indexOf(o) < 0 && !(e && e.v && Date.now() - e.t < 60000)) ops.push(o); }));
+      ordre.forEach(t => (LECT_OPS[t] || []).forEach(o => { if ((o === 'projets' || o === 'resultats') && !D.voitTout) return; if (o === 'proj_catalogue' && !D.estAD) return; const e = MEM[cleMem(o)]; if (ops.indexOf(o) < 0 && !(e && e.v && Date.now() - e.t < 60000)) ops.push(o); }));
       let i = 0; const suivant = () => { const op = ops[i++]; if (!op) return; rafraichir(op).then(suivant, suivant); };
-      setTimeout(() => { suivant(); suivant(); suivant(); }, 200);
+      setTimeout(() => { for (let k = 0; k < 6; k++) suivant(); }, 100);  // tous les onglets de toutes les rubriques, 6 à la fois
     });
   }
   document.addEventListener('input', e => { if (e.target && e.target.closest && e.target.closest('#main')) saisie = true; }, true);
