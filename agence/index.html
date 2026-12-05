@@ -1516,12 +1516,99 @@
         '<div class="toolbar" style="margin-top:6px"><button class="btn" onclick="inMaj(this,\'' + esc(o.n) + '\')">Enregistrer</button><button class="btn-light" onclick="inEdit=\'\';vueInstr()">Annuler</button></div></div>' : '') + '</div>' +
       '<div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end">' + (IN_SUIV[o.statut] || []).map(s => '<button class="btn-light" onclick="inEtape(this,\'' + esc(o.n) + '\',\'' + esc(s).replace(/'/g, '\\\'') + '\')">› ' + esc(s) + '</button>').join('') +
       (o.statut !== 'Retourné au client' ? '<button class="btn-light" onclick="inEdit=\'' + esc(o.n) + '\';vueInstr()">✎ Détails</button>' : '') + '<button class="btn-light" style="color:var(--ko)" onclick="inSuppr(this,\'' + esc(o.n) + '\')">🗑 Supprimer</button></div></div></div>';
-    let h = '<h2>Réparations d\'instruments</h2><p class="sub">Turbines, contre-angles, détartreurs… envoyés chez le fournisseur. Les nouvelles fiches se créent dans Dicter (onglet 🔩 Instruments, avec le bon de réparation à imprimer) ou par le praticien depuis son appli. W&amp;H, KaVo et Sirona : on ne fait pas, orienter vers La Clinique de l\'Instrument.</p>' +
-      '<div class="toolbar"><a class="btn" style="text-decoration:none" href="https://clemsn34.github.io/ad-livraison/dicter/" target="_blank">+ Nouvel instrument (Dicter)</a><span class="bdg">' + IN.enCours.length + ' en cours</span><button class="btn-light" onclick="perime();IN=null;vueInstr()">↻ Actualiser</button></div>';
+    let h = '<h2>Réparations d\'instruments</h2><p class="sub">Turbines, contre-angles, détartreurs… envoyés chez le fournisseur. Créez la fiche ici avec « + Nouvel instrument » (le bon de réparation s\'imprime à la fin) ; sur le téléphone, les techniciens passent par Dicter, et le praticien peut le demander depuis son appli. W&amp;H, KaVo et Sirona : on ne fait pas, orienter vers La Clinique de l\'Instrument.</p>' +
+      '<div class="toolbar"><button class="btn" onclick="inNouv=!inNouv;vueInstr()">' + (inNouv ? 'Fermer' : '+ Nouvel instrument') + '</button><span class="bdg">' + IN.enCours.length + ' en cours</span><button class="btn-light" onclick="perime();IN=null;vueInstr()">↻ Actualiser</button></div>';
+    if (inNouv) h += inForm();
     IN.statuts.filter(st => st !== 'Retourné au client').forEach(st => { const l = IN.enCours.filter(o => o.statut === st); if (l.length) h += '<div class="sec">' + esc(st) + ' (' + l.length + ')</div>' + l.map(carte).join(''); });
     if (!IN.enCours.length) h += '<div class="vide">Aucun instrument en réparation.</div>';
     if (IN.finis.length) h += '<div class="sec">Derniers retournés au client</div>' + IN.finis.map(carte).join('');
     main.innerHTML = h;
+  }
+  // Nouvel instrument : même formulaire que dans Dicter, mais directement dans l'Agence (ordinateur)
+  const IN_MARQUES = ['NSK', 'Bien-Air', 'W&H', 'KaVo', 'Acteon', 'EMS', 'Dentsply Sirona', 'Autre'];
+  const IN_TYPES = ['Turbine', 'Contre-angle', 'Pièce à main', 'Micromoteur', 'Détartreur', 'Moteur de chirurgie', 'Contre-angle de chirurgie', 'Aéropolisseur', 'Lampe à polymériser', 'Autre'];
+  const IN_MODELES = {
+    'NSK': ['Ti-Max Z95L', 'Ti-Max Z25L', 'Ti-Max Z45L', 'Ti-Max Z900L', 'Ti-Max Z800L', 'Ti-Max X95L', 'Ti-Max X25L', 'Ti-Max X57L', 'Ti-Max X-SG20L', 'Nano95LS', 'Nano25LS', 'S-Max M95L', 'S-Max M25L', 'S-Max M600L', 'S-Max M900L', 'Pana-Max', 'Varios 170', 'Varios 970', 'Surgic Pro', 'NLX Nano', 'iCare+'],
+    'Bien-Air': ['CA 1:5 L Micro-Series', 'CA 1:1 L Micro-Series', 'EVO.15 1:5 L', 'Tornado X', 'Tornado S', 'Bora L', 'Prestige L', 'MX2', 'MCX', 'PM 1:1', 'CA 20:1 L'],
+    'W&H': ['Synea Fusion TK-98 L', 'Synea Vision TK-100 L', 'Synea Fusion WK-99 LT', 'Synea Vision WK-99 LT', 'Proxeo', 'Primea', 'WS-75 L'],
+    'KaVo': ['MASTERmatic LUX M25 L', 'MASTERmatic LUX M05 L', 'EXPERTmatic E25 L', 'MASTERtorque M9000 L', 'EXPERTtorque E680 L', 'GENTLEsilence', 'SONICflex'],
+    'Acteon': ['Newtron Slim', 'Newtron P5', 'Newtron LED', 'Suprasson P5', 'Piezotome', 'Mini LED'],
+    'EMS': ['Piezon', 'Airflow Prophylaxis Master', 'Airflow handy 3.0', 'Piezon Master 700'],
+    'Dentsply Sirona': ['T1 Line', 'T2 Line', 'T3 Line', 'Cavitron', 'SiroAir'],
+  };
+  // Marques dont on ne fait pas les réparations : orienter le praticien ailleurs
+  const IN_NON_REPARE = /^(W&H|KaVo|Dentsply Sirona)$/;
+  const IN_MSG_NON = 'Nous ne prenons pas en charge les réparations de cette marque. Orientez le praticien vers La Clinique de l\'Instrument ou un autre réparateur.';
+  let INF = null, inNouv = false;
+  const inVide = () => { const d = new Date(); return { cabinet: '', marque: '', type: '', modele: '', serie: '', panne: '', datePanne: d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'), garantie: 'À vérifier', garantieInfo: '', garantieDemandee: false, contact: '', tel: '', etape: 'Récupéré' }; };
+  function inLire() { const v = id => (document.getElementById(id) || { value: '' }).value.trim(); if (!document.getElementById('inCab')) return; INF.cabinet = v('inCab'); INF.modele = v('inMo'); INF.serie = v('inSe'); INF.panne = v('inPa'); INF.datePanne = v('inDt'); INF.contact = v('inCo'); INF.tel = v('inTe'); INF.garantieDemandee = document.getElementById('inGd').checked; }
+  function inChoix(k, val) { inLire(); INF[k] = INF[k] === val && k !== 'etape' ? '' : val; if (k === 'marque' || k === 'type') { INF.garantie = 'À vérifier'; INF.garantieInfo = ''; } vueInstr(); }
+  function inForm() {
+    if (!INF) INF = inVide();
+    const F = INF, chips = (k, l, lib) => '<div class="chips">' + l.map(x => '<label style="cursor:pointer' + (F[k] === x ? ';background:var(--navy);color:#fff;border-color:var(--navy)' : '') + '" onclick="inChoix(\'' + k + '\',\'' + esc(x).replace(/'/g, '\\\'') + '\')">' + esc(lib ? lib[x] : x) + '</label>').join('') + '</div>';
+    const mods = IN_MODELES[F.marque] || [], non = IN_NON_REPARE.test(F.marque);
+    const gb = F.garantie === 'Sous garantie' ? '<span class="bdg v">Sous garantie</span>' : F.garantie === 'Hors garantie' ? '<span class="bdg r">Hors garantie</span>' : '<span class="bdg o">Garantie à vérifier</span>';
+    return '<div class="card" style="border-top:4px solid var(--gold)"><h3 style="margin:0 0 4px;color:var(--navy)">Nouvel instrument à réparer</h3><p class="sub" style="margin:0 0 8px">Remplissez de haut en bas : cabinet, instrument, panne, garantie. À la fin, la fiche est créée et le bon de réparation s\'ouvre pour l\'imprimer et le glisser dans le colis.</p>' +
+      '<div class="sec">1 · Le cabinet</div><div class="g3"><div><label>Cabinet / praticien</label><input id="inCab" list="cabs" value="' + esc(F.cabinet) + '" placeholder="Nom du cabinet"></div><div><label>Contact (facultatif)</label><input id="inCo" value="' + esc(F.contact) + '" placeholder="Dr … ou assistante"></div><div><label>Téléphone (facultatif)</label><input id="inTe" value="' + esc(F.tel) + '"></div></div>' +
+      '<div class="sec">2 · L\'instrument</div><label>Marque</label>' + chips('marque', IN_MARQUES) +
+      (non ? '<div style="background:#FDECEA;color:#B03A2E;border-radius:10px;padding:10px 12px;font-weight:700;margin-top:6px">⛔ ' + esc(IN_MSG_NON) + '</div>' : '') +
+      '<label>Instrument</label>' + chips('type', IN_TYPES) +
+      '<div class="g2"><div><label>Modèle</label><input id="inMo" list="inMods" value="' + esc(F.modele) + '" placeholder="Ex. : Ti-Max Z95L, Nano95LS…"><datalist id="inMods">' + mods.map(x => '<option value="' + esc(x) + '">').join('') + '</datalist></div><div><label>N° de série (gravé sur l\'instrument)</label><input id="inSe" value="' + esc(F.serie) + '" style="text-transform:uppercase"></div></div>' +
+      '<div class="sec">3 · La panne</div><div class="g2"><div><label>Description de la panne</label><textarea id="inPa" rows="2" placeholder="Ex. : bruit au démarrage, plus de spray, la tête chauffe">' + esc(F.panne) + '</textarea></div><div><label>Date de la panne</label><input id="inDt" type="date" value="' + esc(F.datePanne) + '"></div></div>' +
+      '<div class="sec">4 · La garantie ' + gb + '</div><div class="meta" id="inGi">' + esc(F.garantieInfo || 'Cliquez sur « Vérifier la garantie » : l\'achat est cherché dans les factures Extrabat du cabinet.') + '</div>' +
+      '<div class="toolbar" style="margin-top:6px"><button class="btn-light" style="border-color:var(--navy);color:var(--navy)" onclick="inGarantie(this)">🔎 Vérifier la garantie</button><button class="btn-light" onclick="inLire();INF.garantie=\'Sous garantie\';INF.garantieInfo=\'Indiqué à la main\';INF.garantieDemandee=true;vueInstr()">Sous garantie</button><button class="btn-light" onclick="inLire();INF.garantie=\'Hors garantie\';INF.garantieInfo=\'Indiqué à la main\';vueInstr()">Hors garantie</button></div>' +
+      '<label style="display:flex;gap:8px;align-items:center;font-weight:normal;margin-top:8px;cursor:pointer"><input type="checkbox" id="inGd" style="width:auto"' + (F.garantieDemandee ? ' checked' : '') + '> Demander la prise sous garantie au fournisseur</label><div class="meta">⚠ Un choc sur la tête ou une chute n\'est jamais pris sous garantie.</div>' +
+      '<div class="sec">5 · Où en est-on ?</div>' + chips('etape', ['À récupérer chez le praticien', 'Récupéré', 'Demande de devis faite'], { 'À récupérer chez le praticien': 'Pas encore récupéré', 'Récupéré': 'Récupéré aujourd\'hui', 'Demande de devis faite': 'Récupéré + devis déjà demandé au fournisseur' }) +
+      '<p class="err" id="inErr"></p><div class="toolbar"><button class="btn" onclick="inCreer(this)"' + (non ? ' disabled' : '') + '>✓ Enregistrer et imprimer le bon de réparation</button><button class="btn-light" onclick="inNouv=false;vueInstr()">Fermer</button><button class="btn-light" onclick="if(confirm(\'Effacer le formulaire ?\')){INF=null;vueInstr()}">Effacer</button></div>' +
+      '<div class="meta" style="margin-top:8px">Ensuite, la fiche avance avec les boutons de la liste : demande de devis → devis fait → accepté / refusé → retour demandé → retourné au client.</div></div>' + datalistCabs();
+  }
+  async function inGarantie(b) {
+    inLire(); b.disabled = true; b.textContent = 'Recherche dans Extrabat…';
+    const c = (D.cabinets || []).find(x => x.nom.toLowerCase() === INF.cabinet.toLowerCase());
+    try { const r = await api('instr_garantie', { marque: INF.marque, type: INF.type, modele: INF.modele, serie: INF.serie, cabinet: INF.cabinet, cabId: c ? c.id : '' }); if (!r.ok) throw new Error(r.message); INF.garantie = r.garantie; INF.garantieInfo = r.info; if (r.garantie === 'Sous garantie') INF.garantieDemandee = true; }
+    catch (e) { INF.garantieInfo = 'Vérification impossible : ' + e.message; }
+    vueInstr();
+  }
+  async function inCreer(b) {
+    inLire(); const F = INF, err = document.getElementById('inErr'); err.textContent = '';
+    if (F.cabinet.length < 2) { err.textContent = 'Indiquez le cabinet.'; return; }
+    if (!F.marque && !F.type) { err.textContent = 'Choisissez la marque et l\'instrument.'; return; }
+    if (IN_NON_REPARE.test(F.marque)) { err.textContent = IN_MSG_NON; return; }
+    if (F.panne.length < 3) { err.textContent = 'Décrivez la panne.'; return; }
+    const c = (D.cabinets || []).find(x => x.nom.toLowerCase() === F.cabinet.toLowerCase());
+    const w = window.open('', '_blank'); // ouverte tout de suite (sinon bloquée), remplie après l'enregistrement
+    b.disabled = true; b.textContent = 'Enregistrement…';
+    try {
+      const st = F.etape === 'Demande de devis faite' ? 'Récupéré' : F.etape;
+      const r = await api('instr_ajouter', Object.assign({}, F, { serie: F.serie.toUpperCase(), cabId: c ? c.id : '', statut: st })); if (!r.ok) throw new Error(r.message);
+      let f = r.fiche;
+      if (F.etape === 'Demande de devis faite') { try { const r2 = await api('instr_maj', { n: r.n, statut: F.etape }); if (r2.ok && r2.fiche) f = r2.fiche; } catch (e) {} }
+      inBon(f, w); INF = null; inNouv = false; IN = null; vueInstr();
+    } catch (e) { if (w) w.close(); b.disabled = false; b.textContent = '✓ Enregistrer et imprimer le bon de réparation'; err.textContent = 'Non enregistré : ' + e.message; }
+  }
+  function inBon(x, w) {
+    if (!x) return;
+    w = w || window.open('', '_blank');
+    if (!w) { alert('Autorisez les fenêtres pour imprimer le bon.'); return; }
+    const logo = 'https://clemsn34.github.io/ad-livraison/agence/icone-192.png?v=2', auj = new Date().toLocaleDateString('fr-FR');
+    const ligne = (l, v) => v ? '<tr><th>' + esc(l) + '</th><td>' + esc(v) + '</td></tr>' : '';
+    const achat = x.garantieInfo && /acheté le/.test(x.garantieInfo) ? x.garantieInfo.replace(/\s*\(.*\)$/, '') : '';
+    w.document.write('<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bon de réparation ' + esc(x.n) + '</title><style>' +
+      'body{font-family:Segoe UI,Arial,sans-serif;color:#1F2937;margin:24px;font-size:14px}header{display:flex;align-items:center;gap:14px;border-bottom:3px solid #E3A72F;padding-bottom:10px}header img{width:56px;height:56px}' +
+      'h1{color:#0F2347;font-size:22px;margin:0}h2{color:#0F2347;font-size:15px;margin:20px 0 6px;text-transform:uppercase;letter-spacing:.05em}.ad{font-size:12.5px;color:#5A6880;line-height:1.5}.num{margin-left:auto;text-align:right}.num b{font-size:20px;color:#0F2347}' +
+      'table{width:100%;border-collapse:collapse}th{width:34%;text-align:left;background:#EEF2F8;color:#0F2347;padding:7px 9px;font-size:13px;border:1px solid #DCE3EE}td{padding:7px 9px;border:1px solid #DCE3EE}' +
+      '.gar{margin-top:12px;padding:10px 12px;border-radius:8px;font-weight:700}.oui{background:#E7F5EC;color:#1E8449}.non{background:#FFF4DC;color:#8A5A00}.sig{display:flex;gap:20px;margin-top:28px}.sig div{flex:1;border-top:1px solid #9AA6B8;padding-top:6px;font-size:12px;color:#5A6880;height:60px}' +
+      '.no{margin-top:22px}@media print{.no{display:none}body{margin:12mm}}</style></head><body>' +
+      '<header><img src="' + logo + '" alt=""><div><h1>Bon de réparation</h1><div class="ad"><b>Alternative Dentaire</b> · 10 rue de la Prade, 34880 Lavérune<br>04 69 96 03 60 · contact@alternativedentaire.fr</div></div><div class="num">N°<br><b>' + esc(x.n) + '</b><br><span class="ad">' + auj + '</span></div></header>' +
+      '<h2>Instrument</h2><table>' + ligne('Marque', x.marque) + ligne('Instrument', x.type) + ligne('Modèle / référence', x.modele) + ligne('N° de série', x.serie || 'non relevé') + '</table>' +
+      '<h2>Panne constatée</h2><table>' + ligne('Description', x.panne) + ligne('Date de la panne', x.datePanne) + '</table>' +
+      '<div class="gar ' + (x.garantieDemandee ? 'oui' : 'non') + '">' + (x.garantieDemandee ? '☑ Prise sous garantie demandée' + (achat ? ' · ' + esc(achat) : '') : '☐ Hors garantie : merci de nous adresser un devis avant toute réparation') + '</div>' +
+      '<h2>Praticien et suivi</h2><table>' + ligne('Praticien / cabinet', x.cabinet) + ligne('Contact', x.contact) + ligne('Notre référence', x.n) + ligne('Votre n° de dossier', x.dossier) + '</table>' +
+      '<p class="ad" style="margin-top:14px">Merci d\'envoyer le devis et le suivi à <b>contact@alternativedentaire.fr</b> en rappelant la référence <b>' + esc(x.n) + '</b>, et de nous retourner l\'instrument à l\'adresse ci-dessus.</p>' +
+      '<div class="sig"><div>Remis par Alternative Dentaire</div><div>Reçu par le fournisseur</div></div>' +
+      '<div class="no"><button onclick="window.print()" style="font:inherit;font-size:16px;padding:12px 18px;border-radius:10px;border:2px solid #E3A72F;background:#0F2347;color:#fff;font-weight:700">🖨 Imprimer</button></div>' +
+      '<script>setTimeout(function(){try{window.print()}catch(e){}},600)<\/script></body></html>');
+    w.document.close();
   }
   async function inEtape(b, n, st) {
     const data = { n, statut: st };
