@@ -106,7 +106,7 @@
   const LECT_OPS = { clients: ['clients'], installs: ['chantiers'], prets: ['prets'], atelier: ['atelier'], revs: ['revisions'], conso: ['conso'], demandes: ['demandes'], docs: ['docs_societe'], devis: ['devis_init'], conges: ['conges'], instr: ['instr_liste'], pieces: ['piece_liste'], publier: ['publications'], prospects: ['prospects'] };
   const LECT = { factures: 1 }; Object.keys(LECT_OPS).forEach(k => LECT_OPS[k].forEach(o => { LECT[o] = 1; }));
   // Appels qui ne modifient rien : ils ne périment pas la mémoire
-  const SANS_EFFET = /^(init|login|cab_docs|client_dossiers|fiche_client|parc_cabinet|doc_recherche|doc_dossier|resultats|projets|postes|doublons|devis_liste|exb_fiche|modele_textes|modele_apercu|doc_fichier|cab_doc_ouvrir|doc_ouvrir|facture_pdf|factures_envoyees|traduire|tache_infos)$/;
+  const SANS_EFFET = /^(init|login|cab_docs|client_dossiers|fiche_client|parc_cabinet|doc_recherche|doc_dossier|resultats|projets|postes|doublons|devis_liste|exb_fiche|modele_textes|modele_apercu|doc_fichier|cab_doc_ouvrir|doc_ouvrir|facture_pdf|factures_envoyees|traduire|tache_infos|install_exb_chercher)$/;
   const MEM = {}, EN_COURS = {}, ATTENTE = {}; let GEN = 0, saisie = false, TABS = [];
   const cleMem = op => cleCache() + '|' + op;
   const bdd = new Promise(res => { try { const q = indexedDB.open('agence_lect', 1); q.onupgradeneeded = () => q.result.createObjectStore('l'); q.onsuccess = () => res(q.result); q.onerror = () => res(null); q.onblocked = () => res(null); } catch (e) { res(null); } });
@@ -362,7 +362,9 @@
         '<label>Matériel installé</label><div class="chips">' + D.materiels.map(m => '<label><input type="checkbox" name="niM" value="' + esc(m) + '">' + esc(m) + '</label>').join('') + '</div>' +
         '<div class="g2"><div><label>Financement</label><select id="niF">' + D.financements.map(f => '<option>' + esc(f) + '</option>').join('') + '</select></div>' +
         '<div><label>Organisme de financement</label><input id="niO" placeholder="Ex. : banque, leasing…"></div></div>' +
-        '<label>Notes</label><textarea id="niN" rows="2"></textarea><p class="err" id="niErr"></p><button class="btn" onclick="creerInstall(this)">Créer l\'installation et les tâches</button></div>' + datalistCabs();
+        '<label>Notes</label><textarea id="niN" rows="2"></textarea>' +
+        '<label style="display:flex;gap:8px;align-items:center;margin-top:10px;cursor:pointer;background:#EEF7F0;border:1px solid #BFDCC6;border-radius:8px;padding:9px 12px"><input type="checkbox" id="niFaite" style="width:auto" onchange="document.getElementById(\'niBtn\').textContent=this.checked?\'✓ Enregistrer l\\\'installation effectuée\':\'Créer l\\\'installation et les tâches\'"><span><b>✓ Installation déjà effectuée</b><br><span class="meta">Le matériel installé est repris tout seul de la commande Extrabat du cabinet : inutile de le cocher. Pas de tâches de préparation.</span></span></label>' +
+        '<p class="err" id="niErr"></p><button class="btn" id="niBtn" onclick="creerInstall(this)">Créer l\'installation et les tâches</button></div>' + datalistCabs();
     }
     const enCours = D.installations.filter(i => i.statut === 'Planifiée'), faites = D.installations.filter(i => i.statut === 'Réalisée');
     // Chantiers en cours : installations planifiées + dossiers praticiens avec un dossier technique (« Dossiers techniciens »)
@@ -436,10 +438,10 @@
     if (ouv) {
       const b = BLD[i.n];
       if (!b) h += '<div class="meta">Chargement du matériel (commande Extrabat)…</div>';
-      else if (!b.ok) h += '<div class="meta" style="color:var(--ko)">' + esc(b.message) + '</div>';
+      else if (!b.ok) h += '<div class="meta" style="color:var(--ko)">' + esc(b.message) + '</div>' + blProps(i.n, b);
       else {
         const k = esc(i.n), ck = (l, champ, fait) => '<label style="display:flex;align-items:center;gap:4px;font-size:12.5px;white-space:nowrap"><input type="checkbox"' + (fait ? ' checked' : '') + ' onchange="blCocher(\'' + k + '\',' + l.ligne + ',\'' + champ + '\',this.checked,this)">' + (champ === 'recu' ? 'Reçu' : 'Chargé') + '</label>';
-        h += '<div class="meta" style="margin-top:6px">Source : ' + esc(b.source) + '. Le bureau coche « Reçu » à l\'arrivée, le technicien coche « Chargé » en remplissant le camion.</div>' +
+        h += blProps(i.n, b) + '<div class="meta" style="margin-top:6px">Source : ' + esc(b.source) + '. Le bureau coche « Reçu » à l\'arrivée, le technicien coche « Chargé » en remplissant le camion.</div>' +
           b.lignes.map(l => '<div class="row" style="padding:5px 0;border-bottom:1px solid var(--line);align-items:flex-start"><div style="flex:1"><b>' + esc(l.quantite && l.quantite !== '1' ? l.quantite + ' × ' : '') + esc(l.designation) + '</b>' + (l.reference ? ' <span class="meta">' + esc(l.reference) + '</span>' : '') +
             ((l.recuLe || l.chargeLe) ? '<div class="meta">' + [l.recuLe ? 'reçu le ' + esc(l.recuLe) + ' (' + esc(l.recuPar) + ')' : '', l.chargeLe ? 'chargé le ' + esc(l.chargeLe) + ' (' + esc(l.chargePar) + ')' : ''].filter(Boolean).join(' · ') + '</div>' : '') + '</div>' +
             '<div style="display:flex;flex-direction:column;gap:4px">' + ck(l, 'recu', !!l.recuLe) + ck(l, 'charge', !!l.chargeLe) + '</div></div>').join('') +
@@ -447,6 +449,25 @@
       }
     }
     return h + '</div>';
+  }
+  // Cabinet non relié à Extrabat : on propose les clients Extrabat qui ressemblent, un clic pour relier et reprendre la commande
+  function blProps(n, b) {
+    if (!b || !b.propositions) return '';
+    const k = esc(n);
+    return '<div style="background:#FFF8E6;border:1px solid #F0D48A;border-radius:8px;padding:10px 12px;margin-top:8px"><b>Ce cabinet n\'est pas encore relié à Extrabat.</b> ' + (b.propositions.length ? 'Choisissez le bon client : sa commande sera reprise toute seule.' : 'Aucun client ressemblant trouvé dans Extrabat.') +
+      b.propositions.map(p => '<div class="row" style="padding:6px 0;border-top:1px solid #F0E2B8;margin-top:6px;gap:8px;flex-wrap:wrap"><div style="flex:1;min-width:200px"><b>' + esc(p.nom) + '</b><div class="meta">' + esc([p.adresse, p.email, p.tel].filter(Boolean).join(' · ') || 'client Extrabat n° ' + p.id) + '</div></div><button class="btn" onclick="blLier(this,\'' + k + '\',\'' + esc(p.id) + '\')">🔗 C\'est lui</button></div>').join('') +
+      '<div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap"><input id="blQ' + k + '" placeholder="Autre nom à chercher dans Extrabat" style="flex:1;min-width:180px"><button class="btn-light" onclick="blChercher(this,\'' + k + '\')">Chercher</button></div></div>';
+  }
+  async function blLier(b, n, exId) {
+    b.disabled = true; b.textContent = 'Lecture de la commande…';
+    let r; try { r = await api('install_lier_exb', { install: n, exId }); } catch (e) { r = { ok: false, message: 'Connexion impossible.' }; }
+    blMaj(n, r); afficher();
+  }
+  async function blChercher(b, n) {
+    const q = document.getElementById('blQ' + n).value.trim(); if (q.length < 3) return;
+    b.disabled = true; b.textContent = 'Recherche…';
+    let r; try { r = await api('install_exb_chercher', { install: n, q }); } catch (e) { r = { ok: false }; }
+    if (r && r.ok && BLD[n]) { BLD[n].propositions = r.propositions; } afficher();
   }
   function blMaj(n, r) { BLD[n] = r; if (r.ok) { D.blStats = D.blStats || {}; D.blStats[n] = { total: r.lignes.length, recus: r.lignes.filter(l => l.recuLe).length, charges: r.lignes.filter(l => l.chargeLe).length }; } }
   async function blBasculer(n) { blOuvert = blOuvert === n ? '' : n; afficher(); if (blOuvert === n) { let r; try { r = await api('bl_get', { install: n }); } catch (e) { r = { ok: false, message: 'Connexion impossible.' }; } blMaj(n, r); if (blOuvert === n) afficher(); } }
@@ -655,7 +676,7 @@
         '<b style="color:var(--navy);font-size:15px">' + esc(i.cabinet) + '</b>' + (i.praticien ? ' · ' + esc(i.praticien) : '') +
         '<div class="meta">' + esc(i.n) + ' · le ' + esc(i.date) + (j !== null && i.statut === 'Planifiée' ? (j >= 0 ? ' (dans ' + j + ' j)' : ' (date passée)') : '') + ' · ' + esc(i.materiel) + '</div>' +
         '<div style="margin-top:6px">' + badgeFin(i.financement) + (i.organisme ? '<span class="bdg">' + esc(i.organisme) + '</span>' : '') + '<span class="bdg">' + esc(i.statut) + '</span></div>' +
-        (() => { const dt = dtInstall(i); return (i.statut === 'Planifiée' || dt) ? '<div class="toolbar" style="margin-top:8px">' + (dt ? '<button class="btn-light" onclick="pratOuvrir(this,\'' + esc(dt.id) + '\')">📄 Dossier technique' + mo(dt.taille) + '</button>' : '') + (i.statut === 'Planifiée' ? '<button class="btn" onclick="ouvrirParc({ cabId: \'' + esc(i.cabId || '') + '\', cabinet: \'' + esc(i.cabinet).replace(/'/g, '') + '\', install: \'' + esc(i.n) + '\', terminer: true })">✓ Installation effectuée</button>' : '') + '</div>' : ''; })() +
+        (() => { const dt = dtInstall(i); return (i.statut === 'Planifiée' || dt) ? '<div class="toolbar" style="margin-top:8px">' + (dt ? '<button class="btn-light" onclick="pratOuvrir(this,\'' + esc(dt.id) + '\')">📄 Dossier technique' + mo(dt.taille) + '</button>' : '') + (i.statut === 'Planifiée' ? '<button class="btn" style="background:#1E8449;border-color:#1E8449" onclick="installFaite(this,\'' + esc(i.n) + '\')">✓ Installation effectuée</button><button class="btn-light" title="Facultatif : saisir chaque appareil avec son numéro de série" onclick="ouvrirParc({ cabId: \'' + esc(i.cabId || '') + '\', cabinet: \'' + esc(i.cabinet).replace(/'/g, '') + '\', install: \'' + esc(i.n) + '\', terminer: true })">🧰 Détailler les appareils (n° de série)</button>' : '') + '</div>' : ''; })() +
         (alerte ? '<div class="meta" style="color:#8A5A00;font-weight:700;margin-top:6px">⚠ Financement non validé : ne pas installer avant validation.</div>' : '') +
         (ts.length ? '<div class="meta">' + faites + ' / ' + ts.length + ' tâches faites</div><div class="prog"><i style="width:' + Math.round(100 * faites / ts.length) + '%"></i></div>' : '') + '</div>' +
         '<div style="width:180px"><label style="margin-top:0">Financement</label><select onchange="majInstall(\'' + esc(i.n) + '\',{financement:this.value})">' + D.financements.map(f => '<option' + (f === i.financement ? ' selected' : '') + '>' + esc(f) + '</option>').join('') + '</select>' +
@@ -668,12 +689,31 @@
     const mat = [...document.querySelectorAll('input[name=niM]:checked')].map(i => i.value);
     if (nom.length < 3) { err.textContent = 'Indiquez le cabinet.'; return; }
     if (!v('niD')) { err.textContent = 'Indiquez la date d\'installation.'; return; }
-    if (!mat.length) { err.textContent = 'Cochez le matériel installé.'; return; }
-    b.disabled = true; b.textContent = 'Création…';
-    const r = await api('installation_creer', { cabinet: nom, cabId: cab ? cab.id : '', praticien: v('niP'), date: v('niD'), materiel: mat, financement: v('niF'), organisme: v('niO'), notes: v('niN') });
-    if (!r.ok) { b.disabled = false; b.textContent = 'Créer l\'installation et les tâches'; err.textContent = r.message; return; }
-    formInstall = false; CH = null; await charger(); alert('Installation ' + r.n + ' créée avec ' + r.taches + ' tâche(s).');
+    const faite = !!(document.getElementById('niFaite') || {}).checked, lib = b.textContent;
+    if (!mat.length && !faite) { err.textContent = 'Cochez le matériel installé (ou « Installation déjà effectuée » pour le reprendre d\'Extrabat).'; return; }
+    b.disabled = true; b.textContent = faite ? 'Lecture de la commande Extrabat…' : 'Création…';
+    let r; try { r = await api('installation_creer', { cabinet: nom, cabId: cab ? cab.id : '', praticien: v('niP'), date: v('niD'), materiel: mat, financement: v('niF'), organisme: v('niO'), notes: v('niN'), faite }); } catch (e) { r = { ok: false, message: 'Connexion impossible.' }; }
+    if (!r.ok) { b.disabled = false; b.textContent = lib; err.textContent = r.message; return; }
+    formInstall = false; CH = null; await charger(); alert('Installation ' + r.n + (faite ? ' enregistrée comme effectuée' : ' créée') + ' avec ' + r.taches + ' tâche(s).' + (faite ? '\n\n' + repriseTexte(r.reprise) : ''));
     if (blApres) { blApres = false; blBasculer(r.n); }
+  }
+  function repriseTexte(x) {
+    if (!x || !x.ok) return 'Matériel non repris d\'Extrabat : ' + ((x && x.message) || 'erreur') + '\nVous pouvez l\'ajouter dans « Bon de livraison » de l\'installation.';
+    return (x.extrabat ? 'Matériel repris d\'Extrabat (' + x.source + ') : ' : 'Extrabat n\'a rien donné, matériel repris de l\'installation (' + x.source + ') : ') + x.lignes + ' ligne(s)\n' + (x.apercu || []).map(a => '• ' + a).join('\n') + (x.lignes > (x.apercu || []).length ? '\n…' : '');
+  }
+  // Un seul clic : l'installation passe « Réalisée » et le matériel installé est repris de la commande Extrabat
+  async function installFaite(b, n) {
+    if (!confirm('Marquer cette installation comme effectuée ?\nLe matériel installé sera repris de la commande Extrabat du cabinet.')) return;
+    const lib = b.textContent; b.disabled = true; b.textContent = 'Lecture de la commande Extrabat…';
+    let r; try { r = await api('installation_faite', { n }); } catch (e) { r = { ok: false, message: 'Connexion impossible.' }; }
+    if (!r.ok) { b.disabled = false; b.textContent = lib; alert(r.message || 'Impossible.'); return; }
+    const i = D.installations.find(x => x.n === n); if (i) i.statut = 'Réalisée';
+    afficher(); charger();
+    const x = r.reprise || {};
+    if (x.ok && x.extrabat) { alert('Installation effectuée.\n\n' + repriseTexte(x)); return; }
+    // Pas de commande Extrabat reprise : on ouvre le bon de livraison, qui propose les clients Extrabat à relier
+    alert('Installation effectuée.\n\nLe matériel n\'a pas pu être repris d\'Extrabat' + (x.message ? ' (' + x.message + ')' : '') + '.\nChoisissez le bon client Extrabat dans la liste qui s\'ouvre : la commande sera reprise.');
+    blOuvert = ''; blBasculer(n);
   }
   // Bon de livraison depuis une carte de chantier (dossier Drive) : formulaire d'installation prérempli (cabinet, date du jour),
   // on coche le matériel (tâches automatiques), puis la fiche à cocher s'ouvre toute seule
