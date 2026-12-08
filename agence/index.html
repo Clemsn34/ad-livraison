@@ -272,7 +272,7 @@
     let h = '<h2>' + (filtreTaches === 'moi' ? 'Mes tâches' : 'Tâches') + '</h2><p class="sub">Cochez une tâche quand elle est faite. Seules les tâches liées à une installation ont une date.</p>' +
       '<div class="toolbar"><select onchange="filtreTaches=this.value;afficher()"><option value="moi">Mes tâches</option><option value="tous"' + (filtreTaches === 'tous' ? ' selected' : '') + '>Toute l\'équipe</option>' +
       D.equipe.filter(e => e.prenom !== D.moi.prenom).map(e => '<option value="' + esc(e.prenom) + '"' + (filtreTaches === e.prenom ? ' selected' : '') + '>' + esc(e.prenom) + ' (' + esc(e.role) + ')</option>').join('') + '</select>' +
-      '<button class="btn-light" onclick="document.getElementById(\'nt\').style.display=\'block\'">+ Nouvelle tâche</button><button class="btn-light" onclick="panneauNotif()">🔔 Notifications sur mon téléphone</button></div><div id="notifP"></div>' +
+      '<button class="btn-light" onclick="document.getElementById(\'nt\').style.display=\'block\'">+ Nouvelle tâche</button></div><div id="notifP"></div>' +
       '<div class="card" id="nt" style="display:none"><div class="g2"><div><label>Client / cabinet (vide = tâche interne)</label><input id="ntC" list="cabs" placeholder="Ex. : Dr Marty"></div><div><label>Tâche</label><input id="ntT" placeholder="Ex. : rappeler le Dr Martin pour le devis"></div>' +
       '</div>' +
       '<label>Pour (une ou plusieurs personnes : la première qui la fait la coche)</label>' + chipsPour('ntP', [D.moi.prenom]) +
