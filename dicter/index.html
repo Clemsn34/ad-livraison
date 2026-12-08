@@ -418,7 +418,7 @@ function afficherFiche(f, ancienne) {
     (telL ? '<a href="tel:' + esc(telL) + '" style="display:inline-block;margin-top:8px;color:#1F4FA8;font-weight:700;text-decoration:none">📞 ' + esc(tel) + '</a>' : '') +
     '<div style="margin-top:10px">' + form + hot + '</div></div>';
   h += '<div class="sec">Matériel en prêt chez lui</div>' + (f.prets.length ? f.prets.map(p => '<div class="mat"><div class="d"><b>' + esc(p.materiel) + '</b><span>N° ' + esc(p.serie || '—') + ' · prêté le ' + esc(p.le) + (p.retour ? ' · retour ' + (p.retard ? '<b style="color:var(--ko)">en retard (' + esc(p.retour) + ')</b>' : 'prévu ' + esc(p.retour)) : '') + '</span></div><button class="ret" data-n="' + esc(p.n) + '">Rendu ✓</button></div>').join('') : '<div class="etat" style="text-align:left">Aucun matériel en prêt.</div>');
-  h += '<div class="sec">Dossier technique</div>' + (f.dossier ? '<div style="display:flex;gap:8px;flex-wrap:wrap">' + (f.dossier.dt ? '<button class="btn" style="width:auto;font-size:15px;padding:11px 14px" data-doc="' + esc(f.dossier.dt.id) + '">📄 Dossier technique (' + esc(f.dossier.dt.date) + ')</button>' : '') + (f.dossier.aps ? '<button class="ret" style="border-color:var(--navy);color:var(--navy)" data-doc="' + esc(f.dossier.aps.id) + '">📐 Plan</button>' : '') + '<a class="ret" style="border-color:var(--navy);color:var(--navy);text-decoration:none" href="' + esc(f.dossier.url) + '" target="_blank">📁 Dossier ' + esc(f.dossier.nom) + '</a></div>' + (f.dossier.dt ? '' : '<div class="etat" style="text-align:left">Pas de PDF « dossier technique » dans ce dossier.</div>') : '<div class="etat" style="text-align:left">Aucun dossier praticien trouvé à ce nom.</div>');
+  h += '<div class="sec">Dossier technique</div>' + (f.dossier ? '<div style="display:flex;gap:8px;flex-wrap:wrap">' + (f.dossier.dt ? '<button class="btn" style="width:auto;font-size:15px;padding:11px 14px" data-doc="' + esc(f.dossier.dt.id) + '">📄 Dossier technique (' + esc(f.dossier.dt.date) + ')</button>' : '') + (f.dossier.aps ? '<button class="ret" style="border-color:var(--navy);color:var(--navy)" data-doc="' + esc(f.dossier.aps.id) + '">📐 Plan</button>' : '') + '<a class="ret" style="border-color:var(--navy);color:var(--navy);text-decoration:none" href="' + esc(f.dossier.url) + '" target="_blank">📁 Dossier ' + esc(f.dossier.nom) + '</a>' + (f.dossier.dt || f.dossier.aps ? '<button class="ret" style="border-color:var(--navy);color:var(--navy)" id="fMail">✉ Envoyer par e-mail</button>' : '') + '</div><div id="fMailZ"></div>' + (f.dossier.dt ? '' : '<div class="etat" style="text-align:left">Pas de PDF « dossier technique » dans ce dossier.</div>') : '<div class="etat" style="text-align:left">Aucun dossier praticien trouvé à ce nom.</div>');
   if (f.materiel.length) h += '<div class="sec">Matériel sous contrat d\'entretien</div>' + f.materiel.map(x => '<div class="mat"><div class="d"><b>' + esc(x.appareil) + (x.modele ? ' · ' + esc(x.modele) : '') + '</b><span>' + (x.serie ? 'N° ' + esc(x.serie) + ' · ' : '') + (x.repere ? esc(x.repere) + ' · ' : '') + (x.prochaine ? 'révision ' + esc(x.prochaine) : '') + '</span></div></div>').join('');
   if (f.notes) h += '<div class="sec">Notes</div><div class="etat" style="text-align:left">' + esc(f.notes) + '</div>';
   h += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px"><button class="ret" style="border-color:var(--navy);color:var(--navy);padding:12px" id="fT">📝 Tâche pour lui</button><button class="ret" style="border-color:var(--navy);color:var(--navy);padding:12px" id="fP">🔧 Lui prêter</button></div>';
@@ -437,8 +437,38 @@ function afficherFiche(f, ancienne) {
     catch (e) { $('err').textContent = e.message === 'code' ? 'Session expirée.' : 'Ouverture impossible : ' + e.message; }
     b.disabled = false; b.innerHTML = t;
   });
+  if ($('fMail')) $('fMail').onclick = () => formMailDt(f);
   $('fT').onclick = () => { PRE_CAB = f.nom; MODE = 'tache'; ls.set('dict_mode', MODE); ecranDictee(false); };
   $('fP').onclick = () => { PRE_CAB = f.nom; MODE = 'pret'; ls.set('dict_mode', MODE); ecranDictee(false); };
+}
+// ----- Envoyer le dossier technique / le plan par e-mail (artisan, architecte, praticien…) -----
+function formMailDt(f) {
+  const z = $('fMailZ'); if (z.innerHTML) { z.innerHTML = ''; return; }
+  const docs = [f.dossier.dt ? { id: f.dossier.dt.id, nom: '📄 Dossier technique (' + f.dossier.dt.date + ')' } : null, f.dossier.aps ? { id: f.dossier.aps.id, nom: '📐 Plan' } : null].filter(Boolean);
+  let hist = []; try { hist = JSON.parse(ls.get('dict_mails') || '[]'); } catch (e) {}
+  z.innerHTML = '<div style="background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:12px;margin-top:8px">' +
+    '<label>Adresse(s) e-mail (séparées par une virgule)</label><input id="mlA" type="email" multiple list="mlL" placeholder="artisan@exemple.fr" autocomplete="email">' +
+    '<datalist id="mlL">' + hist.map(m => '<option value="' + esc(m) + '">').join('') + '</datalist>' +
+    (hist.length ? '<div class="chips" id="mlH" style="margin-top:6px">' + hist.slice(0, 8).map(m => '<button data-m="' + esc(m) + '">' + esc(m) + '</button>').join('') + '</div>' : '') +
+    '<label>Documents joints</label><div class="chips" id="mlD">' + docs.map(d => '<button class="on" data-id="' + esc(d.id) + '">' + esc(d.nom) + '</button>').join('') + '</div>' +
+    '<label>Message</label><textarea id="mlM" rows="4">Bonjour,\nVous trouverez ci-joint le dossier technique pour ' + esc(f.nom) + '. Merci de nous confirmer sa bonne réception.</textarea>' +
+    '<p class="err" id="mlE"></p><button class="btn" id="mlGo">Envoyer</button><div class="etat" style="font-size:12.5px">Vous êtes en copie, les réponses vous arrivent.</div></div>';
+  if ($('mlH')) $('mlH').onclick = e => { const b = e.target.closest('button'); if (b) b.classList.toggle('on'); };
+  $('mlD').onclick = e => { const b = e.target.closest('button'); if (b) b.classList.toggle('on'); };
+  $('mlGo').onclick = async () => {
+    const e = $('mlE'), emails = [...new Set($('mlA').value.split(/[\s,;]+/).concat([...document.querySelectorAll('#mlH button.on')].map(b => b.dataset.m)).map(x => x.trim()).filter(Boolean))];
+    const fichiers = [...document.querySelectorAll('#mlD button.on')].map(b => b.dataset.id);
+    if (!emails.length) { e.textContent = 'Indiquez au moins une adresse e-mail.'; return; }
+    const mauv = emails.filter(x => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x)); if (mauv.length) { e.textContent = 'Adresse incorrecte : ' + mauv.join(', '); return; }
+    if (!fichiers.length) { e.textContent = 'Choisissez au moins un document.'; return; }
+    $('mlGo').disabled = true; $('mlGo').textContent = 'Envoi…'; e.textContent = '';
+    let r; try { r = await api('dt_envoyer', { emails, fichiers, titre: f.nom, message: $('mlM').value }); } catch (x) { r = { ok: false, message: x.message === 'code' ? 'Session expirée.' : 'Pas de réseau.' }; }
+    if (!r.ok) { $('mlGo').disabled = false; $('mlGo').textContent = 'Envoyer'; e.textContent = r.message; return; }
+    let h = hist.slice(); emails.forEach(m => { h = h.filter(x => x.toLowerCase() !== m.toLowerCase()); h.unshift(m); }); ls.set('dict_mails', JSON.stringify(h.slice(0, 30)));
+    if (navigator.vibrate) navigator.vibrate(60);
+    $('fMailZ').innerHTML = '<div class="ok" style="margin-top:8px">✓ Envoyé à ' + esc(emails.join(', ')) + ' (' + r.fichiers + ' document' + (r.fichiers > 1 ? 's' : '') + ')</div>';
+  };
+  $('mlA').focus();
 }
 // ----- Panne : marque + modèle + code d'erreur -> passage du manuel -----
 function zonePanne() {
