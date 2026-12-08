@@ -1858,8 +1858,8 @@ function reduirePhotoBrute(file) {
   async function pcMaj(b, n) { const v = id => document.getElementById(id).value.trim(); b.disabled = true; const r = await api('piece_maj', { n, mode: v('peMo'), reference: v('peRf'), serie: v('peSe'), commande: v('peCm'), rma: v('peRm'), suivi: v('peSv'), montant: v('peMt'), notes: v('peNo'), casier: v('peCa') }); if (!r.ok) { b.disabled = false; alert(r.message); return; } pcEdit = ''; PCS = null; vuePieces(); }
 
   // ---------------- Rubriques, recherche globale, liens entre onglets ----------------
-  const RUBRIQUES = [['jour', '📋 Ma journée', ['taches', 'demandes', 'conges']], ['sav', '🔧 SAV', ['pieces', 'instr', 'prets', 'atelier', 'revs', 'doctech']],
-    ['cab', '👥 Cabinets', ['clients', 'installs', 'prospects']], ['com', '💶 Commercial', ['devis', 'financement', 'publier']], ['conso', '📦 Consommables', ['conso']], ['docs', '📁 Docs', ['docs', 'aide']]];
+  const RUBRIQUES = [['jour', '🗂️ Administratif', ['taches', 'demandes', 'conges']], ['sav', '🔧 SAV', ['pieces', 'instr', 'prets', 'atelier', 'revs', 'doctech']],
+    ['cab', '👥 Cabinets', ['clients', 'installs', 'prospects']], ['com', '💶 Commercial', ['devis', 'financement', 'publier']], ['conso', '📦 Consommables', ['conso']], ['docs', '📁 Documents', ['docs', 'aide']]];
   let RQ = '';
   function rechercher(v) { RQ = v; clearTimeout(window.__rq); window.__rq = setTimeout(() => { if (RQ.trim().length >= 2) { onglet = 'recherche'; afficher(); } else if (onglet === 'recherche') { onglet = 'taches'; afficher(); } }, 250); }
   // ---------------- Congés du personnel : demande → validation (Bruno) → agenda Extrabat (Séverine) ----------------
