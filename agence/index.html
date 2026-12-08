@@ -1906,7 +1906,7 @@ function reduirePhotoBrute(file) {
 
   // ---------------- Rubriques, recherche globale, liens entre onglets ----------------
   const RUBRIQUES = [['jour', '🗂️ Administratif', ['taches', 'demandes', 'conges']], ['sav', '🔧 SAV', ['pieces', 'instr', 'prets', 'atelier', 'revs', 'doctech']],
-    ['cab', '👥 Cabinets', ['clients', 'installs', 'prospects']], ['com', '💶 Commercial', ['devis', 'financement', 'publier']], ['conso', '📦 Consommables', ['conso']], ['docs', '📁 Documents', ['docs', 'aide']]];
+    ['cab', '👥 Cabinets', ['clients', 'installs']], ['com', '💶 Commercial', ['prospects', 'devis', 'financement', 'publier']], ['conso', '📦 Consommables', ['conso']], ['docs', '📁 Documents', ['docs', 'aide']]];
   let RQ = '';
   function rechercher(v) { RQ = v; clearTimeout(window.__rq); window.__rq = setTimeout(() => { if (RQ.trim().length >= 2) { onglet = 'recherche'; afficher(); } else if (onglet === 'recherche') { onglet = 'taches'; afficher(); } }, 250); }
   // ---------------- Congés du personnel : demande → validation (Bruno) → agenda Extrabat (Séverine) ----------------
