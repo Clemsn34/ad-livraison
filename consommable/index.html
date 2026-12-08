@@ -109,7 +109,7 @@
   const LECT_OPS = { clients: ['clients'], installs: ['chantiers'], prets: ['prets'], atelier: ['atelier'], revs: ['revisions', 'ctr_liste'], financement: ['proj_catalogue'], conso: ['conso'], demandes: ['demandes', 'projets', 'resultats'], docs: ['docs_societe'], devis: ['devis_init'], conges: ['conges'], instr: ['instr_liste'], pieces: ['piece_liste'], publier: ['publications'], prospects: ['prospects'] };
   const LECT = { factures: 1 }; Object.keys(LECT_OPS).forEach(k => LECT_OPS[k].forEach(o => { LECT[o] = 1; }));
   // Appels qui ne modifient rien : ils ne périment pas la mémoire
-  const SANS_EFFET = /^(init|login|cab_docs|client_dossiers|fiche_client|parc_cabinet|doc_recherche|doc_dossier|resultats|projets|postes|doublons|devis_liste|exb_fiche|modele_textes|modele_apercu|doc_fichier|cab_doc_ouvrir|doc_ouvrir|facture_pdf|factures_envoyees|traduire|tache_infos|install_exb_chercher)$/;
+  const SANS_EFFET = /^(init|login|cab_docs|client_dossiers|fiche_client|parc_cabinet|doc_recherche|doc_dossier|resultats|projets|postes|doublons|devis_liste|exb_fiche|modele_textes|modele_apercu|doc_fichier|cab_doc_ouvrir|doc_ouvrir|facture_pdf|factures_envoyees|traduire|tache_infos|install_exb_chercher|tache_photo_ouvrir)$/;
   const MEM = {}, EN_COURS = {}, ATTENTE = {}; let GEN = 0, saisie = false, TABS = [];
   const cleMem = op => cleCache() + '|' + op;
   const bdd = new Promise(res => { try { const q = indexedDB.open('agence_lect', 1); q.onupgradeneeded = () => q.result.createObjectStore('l'); q.onsuccess = () => res(q.result); q.onerror = () => res(null); q.onblocked = () => res(null); } catch (e) { res(null); } });
@@ -280,6 +280,7 @@
       '</div>' +
       '<label>Pour (une ou plusieurs personnes : la première qui la fait la coche)</label>' + chipsPour('ntP', [D.moi.prenom]) +
       '<div class="g3"><div><label>Techniciens à prévoir</label><select id="ntN">' + optTechs('') + '</select></div><div><label>Temps à prévoir</label><select id="ntDu">' + optDuree('') + '</select></div><div><label>Pièces</label><select id="ntPc"><option value="">Pas de pièce</option><option>À commander</option><option>Commandée</option></select></div></div><label>Détail (facultatif)</label><input id="ntD">' +
+      '<label class="btn-light" style="margin:8px 0 0;display:inline-block;cursor:pointer">📷 Ajouter une photo<input type="file" accept="image/*" multiple style="display:none" onchange="photosNouvelle(this)"></label><div id="ntPh">' + htmlPhotosNouvelle() + '</div>' +
       '<p class="err" id="ntErr"></p><button class="btn" onclick="ajouterTache(this)">Ajouter</button></div>' + datalistCabs();
     const cli = t => { if (t.cabinet) return { c: t.cabinet, t: t.titre }; const m = /^([^:]{2,60})\s*:\s*(.+)$/.exec(t.titre || ''); return m ? { c: m[1].trim(), t: m[2].trim().charAt(0).toUpperCase() + m[2].trim().slice(1) } : (t.install ? { c: 'Installation ' + t.install, t: t.titre } : null); };
     const ordre = (a, b) => (jour(a.echeance) || 9e15) - (jour(b.echeance) || 9e15);
@@ -293,6 +294,7 @@
         (t.techs || t.duree ? '<div style="margin-top:4px">' + (t.techs ? '<span class="bdg t">👷 ' + esc(t.techs) + ' technicien' + (t.techs > 1 ? 's' : '') + '</span>' : '') + (t.duree ? '<span class="bdg t">⏱ ' + esc(t.duree) + '</span>' : '') + '</div>' : '') +
         '<div class="meta">' + bd + (t.install && t.cabinet ? 'Installation ' + esc(t.install) + ' · ' : '') + (filtreTaches !== 'moi' || pourDe(t).length > 1 ? 'pour ' + esc(t.pour) : '') + (fait ? ' · fait par ' + esc(t.faitPar) + ' le ' + esc(t.faitLe) : '') + '</div>' +
         (t.detail ? '<div class="meta">' + esc(t.detail) + '</div>' : '') +
+        blocPhotosTache(t) +
         (t.projet ? '<div style="margin-top:6px"><a class="bdg" style="text-decoration:none" href="https://clemsn34.github.io/ad-livraison/dicter/?devis=' + encodeURIComponent(t.projet) + '" target="_blank">📋 Rouvrir le devis ' + esc(t.projet) + ' pour le modifier</a></div>' : '') +
         (infosEdit === t.n ? '<div style="margin-top:8px"><div class="g2"><div><label>Client / cabinet (vide = interne)</label><input id="ie_c" list="cabs" value="' + esc(k && t.cabinet ? t.cabinet : (k && !t.install ? k.c : '')) + '"></div><div><label>Tâche</label><textarea id="ie_t" rows="2">' + esc(t.cabinet || !k || t.install ? t.titre : k.t) + '</textarea></div></div>' +
           '<label>Détail</label><input id="ie_dt" value="' + esc(t.detail || '') + '">' +
@@ -300,7 +302,7 @@
           '<div class="toolbar" style="margin-top:6px"><button class="btn" onclick="enregInfos(this,\'' + esc(t.n) + '\')">Enregistrer</button><button class="btn-light" onclick="infosEdit=\'\';afficher()">Annuler</button>' + (D.voitTout || t.par === D.moi.prenom ? '<button class="btn-light" style="margin-left:auto;color:var(--ko)" onclick="supprTache(this,\'' + esc(t.n) + '\')">🗑 Supprimer</button>' : '') + '</div></div>' : '') +
         (rdvEdit === t.n ? formRdv(t, k) : '') +
         (attribuant === t.n ? '<div style="margin-top:8px">' + chipsPour('at_' + t.n, pourDe(t)) + '<div class="toolbar" style="margin-top:6px"><button class="btn" onclick="attribuer(this,\'' + esc(t.n) + '\')">Attribuer</button><button class="btn-light" onclick="attribuant=\'\';afficher()">Annuler</button></div></div>' : '') + '</div>' +
-        (!fait && attribuant !== t.n && infosEdit !== t.n && rdvEdit !== t.n ? '<div style="display:flex;flex-direction:row;flex-wrap:nowrap;gap:6px;align-self:flex-start">' + (D.extrabat && k ? '<button class="btn-light" title="Créer le rendez-vous dans l\'agenda Extrabat" onclick="rdvEdit=\'' + esc(t.n) + '\';afficher()">📅</button>' : '') + '<button class="btn-light" title="Pièce : la commander ou voir où elle en est" onclick="' + (pcT(t) ? 'allerPiece(\'' + esc(pcT(t).n) + '\')' : 'pieceDepuisTache(\'' + esc(t.n) + '\')') + '">⚙️</button><button class="btn-light" title="Attribuer à une ou plusieurs personnes" onclick="attribuant=\'' + esc(t.n) + '\';afficher()">👥</button><button class="btn-light" title="Modifier la tâche (texte, cabinet, techniciens, temps)" onclick="infosEdit=\'' + esc(t.n) + '\';afficher()">✎</button></div>' : '') + '</div></div>';
+        (!fait && attribuant !== t.n && infosEdit !== t.n && rdvEdit !== t.n ? '<div style="display:flex;flex-direction:row;flex-wrap:nowrap;gap:6px;align-self:flex-start">' + (D.extrabat && k ? '<button class="btn-light" title="Créer le rendez-vous dans l\'agenda Extrabat" onclick="rdvEdit=\'' + esc(t.n) + '\';afficher()">📅</button>' : '') + '<button class="btn-light" title="Pièce : la commander ou voir où elle en est" onclick="' + (pcT(t) ? 'allerPiece(\'' + esc(pcT(t).n) + '\')' : 'pieceDepuisTache(\'' + esc(t.n) + '\')') + '">⚙️</button><button class="btn-light" title="Attribuer à une ou plusieurs personnes" onclick="attribuant=\'' + esc(t.n) + '\';afficher()">👥</button><label class="btn-light" style="margin:0;cursor:pointer" title="Ajouter une photo (pièce cassée, pièce à commander…)">📷<input type="file" accept="image/*" style="display:none" onchange="photoChoisie(this,\'' + esc(t.n) + '\')"></label><button class="btn-light" title="Modifier la tâche (texte, cabinet, techniciens, temps)" onclick="infosEdit=\'' + esc(t.n) + '\';afficher()">✎</button></div>' : '') + '</div></div>';
     };
     const af = liste.filter(t => t.statut !== 'Fait');
     [['Clients', af.filter(t => cli(t))], ['Interne', af.filter(t => !cli(t))], ['Faites ces 14 derniers jours', liste.filter(t => t.statut === 'Fait')]].forEach(([titre, l]) => {
@@ -344,11 +346,78 @@
     const pour = cochés('ntP'); if (!pour.length) { document.getElementById('ntErr').textContent = 'Choisissez au moins une personne.'; return; }
     const r = await api('tache_ajouter', { titre: v('ntT'), pour, cabinet: v('ntC'), detail: v('ntD'), techs: v('ntN'), duree: v('ntDu'), pieces: v('ntPc') });
     if (!r.ok) { b.disabled = false; document.getElementById('ntErr').textContent = r.message; return; }
+    const photos = [];
+    for (const [i, x] of PHN.entries()) {
+      document.getElementById('ntErr').style.color = 'var(--muted)'; document.getElementById('ntErr').textContent = 'Envoi de la photo ' + (i + 1) + ' sur ' + PHN.length + '…';
+      const leg = (document.getElementById('ntPhL' + i) || {}).value || x.legende || '';
+      try { const rp = await api('tache_photo_ajouter', { n: r.n, base64: x.base64, mini: x.mini, legende: leg.trim() }); if (rp.ok) photos.push(rp.photo); } catch (e) {}
+    }
+    PHN = [];
     // Affichée tout de suite ; la liste complète se recharge ensuite sans bloquer
-    D.taches.unshift({ n: r.n, cree: new Date().toISOString(), titre: v('ntT'), detail: v('ntD'), cabinet: v('ntC'), install: '', pour: pour.join(', '), echeance: '', statut: 'À faire', techs: v('ntN'), duree: v('ntDu'), pieces: v('ntPc') });
+    D.taches.unshift({ n: r.n, cree: new Date().toISOString(), titre: v('ntT'), detail: v('ntD'), cabinet: v('ntC'), install: '', pour: pour.join(', '), echeance: '', statut: 'À faire', techs: v('ntN'), duree: v('ntDu'), pieces: v('ntPc'), photos });
     try { ecrireCache(D); } catch (e) {}
     afficher();
     charger();
+  }
+  // ----- Photos des tâches (pièce cassée, pièce à commander…) -----
+  let PHN = [], photoEdit = null;
+  // Photo réduite (1600 px, JPEG) + miniature (220 px) faites sur l'appareil : envoi rapide même en 4G
+  function reduirePhoto(file) {
+    return new Promise((ok, ko) => {
+      const url = URL.createObjectURL(file), img = new Image();
+      img.onload = () => {
+        const jpg = (max, q) => { const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', q); };
+        const grand = jpg(1600, 0.82), mini = jpg(220, 0.7); URL.revokeObjectURL(url);
+        ok({ base64: grand.split(',')[1], mini });
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); ko(new Error('Image illisible')); };
+      img.src = url;
+    });
+  }
+  function htmlPhotosNouvelle() {
+    return PHN.map((x, i) => '<div class="row" style="gap:8px;margin-top:6px;align-items:center"><img src="' + x.mini + '" style="width:64px;height:64px;object-fit:cover;border-radius:8px;border:1px solid var(--line)">' +
+      '<input id="ntPhL' + i + '" placeholder="Qu\'est-ce que c\'est ? (ex. : flexible turbine cassé)" value="' + esc(x.legende || '') + '" oninput="PHN[' + i + '].legende=this.value" style="flex:1">' +
+      '<button class="btn-light" title="Retirer" onclick="PHN.splice(' + i + ',1);document.getElementById(\'ntPh\').innerHTML=htmlPhotosNouvelle()">✕</button></div>').join('');
+  }
+  async function photosNouvelle(inp) {
+    for (const f of [...inp.files]) { try { PHN.push(Object.assign(await reduirePhoto(f), { legende: '' })); } catch (e) { alert('Photo illisible : ' + f.name); } }
+    inp.value = ''; document.getElementById('ntPh').innerHTML = htmlPhotosNouvelle();
+  }
+  async function photoChoisie(inp, n) {
+    const f = inp.files[0]; inp.value = ''; if (!f) return;
+    try { photoEdit = Object.assign(await reduirePhoto(f), { n }); } catch (e) { alert('Photo illisible.'); return; }
+    saisie = true; afficher();
+    setTimeout(() => { const l = document.getElementById('phL'); if (l) l.focus(); }, 50);
+  }
+  function blocPhotosTache(t) {
+    const L = t.photos || [], e = photoEdit && photoEdit.n === t.n;
+    if (!L.length && !e) return '';
+    return '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px">' + L.map(p => '<div style="width:96px;text-align:center"><img src="' + (p.mini || '') + '" alt="photo" title="' + esc(p.legende || 'Photo') + ' · ' + esc(p.par) + ' le ' + esc(p.le) + '" style="width:96px;height:96px;object-fit:cover;border-radius:8px;border:1px solid var(--line);cursor:pointer;background:#EEF2F8" onclick="photoOuvrir(this,\'' + esc(p.id) + '\')">' +
+      '<div class="meta" style="font-size:11.5px;line-height:1.25">' + esc(p.legende || '') + (D.voitTout || p.par === D.moi.prenom ? ' <a href="#" title="Supprimer la photo" style="color:var(--ko);text-decoration:none" onclick="photoSuppr(\'' + esc(t.n) + '\',\'' + esc(p.id) + '\');return false">✕</a>' : '') + '</div></div>').join('') + '</div>' +
+      (e ? '<div class="card" style="margin-top:6px;background:#F7F9FC"><div class="row" style="gap:10px;align-items:flex-start"><img src="' + photoEdit.mini + '" style="width:96px;height:96px;object-fit:cover;border-radius:8px">' +
+        '<div style="flex:1"><label>Qu\'est-ce que c\'est ?</label><input id="phL" placeholder="Ex. : flexible turbine cassé, référence à commander…" onkeydown="if(event.key===\'Enter\')photoEnreg(document.getElementById(\'phB\'))">' +
+        '<div class="toolbar" style="margin-top:6px"><button class="btn" id="phB" onclick="photoEnreg(this)">Enregistrer la photo</button><button class="btn-light" onclick="photoEdit=null;saisie=false;afficher()">Annuler</button><span class="meta" id="phE"></span></div></div></div></div>' : '');
+  }
+  async function photoEnreg(b) {
+    if (!photoEdit) return; const x = photoEdit, leg = (document.getElementById('phL').value || '').trim();
+    b.disabled = true; document.getElementById('phE').textContent = 'Envoi…';
+    let r; try { r = await api('tache_photo_ajouter', { n: x.n, base64: x.base64, mini: x.mini, legende: leg }); } catch (e) { r = { ok: false, message: 'Connexion impossible.' }; }
+    if (!r.ok) { b.disabled = false; document.getElementById('phE').textContent = r.message; return; }
+    const t = D.taches.find(y => y.n === x.n); if (t) (t.photos = t.photos || []).push(r.photo);
+    photoEdit = null; saisie = false; ecrireCache(D); afficher();
+  }
+  async function photoOuvrir(el, id) {
+    const w = window.open('', '_blank'); if (w) w.document.write('<p style="font-family:sans-serif">Chargement de la photo…</p>');
+    let r; try { r = await api('tache_photo_ouvrir', { id }); } catch (e) { r = { ok: false, message: 'Connexion impossible.' }; }
+    if (!r.ok) { if (w) w.close(); alert(r.message); return; }
+    const src = 'data:' + r.mime + ';base64,' + r.base64;
+    if (w) { w.document.open(); w.document.write('<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(r.legende || 'Photo') + '</title></head><body style="margin:0;background:#111;color:#fff;font-family:Segoe UI,Arial,sans-serif;text-align:center"><img src="' + src + '" style="max-width:100%;max-height:92vh"><p>' + esc(r.legende || '') + '</p></body></html>'); w.document.close(); }
+    else { const a = document.createElement('a'); a.href = src; a.download = r.nom; document.body.appendChild(a); a.click(); a.remove(); }
+  }
+  async function photoSuppr(n, id) {
+    if (!confirm('Supprimer cette photo ?')) return;
+    const r = await api('tache_photo_suppr', { id }); if (!r.ok) { alert(r.message); return; }
+    const t = D.taches.find(y => y.n === n); if (t) t.photos = (t.photos || []).filter(p => p.id !== id); ecrireCache(D); afficher();
   }
   function datalistCabs() { return '<datalist id="cabs">' + D.cabinets.map(c => '<option value="' + esc(c.nom) + '">' + esc(c.id + (c.ville ? ' · ' + c.ville : '')) + '</option>').join('') + '</datalist>'; }
 
@@ -377,7 +446,7 @@
     const dosEC = CH && CH.praticiens && CH.praticiens.ok ? CH.praticiens.libres.filter(d => d.enCours && !dejaIns.has(nIns(d.nom))).sort((a, b) => a.nom.localeCompare(b.nom, 'fr')) : [];
     h += '<div class="sec grp">En cours et à venir <em>' + (enCours.length + dosEC.length) + '</em></div>' + enCours.map(carteInstall).join('') +
       dosEC.map(d => '<div class="card"><div class="row" style="flex-wrap:wrap"><div style="flex:1;min-width:180px"><b style="color:var(--navy);font-size:15px">' + esc(d.nom) + '</b><div class="meta">Dossier technique du ' + esc(d.dt.date) + '</div></div>' +
-        '<button class="btn" onclick="pratOuvrir(this,\'' + esc(d.dt.id) + '\')">📄 Dossier technique' + mo(d.dt.taille) + '</button><button class="btn-light" onclick="pratDossier(\'' + esc(d.id) + '\')">📁 Dossier</button>' +
+        '<button class="btn" onclick="pratOuvrir(this,\'' + esc(d.dt.id) + '\')">📄 Dossier technique' + mo(d.dt.taille) + '</button>' + btnMail([{ id: d.dt.id, nom: 'Dossier technique (' + d.dt.date + ')' }], d.nom) + '<button class="btn-light" onclick="pratDossier(\'' + esc(d.id) + '\')">📁 Dossier</button>' +
         '<button class="btn-light" data-nom="' + esc(d.nom) + '" onclick="blDepuisDossier(this)">📦 Bon de livraison</button></div></div>').join('') +
       (!enCours.length && !dosEC.length ? '<div class="vide">' + (D.chantiers && !CH ? 'Chargement…' : 'Aucune installation en cours.') + '</div>' : '');
     h += '<div class="sec grp">Praticiens installés <em id="nbFaites"></em></div>' +
@@ -423,7 +492,7 @@
     document.getElementById('lFaites').innerHTML = l.length ? l.map(x => '<div class="card" style="padding:9px 12px"><div class="row" style="flex-wrap:wrap"><div style="flex:1;min-width:180px"><b style="color:var(--navy)">' + esc(x.nom) + '</b><div class="meta">' + esc(x.info) + '</div></div>' +
       '<button class="btn-light" onclick="ouvrirParc({ cabId: \'' + esc(x.cabId || '') + '\', cabinet: \'' + esc(x.cab || x.nom).replace(/'/g, '') + '\' })">🧰 Matériel installé</button>' +
       (((CH && CH.parc && CH.parc[x.cle]) || []).length ? '<button class="btn-light" onclick="parcOuvert=parcOuvert===\'' + esc(x.cle) + '\'?\'\':\'' + esc(x.cle) + '\';listeFaites()">🔧 Anciennes saisies (' + ((CH && CH.parc && CH.parc[x.cle]) || []).length + ')</button>' : '') +
-      (x.dt ? '<button class="btn-light" onclick="pratOuvrir(this,\'' + esc(x.dt.id) + '\')">📄 Dossier technique</button>' : '') + (x.dossier ? '<button class="btn-light" onclick="pratDossier(\'' + esc(x.dossier) + '\')">📁 Dossier</button>' : (x.dt ? '' : '<span class="meta">pas de dossier praticien</span>')) + '</div>' + (parcOuvert === x.cle ? blocParc(x) : '') + '</div>').join('')
+      (x.dt ? '<button class="btn-light" onclick="pratOuvrir(this,\'' + esc(x.dt.id) + '\')">📄 Dossier technique</button>' + btnMail([{ id: x.dt.id, nom: 'Dossier technique' + (x.dt.date ? ' (' + x.dt.date + ')' : '') }], x.nom) : '') + (x.dossier ? '<button class="btn-light" onclick="pratDossier(\'' + esc(x.dossier) + '\')">📁 Dossier</button>' : (x.dt ? '' : '<span class="meta">pas de dossier praticien</span>')) + '</div>' + (parcOuvert === x.cle ? blocParc(x) : '') + '</div>').join('')
       : '<div class="vide">' + (L.length ? 'Aucun résultat.' : (D.chantiers && !CH ? 'Chargement…' : 'Aucune installation effectuée.')) + '</div>';
   }
   // Partie « chantier » d'une installation en cours (équipe technique)
@@ -679,7 +748,7 @@
         '<b style="color:var(--navy);font-size:15px">' + esc(i.cabinet) + '</b>' + (i.praticien ? ' · ' + esc(i.praticien) : '') +
         '<div class="meta">' + esc(i.n) + ' · le ' + esc(i.date) + (j !== null && i.statut === 'Planifiée' ? (j >= 0 ? ' (dans ' + j + ' j)' : ' (date passée)') : '') + ' · ' + esc(i.materiel) + '</div>' +
         '<div style="margin-top:6px">' + badgeFin(i.financement) + (i.organisme ? '<span class="bdg">' + esc(i.organisme) + '</span>' : '') + '<span class="bdg">' + esc(i.statut) + '</span></div>' +
-        (() => { const dt = dtInstall(i); return (i.statut === 'Planifiée' || dt) ? '<div class="toolbar" style="margin-top:8px">' + (dt ? '<button class="btn-light" onclick="pratOuvrir(this,\'' + esc(dt.id) + '\')">📄 Dossier technique' + mo(dt.taille) + '</button>' : '') + (i.statut === 'Planifiée' ? '<button class="btn" style="background:#1E8449;border-color:#1E8449" onclick="installFaite(this,\'' + esc(i.n) + '\')">✓ Installation effectuée</button><button class="btn-light" title="Facultatif : saisir chaque appareil avec son numéro de série" onclick="ouvrirParc({ cabId: \'' + esc(i.cabId || '') + '\', cabinet: \'' + esc(i.cabinet).replace(/'/g, '') + '\', install: \'' + esc(i.n) + '\', terminer: true })">🧰 Détailler les appareils (n° de série)</button>' : '') + '</div>' : ''; })() +
+        (() => { const dt = dtInstall(i); return (i.statut === 'Planifiée' || dt) ? '<div class="toolbar" style="margin-top:8px">' + (dt ? '<button class="btn-light" onclick="pratOuvrir(this,\'' + esc(dt.id) + '\')">📄 Dossier technique' + mo(dt.taille) + '</button>' + (() => { const c = CH && CH.chantiers ? CH.chantiers.find(x => x.n === i.n) : null, ap = c && c.prat && c.prat.aps; return btnMail([{ id: dt.id, nom: 'Dossier technique' + (dt.date ? ' (' + dt.date + ')' : '') }].concat(ap ? [{ id: ap.id, nom: 'Plan : ' + ap.nom }] : []), i.praticien || i.cabinet, i.n); })() : '') + (i.statut === 'Planifiée' ? '<button class="btn" style="background:#1E8449;border-color:#1E8449" onclick="installFaite(this,\'' + esc(i.n) + '\')">✓ Installation effectuée</button><button class="btn-light" title="Facultatif : saisir chaque appareil avec son numéro de série" onclick="ouvrirParc({ cabId: \'' + esc(i.cabId || '') + '\', cabinet: \'' + esc(i.cabinet).replace(/'/g, '') + '\', install: \'' + esc(i.n) + '\', terminer: true })">🧰 Détailler les appareils (n° de série)</button>' : '') + '</div>' : ''; })() +
         (alerte ? '<div class="meta" style="color:#8A5A00;font-weight:700;margin-top:6px">⚠ Financement non validé : ne pas installer avant validation.</div>' : '') +
         (ts.length ? '<div class="meta">' + faites + ' / ' + ts.length + ' tâches faites</div><div class="prog"><i style="width:' + Math.round(100 * faites / ts.length) + '%"></i></div>' : '') + '</div>' +
         '<div style="width:180px"><label style="margin-top:0">Financement</label><select onchange="majInstall(\'' + esc(i.n) + '\',{financement:this.value})">' + D.financements.map(f => '<option' + (f === i.financement ? ' selected' : '') + '>' + esc(f) + '</option>').join('') + '</select>' +
@@ -852,9 +921,10 @@
   }
   // ----- Dossier « Praticiens » du Drive (dossier technique, plans APS) -----
   const mo = t => t ? ' (' + (Math.round(t / 104857.6) / 10) + ' Mo)' : '';
-  function pratBoutons(p) {
+  function pratBoutons(p, n) {
     return (p.dt ? '<button class="btn" onclick="pratOuvrir(this,\'' + esc(p.dt.id) + '\')">📄 Dossier technique' + mo(p.dt.taille) + '</button>' : '') +
       (p.aps ? '<button class="btn-light" onclick="pratOuvrir(this,\'' + esc(p.aps.id) + '\')">📐 ' + esc(p.aps.nom.replace(/\.pdf$/i, '')) + '</button>' : '') +
+      btnMail(docsPrat(p), p.nom, n) +
       (p.id ? '<button class="btn-light" onclick="pratDossier(\'' + esc(p.id) + '\')">📁 Tout le dossier</button>' : '');
   }
   function blocPraticien(c) {
@@ -865,11 +935,51 @@
     if (!c.prat) return '<div class="sec">Dossier praticien (Drive)</div><div class="meta" style="margin-bottom:6px">Aucun dossier trouvé automatiquement dans « Praticiens ».</div>' + choix;
     const p = c.prat;
     return '<div class="sec">Dossier praticien (Drive) · ' + esc(p.nom) + '</div>' +
-      '<div class="toolbar">' + pratBoutons(p) + '</div>' +
+      '<div class="toolbar">' + pratBoutons(p, c.n) + '</div>' +
       (p.dt ? '<div class="meta">Dossier technique : ' + esc(p.dt.nom) + ' · ' + esc(p.dt.date) + '</div>' : '<div class="meta">Pas encore de « Dossier technique » PDF dans ce dossier.</div>') +
       (p.recents && p.recents.length ? '<details style="margin-top:6px"><summary class="meta" style="cursor:pointer">Derniers fichiers (' + p.nb + ' au total)</summary>' +
         p.recents.map(x => '<div class="row" style="padding:3px 0"><div style="flex:1">📄 ' + esc(x.nom) + ' <span class="meta">· ' + (x.sous ? esc(x.sous) + ' · ' : '') + esc(x.date) + '</span></div><button class="btn-light" onclick="pratOuvrir(this,\'' + esc(x.id) + '\')">Ouvrir</button></div>').join('') + '</details>' : '') +
       '<div style="margin-top:6px">' + choix + '</div>';
+  }
+  // ----- Envoyer le dossier technique / les plans par e-mail (artisan, architecte, praticien…) -----
+  const ENV = [];
+  function btnMail(docs, titre, n) {
+    docs = docs.filter(d => d && d.id); if (!docs.length) return '';
+    ENV.push({ docs, titre: titre || '', n: n || '' });
+    return '<button class="btn-light" title="Envoyer par e-mail (artisan, architecte, praticien…)" onclick="envoiMail(' + (ENV.length - 1) + ')">✉ Envoyer par e-mail</button>';
+  }
+  const docsPrat = p => p ? [p.dt ? { id: p.dt.id, nom: 'Dossier technique' + (p.dt.date ? ' (' + p.dt.date + ')' : ''), on: true } : null, p.aps ? { id: p.aps.id, nom: 'Plan : ' + p.aps.nom, on: true } : null].filter(Boolean) : [];
+  function envoiMail(k) {
+    const E = ENV[k]; if (!E) return;
+    let hist = []; try { hist = JSON.parse(localStorage.getItem('ag_mails') || '[]'); } catch (e) {}
+    const c = E.n && CH && CH.chantiers ? CH.chantiers.find(x => x.n === E.n) : null;
+    const sugg = [].concat(c ? c.artisans.filter(a => a.email).map(a => ({ m: a.email, t: a.metier + ' · ' + a.nom })) : [], hist.map(h => ({ m: h.m, t: h.t || '' })));
+    const vus = new Set(), S = sugg.filter(x => !vus.has(x.m.toLowerCase()) && vus.add(x.m.toLowerCase()));
+    const d = document.createElement('div'); d.id = 'dlgMail';
+    d.style.cssText = 'position:fixed;inset:0;background:rgba(15,35,71,.45);z-index:9999;display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:24px 10px';
+    d.innerHTML = '<div class="card" style="max-width:560px;width:100%;margin:0"><h2 style="margin-top:0">✉ Envoyer par e-mail</h2><p class="sub">' + esc(E.titre) + '</p>' +
+      '<label>Adresse(s) e-mail (séparées par une virgule)</label><input id="mlA" type="email" multiple list="mlL" placeholder="artisan@exemple.fr" autocomplete="email">' +
+      '<datalist id="mlL">' + S.map(x => '<option value="' + esc(x.m) + '">' + esc(x.t) + '</option>').join('') + '</datalist>' +
+      (S.length ? '<div class="chips" style="margin-top:6px">' + S.slice(0, 12).map(x => '<label><input type="checkbox" name="mlS" value="' + esc(x.m) + '">' + esc(x.t ? x.t + ' · ' + x.m : x.m) + '</label>').join('') + '</div>' : '') +
+      '<label>Documents joints</label><div class="chips">' + E.docs.map(x => '<label><input type="checkbox" name="mlD" value="' + esc(x.id) + '"' + (x.on === false ? '' : ' checked') + '>' + esc(x.nom) + '</label>').join('') + '</div>' +
+      '<label>Message</label><textarea id="mlM" rows="4">Bonjour,\nVous trouverez ci-joint le dossier technique' + (E.titre ? ' pour ' + esc(E.titre) : '') + '. Merci de nous confirmer sa bonne réception.</textarea>' +
+      '<p class="err" id="mlE"></p><div class="toolbar"><button class="btn" onclick="envoiMailGo(this,' + k + ')">Envoyer</button><button class="btn-light" onclick="document.getElementById(\'dlgMail\').remove()">Annuler</button><span class="meta">Vous êtes en copie, les réponses vous arrivent.</span></div></div>';
+    d.onclick = ev => { if (ev.target === d) d.remove(); };
+    document.body.appendChild(d); setTimeout(() => document.getElementById('mlA').focus(), 30);
+  }
+  async function envoiMailGo(b, k) {
+    const E = ENV[k], e = document.getElementById('mlE');
+    const emails = [...new Set(document.getElementById('mlA').value.split(/[\s,;]+/).concat(cochés('mlS')).map(x => x.trim()).filter(Boolean))];
+    const fichiers = cochés('mlD');
+    if (!emails.length) { e.textContent = 'Indiquez au moins une adresse e-mail.'; return; }
+    const mauv = emails.filter(x => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x)); if (mauv.length) { e.textContent = 'Adresse incorrecte : ' + mauv.join(', '); return; }
+    if (!fichiers.length) { e.textContent = 'Cochez au moins un document.'; return; }
+    b.disabled = true; e.style.color = 'var(--muted)'; e.textContent = 'Envoi en cours…';
+    let r; try { r = await api('dt_envoyer', { emails, fichiers, titre: E.titre, n: E.n, message: document.getElementById('mlM').value }); } catch (x) { r = { ok: false, message: 'Connexion impossible.' }; }
+    if (!r.ok) { b.disabled = false; e.style.color = ''; e.textContent = r.message; return; }
+    try { let h = JSON.parse(localStorage.getItem('ag_mails') || '[]'); emails.forEach(m => { h = h.filter(x => x.m.toLowerCase() !== m.toLowerCase()); h.unshift({ m }); }); localStorage.setItem('ag_mails', JSON.stringify(h.slice(0, 30))); } catch (x) {}
+    e.style.color = 'var(--ok)'; e.textContent = '✓ Envoyé à ' + emails.join(', ') + ' (' + r.fichiers + ' document(s)).';
+    b.textContent = 'Envoyé'; setTimeout(() => { const d = document.getElementById('dlgMail'); if (d) d.remove(); }, 2500);
   }
   async function pratOuvrir(b, id) {
     const t = b.innerHTML; b.disabled = true; b.textContent = 'Téléchargement…';
@@ -899,7 +1009,7 @@
     if (!p) { z.innerHTML = '<div class="meta">Aucun dossier praticien trouvé à ce nom dans le Drive (dossier « Praticiens »).</div>'; return; }
     z.innerHTML = '<div class="toolbar">' +
       (p.dt ? '<button class="btn" onclick="pratOuvrir(this,\'' + esc(p.dt.id) + '\')">📄 Dossier technique (' + esc(p.dt.date) + ')' + mo(p.dt.taille) + '</button>' : '') +
-      (p.aps ? '<button class="btn-light" onclick="pratOuvrir(this,\'' + esc(p.aps.id) + '\')">📐 Plan</button>' : '') +
+      (p.aps ? '<button class="btn-light" onclick="pratOuvrir(this,\'' + esc(p.aps.id) + '\')">📐 Plan</button>' : '') + btnMail(docsPrat(p), z.dataset.nom) +
       '<button class="btn-light" onclick="pratDossier(\'' + esc(p.id) + '\')">📁 Tout le dossier (' + (p.nb || 0) + ' fichiers)</button>' +
       '<a class="btn-light" style="text-decoration:none;display:inline-block" href="' + esc(p.url) + '" target="_blank">Ouvrir dans Google Drive</a></div>' +
       '<div class="meta">Dossier Drive : ' + esc(p.nom) + (p.dt ? '' : ' · pas de PDF « dossier technique » dedans') + '</div>';
