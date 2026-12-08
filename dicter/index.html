@@ -161,6 +161,7 @@ function ecranDictee(auto) {
     '<label>Client / cabinet (vide = interne)</label><input id="cab" list="cabs" placeholder="Reconnu automatiquement">' +
     '<datalist id="cabs">' + CABS.slice(0, 4000).map(c => '<option value="' + esc(c) + '">').join('') + '</datalist>' +
     '<label>Pour</label><div class="chips" id="pour">' + EQUIPE.map(p => '<button data-p="' + esc(p) + '" class="' + (p === MOI ? 'on' : '') + '">' + esc(p) + '</button>').join('') + '</div>' +
+    '<label class="btn" style="display:block;text-align:center;background:#fff;color:var(--navy);border:1.5px solid var(--line);margin-top:10px;cursor:pointer">📷 Ajouter une photo (pièce cassée, à commander…)<input type="file" accept="image/*" multiple style="display:none" id="phIn"></label><div id="phL">' + htmlPhotos() + '</div>' +
     '<p class="err" id="err"></p><button class="btn" id="go">Ajouter la tâche</button><div id="ok"></div><div class="dern" id="dern"></div>');
   $('mT').onclick = () => { MODE = 'tache'; ls.set('dict_mode', MODE); arreter(); ecranDictee(false); };
   $('mP').onclick = () => { MODE = 'pret'; ls.set('dict_mode', MODE); arreter(); ecranDictee(false); };
@@ -182,6 +183,7 @@ function ecranDictee(auto) {
   $('pour').onclick = e => { const b = e.target.closest('button'); if (b) b.classList.toggle('on'); };
   $('tx').oninput = () => appliquer(false);
   $('go').onclick = ajouter;
+  $('phIn').onchange = async e => { for (const f of [...e.target.files]) { try { PH.push(Object.assign(await reduirePhoto(f), { legende: '' })); } catch (x) { alert('Photo illisible : ' + f.name); } } e.target.value = ''; $('phL').innerHTML = htmlPhotos(); };
   derniers();
   if (!SR) $('tx').focus();
 }
@@ -213,16 +215,40 @@ async function ajouter() {
   try {
     const r = await api('tache_ajouter', { titre, cabinet: cab, pour });
     if (!r.ok) throw new Error(r.message || 'Erreur');
+    let nPh = 0;
+    for (const [i, x] of PH.entries()) {
+      $('go').textContent = 'Photo ' + (i + 1) + ' sur ' + PH.length + '…';
+      try { const rp = await api('tache_photo_ajouter', { n: r.n, base64: x.base64, mini: x.mini, legende: (x.legende || '').trim() }); if (rp.ok) nPh++; } catch (e2) {}
+    }
+    const phTot = PH.length; PH = []; $('phL').innerHTML = '';
     const l = JSON.parse(ls.get('dict_dern') || '[]'); l.unshift({ n: r.n, c: cab, t: titre, p: pour.join(', '), d: new Date().toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) }); ls.set('dict_dern', JSON.stringify(l.slice(0, 8)));
     if (navigator.vibrate) navigator.vibrate(60);
     $('tx').value = ''; $('cab').value = ''; cabManuel = false; appliquer(false);
-    $('ok').innerHTML = '<div class="ok">✓ ' + esc(r.n) + ' ajoutée' + (cab ? ' · ' + esc(cab) : '') + '</div>';
+    $('ok').innerHTML = '<div class="ok">✓ ' + esc(r.n) + ' ajoutée' + (cab ? ' · ' + esc(cab) : '') + (phTot ? ' · ' + nPh + ' photo' + (nPh > 1 ? 's' : '') + (nPh < phTot ? ' (' + (phTot - nPh) + ' non envoyée' + (phTot - nPh > 1 ? 's' : '') + ')' : '') : '') + '</div>';
     $('etat').textContent = 'Touchez le micro pour une autre tâche'; derniers();
   } catch (e) {
     if (e.message === 'code') { ecranCode('Session expirée : entrez à nouveau votre code.'); return; }
     $('err').textContent = navigator.onLine === false ? 'Pas de réseau : réessayez dans un instant.' : 'Envoi impossible : ' + e.message;
   }
   $('go').disabled = false; $('go').textContent = 'Ajouter la tâche';
+}
+// ----- Photos de la tâche : réduites sur le téléphone (1600 px + miniature), envoyées après la tâche -----
+let PH = [];
+function reduirePhoto(file) {
+  return new Promise((ok, ko) => {
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => {
+      const jpg = (max, q) => { const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', q); };
+      const grand = jpg(1600, 0.82), mini = jpg(220, 0.7); URL.revokeObjectURL(url); ok({ base64: grand.split(',')[1], mini });
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); ko(new Error('Image illisible')); };
+    img.src = url;
+  });
+}
+function htmlPhotos() {
+  return PH.map((x, i) => '<div style="display:flex;gap:8px;align-items:center;margin-top:8px"><img src="' + x.mini + '" style="width:64px;height:64px;object-fit:cover;border-radius:8px;border:1px solid var(--line)">' +
+    '<input placeholder="Qu\'est-ce que c\'est ?" value="' + esc(x.legende || '') + '" oninput="PH[' + i + '].legende=this.value" style="flex:1;margin:0">' +
+    '<button style="font:inherit;border:1.5px solid var(--line);background:#fff;border-radius:10px;padding:8px 10px" onclick="PH.splice(' + i + ',1);$(\'phL\').innerHTML=htmlPhotos()">✕</button></div>').join('');
 }
 function derniers() {
   const l = JSON.parse(ls.get('dict_dern') || '[]');
