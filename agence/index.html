@@ -544,7 +544,7 @@ function reduirePhotoBrute(file) {
     const nrm = x => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''), f = nrm(ifFiltre).split(/\s+/).filter(Boolean);
     const l = L.filter(x => f.every(w => nrm(x.nom + ' ' + x.info).includes(w)));
     document.getElementById('nbFaites').textContent = L.length;
-    document.getElementById('lFaites').innerHTML = l.length ? l.map(x => '<div class="card" style="padding:9px 12px"><div class="row" style="flex-wrap:wrap"><div style="flex:1;min-width:180px"><b style="color:var(--navy)">' + esc(x.nom) + '</b><div class="meta">' + esc(x.info) + '</div></div>' +
+    document.getElementById('lFaites').innerHTML = l.length ? l.map(x => '<div class="card" style="padding:9px 12px"><div class="row" style="flex-wrap:wrap"><div style="flex:1;min-width:180px"><b style="color:var(--navy)">' + esc(x.nom) + '</b><div class="meta">' + esc(x.info) + '</div>' + (x.n ? '<div style="margin-top:4px">' + badgeExb(D.installations.find(y => y.n === x.n)) + '</div>' : '') + '</div>' +
       '<button class="btn-light" onclick="ouvrirParc({ cabId: \'' + esc(x.cabId || '') + '\', cabinet: \'' + esc(x.cab || x.nom).replace(/'/g, '') + '\' })">🧰 Matériel installé</button>' +
       (((CH && CH.parc && CH.parc[x.cle]) || []).length ? '<button class="btn-light" onclick="parcOuvert=parcOuvert===\'' + esc(x.cle) + '\'?\'\':\'' + esc(x.cle) + '\';listeFaites()">🔧 Anciennes saisies (' + ((CH && CH.parc && CH.parc[x.cle]) || []).length + ')</button>' : '') +
       (x.dt ? '<button class="btn-light" onclick="pratOuvrir(this,\'' + esc(x.dt.id) + '\')">📄 Dossier technique</button>' + btnMail([{ id: x.dt.id, nom: 'Dossier technique' + (x.dt.date ? ' (' + x.dt.date + ')' : '') }], x.nom) : '') + (x.dossier ? '<button class="btn-light" onclick="pratDossier(\'' + esc(x.dossier) + '\')">📁 Dossier</button>' : (x.dt ? '' : '<span class="meta">pas de dossier praticien</span>')) +
@@ -803,7 +803,7 @@ function reduirePhotoBrute(file) {
       h += '<div class="card"' + (alerte ? ' style="border-color:#E3A72F;box-shadow:0 0 0 2px #FFF4DC"' : '') + '><div class="row" style="align-items:flex-start"><div style="flex:1">' +
         '<b style="color:var(--navy);font-size:15px">' + esc(i.cabinet) + '</b>' + (i.praticien ? ' · ' + esc(i.praticien) : '') +
         '<div class="meta">' + esc(i.n) + ' · le ' + esc(i.date) + (j !== null && i.statut === 'Planifiée' ? (j >= 0 ? ' (dans ' + j + ' j)' : ' (date passée)') : '') + ' · ' + esc(i.materiel) + '</div>' +
-        '<div style="margin-top:6px">' + badgeFin(i.financement) + (i.organisme ? '<span class="bdg">' + esc(i.organisme) + '</span>' : '') + '<span class="bdg">' + esc(i.statut) + '</span></div>' +
+        '<div style="margin-top:6px">' + badgeFin(i.financement) + (i.organisme ? '<span class="bdg">' + esc(i.organisme) + '</span>' : '') + '<span class="bdg">' + esc(i.statut) + '</span>' + badgeExb(i) + '</div>' +
         (() => { const dt = dtInstall(i); return (i.statut === 'Planifiée' || dt) ? '<div class="toolbar" style="margin-top:8px">' + (dt ? '<button class="btn-light" onclick="pratOuvrir(this,\'' + esc(dt.id) + '\')">📄 Dossier technique' + mo(dt.taille) + '</button>' + (() => { const c = CH && CH.chantiers ? CH.chantiers.find(x => x.n === i.n) : null, ap = c && c.prat && c.prat.aps; return btnMail([{ id: dt.id, nom: 'Dossier technique' + (dt.date ? ' (' + dt.date + ')' : '') }].concat(ap ? [{ id: ap.id, nom: 'Plan : ' + ap.nom }] : []), i.praticien || i.cabinet, i.n); })() : '') + (i.statut === 'Planifiée' ? '<button class="btn" style="background:#1E8449;border-color:#1E8449" onclick="installFaite(this,\'' + esc(i.n) + '\')">✓ Installation effectuée</button><button class="btn-light" title="Facultatif : saisir chaque appareil avec son numéro de série" onclick="ouvrirParc({ cabId: \'' + esc(i.cabId || '') + '\', cabinet: \'' + esc(i.cabinet).replace(/'/g, '') + '\', install: \'' + esc(i.n) + '\', terminer: true })">🧰 Détailler les appareils (n° de série)</button>' : '') + '</div>' : ''; })() +
         (alerte ? '<div class="meta" style="color:#8A5A00;font-weight:700;margin-top:6px">⚠ Financement non validé : ne pas installer avant validation.</div>' : '') +
         (ts.length ? '<div class="meta">' + faites + ' / ' + ts.length + ' tâches faites</div><div class="prog"><i style="width:' + Math.round(100 * faites / ts.length) + '%"></i></div>' : '') + '</div>' +
@@ -830,18 +830,20 @@ function reduirePhotoBrute(file) {
     return (x.extrabat ? 'Matériel repris d\'Extrabat (' + x.source + ') : ' : 'Extrabat n\'a rien donné, matériel repris de l\'installation (' + x.source + ') : ') + x.lignes + ' ligne(s)\n' + (x.apercu || []).map(a => '• ' + a).join('\n') + (x.lignes > (x.apercu || []).length ? '\n…' : '');
   }
   // Un seul clic : l'installation passe « Réalisée » et le matériel installé est repris de la commande Extrabat
-  async function installFaite(b, n) {
+  async function installFaite(b, n) { return ouvrirLien(n, true); }
+  // Relier une installation au bon client Extrabat (avec ou sans validation de l'installation)
+  async function ouvrirLien(n, valider) {
     // 1) D'abord relier l'installation au bon client Extrabat (évite les erreurs de lien dossier / client)
     const i = D.installations.find(x => x.n === n) || {};
     const d = document.createElement('div'); d.id = 'dlgInst';
     d.style.cssText = 'position:fixed;inset:0;background:rgba(15,35,71,.45);z-index:9999;display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:24px 10px';
-    d.innerHTML = '<div class="card" style="max-width:620px;width:100%;margin:0"><h2 style="margin-top:0">✓ Installation effectuée · ' + esc(i.cabinet || n) + '</h2><div id="diCorps" class="meta">Recherche du client dans Extrabat…</div></div>';
+    d.innerHTML = '<div class="card" style="max-width:620px;width:100%;margin:0"><h2 style="margin-top:0">' + (valider ? '✓ Installation effectuée · ' : '🔗 Relier à Extrabat · ') + esc(i.cabinet || n) + '</h2><div id="diCorps" class="meta">Recherche du client dans Extrabat…</div></div>';
     d.onclick = ev => { if (ev.target === d) d.remove(); };
     document.body.appendChild(d);
     let r; try { r = await api('install_exb_etat', { install: n }); } catch (e) { r = { ok: false, message: 'Connexion impossible.' }; }
     if (!document.getElementById('dlgInst')) return;
     if (!r.ok) { document.getElementById('diCorps').innerHTML = '<p class="err">' + esc(r.message) + '</p>'; return; }
-    INSX = { n, lie: r.lie, lieNom: r.lieNom, props: r.propositions || [] };
+    INSX = { n, valider, lie: r.lie, lieNom: r.lieNom, props: r.propositions || [] };
     if (r.lie && !INSX.props.some(p => String(p.id) === String(r.lie))) INSX.props.unshift({ id: r.lie, nom: r.lieNom || 'Client Extrabat n° ' + r.lie, adresse: '' });
     diAfficher();
   }
@@ -852,8 +854,8 @@ function reduirePhotoBrute(file) {
     z.innerHTML = '<p style="margin:0 0 8px;color:var(--text)">' + (INSX.lie ? 'Ce praticien est relié au client Extrabat ci-dessous. Vérifiez que c\'est le bon avant de valider.' : '<b>Ce praticien n\'est pas encore relié à Extrabat.</b> Choisissez le bon client : le matériel installé sera repris de sa commande.') + '</p>' +
       (INSX.props.length ? INSX.props.map(p => '<label class="row" style="gap:10px;padding:8px 10px;border:1.5px solid ' + (String(p.id) === String(choix) ? 'var(--navy)' : 'var(--line)') + ';border-radius:10px;margin:6px 0;cursor:pointer;background:#fff"><input type="radio" name="diC" value="' + esc(p.id) + '"' + (String(p.id) === String(choix) ? ' checked' : '') + ' onchange="INSX.choix=this.value;diAfficher()"><div style="flex:1"><b>' + esc(p.nom) + '</b>' + (String(p.id) === String(INSX.lie) ? ' <span class="bdg v">relié actuellement</span>' : '') + '<div class="meta">' + esc([p.adresse, p.email, p.tel].filter(Boolean).join(' · ') || 'client Extrabat n° ' + p.id) + '</div></div></label>').join('') : '<div class="meta">Aucun client ressemblant trouvé dans Extrabat.</div>') +
       '<div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap"><input id="diQ" placeholder="Autre nom à chercher dans Extrabat" style="flex:1;min-width:180px" onkeydown="if(event.key===\'Enter\')diChercher(document.getElementById(\'diB\'))"><button class="btn-light" id="diB" onclick="diChercher(this)">Chercher</button></div>' +
-      '<p class="err" id="diErr"></p><div class="toolbar"><button class="btn" style="background:#1E8449;border-color:#1E8449" onclick="diValider(this,false)"' + (choix ? '' : ' disabled') + '>✓ Relier et valider l\'installation</button>' +
-      '<button class="btn-light" onclick="document.getElementById(\'dlgInst\').remove()">Annuler</button><a href="#" class="meta" style="margin-left:auto" onclick="diValider(this,true);return false">Valider sans relier</a></div>';
+      '<p class="err" id="diErr"></p><div class="toolbar"><button class="btn" style="background:#1E8449;border-color:#1E8449" onclick="diValider(this,false)"' + (choix ? '' : ' disabled') + '>' + (INSX.valider ? '✓ Relier et valider l\'installation' : '🔗 Relier à ce client') + '</button>' +
+      '<button class="btn-light" onclick="document.getElementById(\'dlgInst\').remove()">Annuler</button>' + (INSX.valider ? '<a href="#" class="meta" style="margin-left:auto" onclick="diValider(this,true);return false">Valider sans relier</a>' : '') + '</div>';
   }
   async function diChercher(b) {
     const q = document.getElementById('diQ').value.trim(); if (q.length < 3) return;
@@ -868,10 +870,13 @@ function reduirePhotoBrute(file) {
     b.disabled = true;
     if (!sans && String(choix) !== String(INSX.lie)) {
       err.style.color = 'var(--muted)'; err.textContent = 'Liaison au client Extrabat…';
-      let l; try { l = await api('install_lier_exb', { install: n, exId: choix }); } catch (e) { l = { ok: false, message: 'Connexion impossible.' }; }
+      const pc = INSX.props.find(p => String(p.id) === String(choix)) || {};
+      let l; try { l = await api('install_lier_exb', { install: n, exId: choix, exNom: pc.nom || '' }); } catch (e) { l = { ok: false, message: 'Connexion impossible.' }; }
       if (!l.ok && /introuvable|invalide|Connexion/i.test(l.message || '')) { b.disabled = false; err.style.color = ''; err.textContent = l.message || 'Liaison impossible.'; return; }
       if (l.ok) blMaj(n, l);
+      const ii = D.installations.find(x => x.n === n); if (ii) { ii.exb = choix; ii.exbNom = pc.nom || ''; }
     }
+    if (!INSX.valider) { const dl0 = document.getElementById('dlgInst'); if (dl0) dl0.remove(); ecrireCache(D); afficher(); return; }
     err.style.color = 'var(--muted)'; err.textContent = 'Lecture de la commande Extrabat…';
     let r; try { r = await api('installation_faite', { n }); } catch (e) { r = { ok: false, message: 'Connexion impossible.' }; }
     if (!r.ok) { b.disabled = false; err.style.color = ''; err.textContent = r.message || 'Impossible.'; return; }
@@ -882,6 +887,12 @@ function reduirePhotoBrute(file) {
     if (x.ok && x.extrabat) { alert('Installation effectuée.\n\n' + repriseTexte(x)); return; }
     alert('Installation effectuée.\n\nLe matériel n\'a pas pu être repris d\'Extrabat' + (x.message ? ' (' + x.message + ')' : '') + '.\nVous pouvez le compléter dans « Bon de livraison ».');
     blOuvert = ''; blBasculer(n);
+  }
+  // Lien Extrabat visible partout : vert si relié (toucher pour changer), rouge sinon (toucher pour relier)
+  function badgeExb(i) {
+    if (!i || !i.n) return '';
+    return i.exb ? '<button class="bdg v" style="border:0;cursor:pointer;font:inherit;font-size:12px" title="Changer le client Extrabat relié" onclick="ouvrirLien(\'' + esc(i.n) + '\',false)">🔗 Extrabat : ' + esc(i.exbNom || 'n° ' + i.exb) + '</button>'
+      : '<button class="bdg r" style="border:0;cursor:pointer;font:inherit;font-size:12px" title="Chercher le client Extrabat qui correspond" onclick="ouvrirLien(\'' + esc(i.n) + '\',false)">⚠ Pas relié à Extrabat · Relier ›</button>';
   }
   // Revenir en arrière : l'installation repasse « Planifiée » (pas encore installée)
   async function pasEncoreInstallee(n, nom) {
