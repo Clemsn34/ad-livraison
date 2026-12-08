@@ -276,11 +276,13 @@
       '<div class="card" id="nt" style="display:none"><div class="g2"><div><label>Client / cabinet (vide = tâche interne)</label><input id="ntC" list="cabs" placeholder="Ex. : Dr Marty"></div><div><label>Tâche</label><input id="ntT" placeholder="Ex. : rappeler le Dr Martin pour le devis"></div>' +
       '</div>' +
       '<label>Pour (une ou plusieurs personnes : la première qui la fait la coche)</label>' + chipsPour('ntP', [D.moi.prenom]) +
-      '<div class="g3"><div><label>Techniciens à prévoir</label><select id="ntN">' + optTechs('') + '</select></div><div><label>Temps à prévoir</label><select id="ntDu">' + optDuree('') + '</select></div><div><label>Pièces</label><select id="ntPc"><option value="">Pas de pièce</option><option>À commander</option><option>Commandée</option></select></div></div><label>Détail (facultatif)</label><input id="ntD">' +
+      '<div class="g3"><div><label>Techniciens à prévoir</label><select id="ntN">' + optTechs('') + '</select></div><div><label>Temps à prévoir</label><select id="ntDu">' + optDuree('') + '</select></div><div><label>Pièces</label><select id="ntPc"><option value="">Pas de pièce</option><option>À commander</option><option>Commandée</option></select></div></div>' +
+      '<label>Urgence</label><div class="chips" id="ntU">' + URGENCES.map(u => '<label><input type="radio" name="ntU" value="' + u + '"' + (u === 'Pas urgent' ? ' checked' : '') + '>' + urgIcone(u) + ' ' + u + '</label>').join('') + '</div>' +
+      '<label>Détail (facultatif)</label><input id="ntD">' +
       '<label class="btn-light" style="margin:8px 0 0;display:inline-block;cursor:pointer">📷 Ajouter une photo<input type="file" accept="image/*" multiple style="display:none" onchange="photosNouvelle(this)"></label><div id="ntPh">' + htmlPhotosNouvelle() + '</div>' +
       '<p class="err" id="ntErr"></p><button class="btn" onclick="ajouterTache(this)">Ajouter</button></div>' + datalistCabs();
     const cli = t => { if (t.cabinet) return { c: t.cabinet, t: t.titre }; const m = /^([^:]{2,60})\s*:\s*(.+)$/.exec(t.titre || ''); return m ? { c: m[1].trim(), t: m[2].trim().charAt(0).toUpperCase() + m[2].trim().slice(1) } : (t.install ? { c: 'Installation ' + t.install, t: t.titre } : null); };
-    const ordre = (a, b) => (jour(a.echeance) || 9e15) - (jour(b.echeance) || 9e15);
+    const ordre = (a, b) => urgRang(a) - urgRang(b) || (jour(a.echeance) || 9e15) - (jour(b.echeance) || 9e15);
     const carte = t => {
       const k = cli(t), fait = t.statut === 'Fait', j = jour(t.echeance);
       const bd = fait ? '' : !j ? '' : j < auj ? '<span class="bdg r">En retard · ' + esc(t.echeance) + '</span>' : +j === +auj ? '<span class="bdg o">Aujourd\'hui</span>' : '<span class="bdg">' + esc(t.echeance) + '</span>';
@@ -288,8 +290,10 @@
         '<input type="checkbox"' + (fait ? ' checked' : '') + ' onchange="cocher(\'' + esc(t.n) + '\', this.checked)" style="margin-top:3px">' +
         '<div class="t"><div' + (fait || infosEdit === t.n ? '' : ' style="cursor:pointer" title="Toucher pour modifier" onclick="infosEdit=\'' + esc(t.n) + '\';afficher()"') + '>' + (k ? '<div class="cli">' + esc(k.c) + '</div><div class="tt">' + esc(k.t) + '</div>' : '<div class="tt">' + esc(t.titre) + '</div>') + '</div>' +
         (pcT(t) ? pcBadge(t) : t.pieces ? '<div style="margin-top:4px"><button class="bdg ' + (t.pieces === 'À commander' ? 'r' : t.pieces === 'Commandée' ? 'o' : 'v') + '" style="border:0;cursor:pointer;font:inherit;font-size:12px" title="Passer à l\'étape suivante" onclick="piecesSuivant(\'' + esc(t.n) + '\')">🔩 Pièces : ' + esc(t.pieces) + (t.pieces === 'Reçue – RDV à prendre' ? '' : ' ›') + '</button></div>' : '') +
+        (fait ? '' : '<div style="margin-top:4px"><button class="bdg ' + urgClasse(t.urgence) + '" style="border:0;cursor:pointer;font:inherit;font-size:12px" title="Changer le niveau d\'urgence" onclick="urgSuivante(\'' + esc(t.n) + '\')">' + urgIcone(t.urgence || 'Pas urgent') + ' ' + esc(t.urgence || 'Pas urgent') + ' ›</button></div>') +
         (t.techs || t.duree ? '<div style="margin-top:4px">' + (t.techs ? '<span class="bdg t">👷 ' + esc(t.techs) + ' technicien' + (t.techs > 1 ? 's' : '') + '</span>' : '') + (t.duree ? '<span class="bdg t">⏱ ' + esc(t.duree) + '</span>' : '') + '</div>' : '') +
         '<div class="meta">' + bd + (t.install && t.cabinet ? 'Installation ' + esc(t.install) + ' · ' : '') + (filtreTaches !== 'moi' || pourDe(t).length > 1 ? 'pour ' + esc(t.pour) : '') + (fait ? ' · fait par ' + esc(t.faitPar) + ' le ' + esc(t.faitLe) : '') + '</div>' +
+        (t.cree ? '<div class="meta">📅 Créée le ' + esc(t.cree) + (t.par ? ' par ' + esc(t.par) : '') + '</div>' : '') +
         (t.detail ? '<div class="meta">' + esc(t.detail) + '</div>' : '') +
         blocPhotosTache(t) +
         (t.projet ? '<div style="margin-top:6px"><a class="bdg" style="text-decoration:none" href="https://clemsn34.github.io/ad-livraison/dicter/?devis=' + encodeURIComponent(t.projet) + '" target="_blank">📋 Rouvrir le devis ' + esc(t.projet) + ' pour le modifier</a></div>' : '') +
@@ -325,6 +329,19 @@
         '<button class="btn-light" style="color:var(--ko)" onclick="if(confirm(\'Couper les notifications sur le téléphone ?\'))panneauNotif(\'notif_couper\')">Couper</button>'
       : '<p class="sub" style="margin:0 0 8px">Recevez une seule petite notification quand on vous donne une tâche, directement sur le téléphone, sans rendez-vous dans l\'agenda.</p><button class="btn" onclick="panneauNotif(\'notif_activer\')">Activer</button>') + '</div>';
   }
+  // ----- Urgence des tâches : Urgent / Moyen / Pas urgent -----
+  const URGENCES = ['Urgent', 'Moyen', 'Pas urgent'];
+  const urgIcone = u => u === 'Urgent' ? '🔴' : u === 'Moyen' ? '🟠' : '🟢';
+  const urgClasse = u => u === 'Urgent' ? 'r' : u === 'Moyen' ? 'o' : 'v';
+  const urgRang = t => t.statut === 'Fait' ? 3 : t.urgence === 'Urgent' ? 0 : t.urgence === 'Moyen' ? 1 : 2;
+  async function urgSuivante(n) {
+    const t = D.taches.find(x => x.n === n); if (!t) return;
+    const avant = t.urgence || 'Pas urgent', u = URGENCES[(URGENCES.indexOf(avant) + 2) % 3]; // Pas urgent → Moyen → Urgent → Pas urgent
+    t.urgence = u; afficher();
+    let r; try { r = await api('tache_urgence', { n, urgence: u }); } catch (e) { r = { ok: false, message: 'Connexion impossible.' }; }
+    if (!r.ok) { t.urgence = avant; afficher(); alert(r.message); return; }
+    ecrireCache(D);
+  }
   let infosEdit = '';
   const optTechs = cur => ['', 1, 2, 3, 4].map(x => '<option value="' + x + '"' + (String(cur) === String(x) ? ' selected' : '') + '>' + (x === '' ? '—' : x + ' technicien' + (x > 1 ? 's' : '')) + '</option>').join('');
   const optDuree = cur => [''].concat(D.durees || []).map(x => '<option value="' + esc(x) + '"' + (cur === x ? ' selected' : '') + '>' + (x || '—') + '</option>').join('');
@@ -357,7 +374,7 @@
     if (v('ntT').length < 3) { document.getElementById('ntErr').textContent = 'Indiquez la tâche.'; return; }
     b.disabled = true;
     const pour = cochés('ntP'); if (!pour.length) { document.getElementById('ntErr').textContent = 'Choisissez au moins une personne.'; return; }
-    const r = await api('tache_ajouter', { titre: v('ntT'), pour, cabinet: v('ntC'), detail: v('ntD'), techs: v('ntN'), duree: v('ntDu'), pieces: v('ntPc') });
+    const r = await api('tache_ajouter', { titre: v('ntT'), pour, cabinet: v('ntC'), detail: v('ntD'), techs: v('ntN'), duree: v('ntDu'), pieces: v('ntPc'), urgence: (document.querySelector('input[name=ntU]:checked') || {}).value || 'Pas urgent' });
     if (!r.ok) { b.disabled = false; document.getElementById('ntErr').textContent = r.message; return; }
     const photos = [];
     for (const [i, x] of PHN.entries()) {
@@ -367,7 +384,7 @@
     }
     PHN = [];
     // Affichée tout de suite ; la liste complète se recharge ensuite sans bloquer
-    D.taches.unshift({ n: r.n, cree: new Date().toISOString(), titre: v('ntT'), detail: v('ntD'), cabinet: v('ntC'), install: '', pour: pour.join(', '), echeance: '', statut: 'À faire', techs: v('ntN'), duree: v('ntDu'), pieces: v('ntPc'), photos });
+    D.taches.unshift({ n: r.n, cree: new Date().toISOString(), titre: v('ntT'), detail: v('ntD'), cabinet: v('ntC'), install: '', pour: pour.join(', '), echeance: '', statut: 'À faire', techs: v('ntN'), duree: v('ntDu'), pieces: v('ntPc'), photos, urgence: (document.querySelector('input[name=ntU]:checked') || {}).value || 'Pas urgent', cree: new Date().toLocaleDateString('fr-FR'), par: D.moi.prenom });
     try { ecrireCache(D); } catch (e) {}
     afficher();
     charger();

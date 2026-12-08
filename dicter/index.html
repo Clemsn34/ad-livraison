@@ -161,6 +161,7 @@ function ecranDictee(auto) {
     '<datalist id="cabs">' + CABS.slice(0, 4000).map(c => '<option value="' + esc(c) + '">').join('') + '</datalist>' +
     '<label>2. Tâche</label><textarea id="tx" placeholder="Ex. : changer le ressort du bras de la seringue"></textarea>' +
     '<label>Pour</label><div class="chips" id="pour">' + EQUIPE.map(p => '<button data-p="' + esc(p) + '" class="' + (p === MOI ? 'on' : '') + '">' + esc(p) + '</button>').join('') + '</div>' +
+    '<label>Urgence</label><div class="chips" id="urg">' + [['Urgent', '🔴'], ['Moyen', '🟠'], ['Pas urgent', '🟢']].map(([u, i]) => '<button data-u="' + u + '" class="' + (u === 'Pas urgent' ? 'on' : '') + '">' + i + ' ' + u + '</button>').join('') + '</div>' +
     '<label class="btn" style="display:block;text-align:center;background:#fff;color:var(--navy);border:1.5px solid var(--line);margin-top:10px;cursor:pointer">📷 Ajouter une photo (pièce cassée, à commander…)<input type="file" accept="image/*" multiple style="display:none" id="phIn"></label><div id="phL">' + htmlPhotos() + '</div>' +
     '<p class="err" id="err"></p><button class="btn" id="go">Ajouter la tâche</button><div id="ok"></div><div class="dern" id="dern"></div>');
   $('mT').onclick = () => { MODE = 'tache'; ls.set('dict_mode', MODE); arreter(); ecranDictee(false); };
@@ -181,6 +182,7 @@ function ecranDictee(auto) {
   if (MODE === 'piece') { initPiece(); return; }
   if (PRE_CAB) { setTimeout(() => { $('cab').value = PRE_CAB; cabManuel = true; PRE_CAB = ''; }, 0); }
   $('pour').onclick = e => { const b = e.target.closest('button'); if (b) b.classList.toggle('on'); };
+  $('urg').onclick = e => { const b = e.target.closest('button'); if (b) document.querySelectorAll('#urg button').forEach(x => x.classList.toggle('on', x === b)); };
   $('tx').oninput = () => appliquer(false);
   $('cab').oninput = () => { cabManuel = !!$('cab').value.trim(); };
   $('go').onclick = ajouter;
@@ -214,7 +216,8 @@ async function ajouter() {
   if (!pour.length) { $('err').textContent = 'Choisissez au moins une personne.'; return; }
   arreter(); $('go').disabled = true; $('err').textContent = ''; $('go').textContent = 'Envoi…';
   try {
-    const r = await api('tache_ajouter', { titre, cabinet: cab, pour });
+    const urgence = (document.querySelector('#urg button.on') || {}).dataset?.u || 'Pas urgent';
+    const r = await api('tache_ajouter', { titre, cabinet: cab, pour, urgence });
     if (!r.ok) throw new Error(r.message || 'Erreur');
     let nPh = 0;
     for (const [i, x] of PH.entries()) {
@@ -225,6 +228,7 @@ async function ajouter() {
     const l = JSON.parse(ls.get('dict_dern') || '[]'); l.unshift({ n: r.n, c: cab, t: titre, p: pour.join(', '), d: new Date().toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) }); ls.set('dict_dern', JSON.stringify(l.slice(0, 8)));
     if (navigator.vibrate) navigator.vibrate(60);
     $('tx').value = ''; $('cab').value = ''; cabManuel = false; appliquer(false);
+    document.querySelectorAll('#urg button').forEach(x => x.classList.toggle('on', x.dataset.u === 'Pas urgent'));
     $('ok').innerHTML = '<div class="ok">✓ ' + esc(r.n) + ' ajoutée' + (cab ? ' · ' + esc(cab) : '') + (phTot ? ' · ' + nPh + ' photo' + (nPh > 1 ? 's' : '') + (nPh < phTot ? ' (' + (phTot - nPh) + ' non envoyée' + (phTot - nPh > 1 ? 's' : '') + ')' : '') : '') + '</div>';
     $('etat').textContent = 'Touchez le micro pour une autre tâche'; derniers();
   } catch (e) {
