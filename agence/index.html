@@ -114,10 +114,10 @@
   }
   // ---------------- Vitesse : les lectures sont gardées en mémoire ET sur l'appareil ----------------
   // Un onglet s'affiche tout de suite avec les dernières données connues, puis se met à jour tout seul en arrière-plan.
-  const LECT_OPS = { clients: ['clients'], installs: ['chantiers'], prets: ['prets'], atelier: ['atelier'], revs: ['revisions', 'ctr_liste'], financement: ['proj_catalogue'], conso: ['conso'], demandes: ['demandes', 'projets', 'resultats'], docs: ['docs_societe'], devis: ['devis_init'], conges: ['conges'], instr: ['instr_liste'], pieces: ['piece_liste'], publier: ['publications'], prospects: ['prospects'] };
+  const LECT_OPS = { souscr: ['souscriptions'], clients: ['clients'], installs: ['chantiers'], prets: ['prets'], atelier: ['atelier'], revs: ['revisions', 'ctr_liste'], financement: ['proj_catalogue'], conso: ['conso'], demandes: ['demandes', 'projets', 'resultats'], docs: ['docs_societe'], devis: ['devis_init'], conges: ['conges'], instr: ['instr_liste'], pieces: ['piece_liste'], publier: ['publications'], prospects: ['prospects'] };
   const LECT = { factures: 1 }; Object.keys(LECT_OPS).forEach(k => LECT_OPS[k].forEach(o => { LECT[o] = 1; }));
   // Appels qui ne modifient rien : ils ne périment pas la mémoire
-  const SANS_EFFET = /^(init|login|cab_docs|client_dossiers|fiche_client|parc_cabinet|doc_recherche|doc_dossier|resultats|projets|postes|doublons|devis_liste|exb_fiche|modele_textes|modele_apercu|doc_fichier|cab_doc_ouvrir|doc_ouvrir|facture_pdf|factures_envoyees|traduire|tache_infos|install_exb_chercher|tache_photo_ouvrir|notif_etat|install_exb_etat)$/;
+  const SANS_EFFET = /^(init|login|cab_docs|client_dossiers|fiche_client|parc_cabinet|doc_recherche|doc_dossier|resultats|projets|postes|doublons|devis_liste|exb_fiche|modele_textes|modele_apercu|doc_fichier|cab_doc_ouvrir|doc_ouvrir|facture_pdf|factures_envoyees|traduire|tache_infos|install_exb_chercher|tache_photo_ouvrir|notif_etat|install_exb_etat|souscriptions|sous_test_pdf)$/;
   const MEM = {}, EN_COURS = {}, ATTENTE = {}; let GEN = 0, saisie = false, TABS = [];
   const cleMem = op => cleCache() + '|' + op;
   const bdd = new Promise(res => { try { const q = indexedDB.open('agence_lect', 1); q.onupgradeneeded = () => q.result.createObjectStore('l'); q.onsuccess = () => res(q.result); q.onerror = () => res(null); q.onblocked = () => res(null); } catch (e) { res(null); } });
@@ -253,7 +253,7 @@
       (D.partage ? ' · <a href="#" onclick="changerQui();return false" style="color:inherit">changer</a>' : '') + '</small>';
     const retard = mesTaches().filter(t => t.statut !== 'Fait' && jour(t.echeance) && jour(t.echeance) <= auj).length;
     let tabs = [['taches', 'Mes tâches', retard]].concat(D.estAD ? [['clients', 'Clients'], ['installs', 'Installations']] : [], D.prets ? [['prets', 'Prêts'], ['atelier', 'Atelier']] : [], D.estAD ? [['instr', 'Réparations instruments'], ['pieces', 'Retours pièces']] : [], D.devis ? [['devis', 'Devis entretien']] : [], D.publier !== false ? [['publier', 'Publier']] : [], D.revisions ? [['revs', 'Révisions']] : [], D.conso ? [['conso', 'Consommables']] : [],
-      D.estAD ? [['demandes', 'Demandes des cabinets'], ['doctech', 'Doc technique'], ['financement', 'Financement']] : [], D.prospects ? [['prospects', 'Prospects']] : [], [['conges', 'Congés'], ['docs', 'Documents'], ['aide', 'Mode d\'emploi']]);
+      D.estAD ? [['demandes', 'Demandes des cabinets'], ['doctech', 'Doc technique'], ['financement', 'Financement']] : [], D.prospects ? [['prospects', 'Prospects']] : [], D.voitTout ? [['souscr', 'Souscriptions']] : [], [['conges', 'Congés'], ['docs', 'Documents'], ['aide', 'Mode d\'emploi']]);
     // Le gérant voit tout, dans les deux applis
     if (D.voitTout) { /* tous les onglets */ }
     else if (APP === 'conso') tabs = [['taches', 'Mes tâches', retard], ['clients', 'Clients']].concat(D.publier !== false ? [['publier', 'Publier']] : [], [['conso', 'Consommables'], ['demandes', 'Demandes des cabinets']], D.prospects ? [['prospects', 'Prospects']] : [], [['conges', 'Congés'], ['docs', 'Documents'], ['aide', 'Mode d\'emploi']]);
@@ -267,7 +267,7 @@
     const sous = (dispo.find(r => r[0] === rubOn) || ['', '', []])[2];
     document.getElementById('sousnav').innerHTML = sous.length > 1 ? sous.map(t => '<button class="' + (onglet === t[0] ? 'on' : '') + '" onclick="aller(\'' + t[0] + '\')">' + t[1] + (t[2] ? '<span class="nb">' + t[2] + '</span>' : '') + '</button>').join('') : '';
     const rq = document.getElementById('rechQ'); if (rq && document.activeElement !== rq) rq.value = RQ;
-    ({ recherche: vueRecherche, taches: vueTaches, clients: vueClients, installs: vueInstalls, conso: vueConso, demandes: vueDemandes, orga: vueOrga, docs: vueDocs, revs: vueRevs, chantiers: vueChantiers, devis: vueDevis, prets: vuePrets, atelier: vueAtelier, instr: vueInstr, pieces: vuePieces, publier: vuePublier, aide: vueAide, doctech: vueDocTech, prospects: vueProspects, financement: vueFinancement, conges: vueConges })[onglet]();
+    ({ recherche: vueRecherche, taches: vueTaches, clients: vueClients, installs: vueInstalls, conso: vueConso, demandes: vueDemandes, orga: vueOrga, docs: vueDocs, revs: vueRevs, chantiers: vueChantiers, devis: vueDevis, prets: vuePrets, atelier: vueAtelier, instr: vueInstr, pieces: vuePieces, publier: vuePublier, aide: vueAide, doctech: vueDocTech, prospects: vueProspects, souscr: vueSouscr, financement: vueFinancement, conges: vueConges })[onglet]();
   }
   function aller(o) {
     onglet = o; PD = []; facVue = false; saisie = false;
@@ -352,6 +352,54 @@
     let r; try { r = await api('tache_urgence', { n, urgence: u }); } catch (e) { r = { ok: false, message: 'Connexion impossible.' }; }
     if (!r.ok) { t.urgence = avant; afficher(); alert(r.message); return; }
     ecrireCache(D);
+  }
+  // ----- Souscriptions en ligne (Mon Cabinet AD) : le gérant valide ou refuse -----
+  let SOUS = null;
+  async function vueSouscr(recharger) {
+    if (!SOUS || recharger) { main.innerHTML = '<h2>Souscriptions en ligne</h2><p class="sub">Chargement…</p>'; let r; try { r = await api('souscriptions'); } catch (e) { r = { ok: false, message: 'Connexion impossible.' }; } if (!r.ok) { main.innerHTML = '<div class="vide">' + esc(r.message) + '</div>'; return; } SOUS = r; }
+    const L = SOUS.liste || [], att = L.filter(x => x.statut === 'À valider');
+    const eur = v => (Math.round(v * 100) / 100).toFixed(2).replace('.', ',') + ' €';
+    const bdg = st => '<span class="bdg ' + (st === 'Validée' ? 'v' : st === 'Refusée' ? 'r' : 'o') + '">' + esc(st) + '</span>';
+    let h = '<h2>Souscriptions en ligne</h2><p class="sub">Contrats signés par les praticiens dans Mon Cabinet AD (hotline informatique, entretien du matériel) : RIB et mandat SEPA signés, conditions générales acceptées. Validez pour activer le contrat : la hotline ou les appareils passent sous contrat, le praticien reçoit la confirmation, une tâche « prélèvement SEPA » est créée.</p>' +
+      (SOUS.ics ? '' : '<div class="card" style="border-color:#E3A72F;background:#FFF8E8"><b style="color:#8A5A00">⚠ Identifiant créancier SEPA (ICS) à renseigner</b><div class="meta">Il figure sur chaque mandat. Votre banque vous le fournit (il commence par FR…).</div><div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap"><input id="icsV" placeholder="Ex. : FR12ZZZ123456" style="flex:1;min-width:180px;text-transform:uppercase"><button class="btn" onclick="sousIcs(this)">Enregistrer</button></div></div>') +
+      '<div class="toolbar"><button class="btn-light" onclick="sousApercu(this)">👁 Aperçu du document signé</button><a class="btn-light" style="text-decoration:none" href="https://drive.google.com/drive/folders/1eMsG8de9F7lTr81Hyj6nbEmh6U4pUYMf" target="_blank">📝 Modifier les conditions générales</a><button class="btn-light" onclick="vueSouscr(true)">↻ Actualiser</button></div>' +
+      '<div class="sec grp">À valider <em>' + att.length + '</em></div>';
+    const carte = x => '<div class="card"' + (x.statut === 'À valider' ? ' style="border-color:#E3A72F"' : '') + '><div class="row" style="align-items:flex-start;flex-wrap:wrap;gap:10px"><div style="flex:1;min-width:220px">' +
+      '<b style="color:var(--navy);font-size:15px">' + esc(x.cabinet) + '</b> ' + bdg(x.statut) +
+      '<div style="margin-top:4px"><b>' + esc(x.contrat) + '</b> · ' + esc(x.formule) + ' · <b style="color:var(--navy)">' + eur(x.mens) + ' TTC / mois</b></div>' +
+      (x.detail ? '<div class="meta" style="white-space:pre-wrap">' + esc(x.detail) + '</div>' : '') +
+      '<div class="meta">' + esc(x.n) + ' · signé le ' + esc(x.le) + ' par ' + esc(x.signataire) + (x.qualite ? ' (' + esc(x.qualite) + ')' : '') + ' · ' + esc(x.email) + (x.tel ? ' · ' + esc(x.tel) : '') + '</div>' +
+      '<div class="meta">Compte : ' + esc(x.titulaire) + ' · ' + esc(x.iban) + ' · RUM ' + esc(x.rum) + '</div>' +
+      (x.statut !== 'À valider' ? '<div class="meta">' + esc(x.statut) + ' le ' + esc(x.valideLe) + ' par ' + esc(x.validePar) + (x.note ? ' · ' + esc(x.note) : '') + '</div>' : '') + '</div>' +
+      '<div class="toolbar" style="margin:0">' + (x.pdf ? '<a class="btn-light" style="text-decoration:none" href="' + esc(x.pdf) + '" target="_blank">📄 Document signé</a>' : '') +
+      (x.statut === 'À valider' ? '<button class="btn" style="background:#1E8449;border-color:#1E8449" onclick="sousDecider(this,\'' + esc(x.n) + '\',\'Validée\')">✓ Valider et activer</button><button class="btn-light" style="color:var(--ko)" onclick="sousDecider(this,\'' + esc(x.n) + '\',\'Refusée\')">Refuser</button>' : '') + '</div></div></div>';
+    h += att.length ? att.map(carte).join('') : '<div class="vide">Aucune souscription en attente.</div>';
+    const autres = L.filter(x => x.statut !== 'À valider');
+    if (autres.length) h += '<div class="sec grp">Déjà traitées <em>' + autres.length + '</em></div>' + autres.map(carte).join('');
+    main.innerHTML = h;
+  }
+  async function sousDecider(b, n, decision) {
+    let note = '';
+    if (decision === 'Refusée') { note = prompt('Raison du refus (facultatif) :', ''); if (note === null) return; }
+    else if (!confirm('Valider la souscription ' + n + ' ?\nLe contrat est activé et le praticien reçoit la confirmation par e-mail.')) return;
+    b.disabled = true; b.textContent = 'Enregistrement…';
+    let r; try { r = await api('souscription_valider', { n, decision, note }); } catch (e) { r = { ok: false, message: 'Connexion impossible.' }; }
+    if (!r.ok) { b.disabled = false; alert(r.message); vueSouscr(true); return; }
+    if (r.info) alert('Souscription validée.\n' + r.info);
+    vueSouscr(true);
+  }
+  async function sousIcs(b) {
+    const v = document.getElementById('icsV').value.replace(/\s+/g, '').toUpperCase();
+    if (!/^[A-Z]{2}\d{2}[A-Z0-9]{3}[A-Z0-9]{1,28}$/.test(v)) { alert('ICS incorrect (exemple : FR12ZZZ123456).'); return; }
+    b.disabled = true; const r = await api('sepa_ics', { ics: v }); if (!r.ok) { b.disabled = false; alert(r.message); return; } vueSouscr(true);
+  }
+  async function sousApercu(b) {
+    const w = window.open('', '_blank'); if (w) w.document.write('<p style="font-family:sans-serif">Préparation de l\'aperçu…</p>');
+    b.disabled = true; let r; try { r = await api('sous_test_pdf'); } catch (e) { r = { ok: false }; } b.disabled = false;
+    if (!r.ok) { if (w) w.close(); alert('Aperçu impossible.'); return; }
+    const bin = atob(r.base64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    const url = URL.createObjectURL(new Blob([u], { type: 'application/pdf' }));
+    if (w) w.location.href = url; else window.open(url, '_blank');
   }
   let infosEdit = '';
   const optTechs = cur => ['', 1, 2, 3, 4].map(x => '<option value="' + x + '"' + (String(cur) === String(x) ? ' selected' : '') + '>' + (x === '' ? '—' : x + ' technicien' + (x > 1 ? 's' : '')) + '</option>').join('');
@@ -1917,7 +1965,7 @@ function reduirePhotoBrute(file) {
 
   // ---------------- Rubriques, recherche globale, liens entre onglets ----------------
   const RUBRIQUES = [['jour', '🗂️ Administratif', ['taches', 'demandes', 'conges']], ['sav', '🔧 SAV', ['pieces', 'instr', 'prets', 'atelier', 'revs', 'doctech']],
-    ['cab', '👥 Cabinets', ['clients', 'installs']], ['com', '💶 Commercial', ['prospects', 'devis', 'financement']], ['conso', '📦 Consommables', ['conso']], ['docs', '📁 Documents', ['docs', 'publier', 'aide']]];
+    ['cab', '👥 Cabinets', ['clients', 'installs']], ['com', '💶 Commercial', ['prospects', 'souscr', 'devis', 'financement']], ['conso', '📦 Consommables', ['conso']], ['docs', '📁 Documents', ['docs', 'publier', 'aide']]];
   let RQ = '';
   function rechercher(v) { RQ = v; clearTimeout(window.__rq); window.__rq = setTimeout(() => { if (RQ.trim().length >= 2) { onglet = 'recherche'; afficher(); } else if (onglet === 'recherche') { onglet = 'taches'; afficher(); } }, 250); }
   // ---------------- Congés du personnel : demande → validation (Bruno) → agenda Extrabat (Séverine) ----------------
