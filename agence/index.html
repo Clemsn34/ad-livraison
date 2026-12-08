@@ -106,7 +106,7 @@
   const LECT_OPS = { clients: ['clients'], installs: ['chantiers'], prets: ['prets'], atelier: ['atelier'], revs: ['revisions', 'ctr_liste'], financement: ['proj_catalogue'], conso: ['conso'], demandes: ['demandes', 'projets', 'resultats'], docs: ['docs_societe'], devis: ['devis_init'], conges: ['conges'], instr: ['instr_liste'], pieces: ['piece_liste'], publier: ['publications'], prospects: ['prospects'] };
   const LECT = { factures: 1 }; Object.keys(LECT_OPS).forEach(k => LECT_OPS[k].forEach(o => { LECT[o] = 1; }));
   // Appels qui ne modifient rien : ils ne périment pas la mémoire
-  const SANS_EFFET = /^(init|login|cab_docs|client_dossiers|fiche_client|parc_cabinet|doc_recherche|doc_dossier|resultats|projets|postes|doublons|devis_liste|exb_fiche|modele_textes|modele_apercu|doc_fichier|cab_doc_ouvrir|doc_ouvrir|facture_pdf|factures_envoyees|traduire|tache_infos|install_exb_chercher|tache_photo_ouvrir)$/;
+  const SANS_EFFET = /^(init|login|cab_docs|client_dossiers|fiche_client|parc_cabinet|doc_recherche|doc_dossier|resultats|projets|postes|doublons|devis_liste|exb_fiche|modele_textes|modele_apercu|doc_fichier|cab_doc_ouvrir|doc_ouvrir|facture_pdf|factures_envoyees|traduire|tache_infos|install_exb_chercher|tache_photo_ouvrir|notif_etat)$/;
   const MEM = {}, EN_COURS = {}, ATTENTE = {}; let GEN = 0, saisie = false, TABS = [];
   const cleMem = op => cleCache() + '|' + op;
   const bdd = new Promise(res => { try { const q = indexedDB.open('agence_lect', 1); q.onupgradeneeded = () => q.result.createObjectStore('l'); q.onsuccess = () => res(q.result); q.onerror = () => res(null); q.onblocked = () => res(null); } catch (e) { res(null); } });
@@ -272,7 +272,7 @@
     let h = '<h2>' + (filtreTaches === 'moi' ? 'Mes tâches' : 'Tâches') + '</h2><p class="sub">Cochez une tâche quand elle est faite. Seules les tâches liées à une installation ont une date.</p>' +
       '<div class="toolbar"><select onchange="filtreTaches=this.value;afficher()"><option value="moi">Mes tâches</option><option value="tous"' + (filtreTaches === 'tous' ? ' selected' : '') + '>Toute l\'équipe</option>' +
       D.equipe.filter(e => e.prenom !== D.moi.prenom).map(e => '<option value="' + esc(e.prenom) + '"' + (filtreTaches === e.prenom ? ' selected' : '') + '>' + esc(e.prenom) + ' (' + esc(e.role) + ')</option>').join('') + '</select>' +
-      '<button class="btn-light" onclick="document.getElementById(\'nt\').style.display=\'block\'">+ Nouvelle tâche</button></div>' +
+      '<button class="btn-light" onclick="document.getElementById(\'nt\').style.display=\'block\'">+ Nouvelle tâche</button><button class="btn-light" onclick="panneauNotif()">🔔 Notifications sur mon téléphone</button></div><div id="notifP"></div>' +
       '<div class="card" id="nt" style="display:none"><div class="g2"><div><label>Client / cabinet (vide = tâche interne)</label><input id="ntC" list="cabs" placeholder="Ex. : Dr Marty"></div><div><label>Tâche</label><input id="ntT" placeholder="Ex. : rappeler le Dr Martin pour le devis"></div>' +
       '</div>' +
       '<label>Pour (une ou plusieurs personnes : la première qui la fait la coche)</label>' + chipsPour('ntP', [D.moi.prenom]) +
@@ -308,6 +308,22 @@
     });
     if (!liste.length) h += '<div class="vide">Aucune tâche. 🎉</div>';
     document.getElementById('main').innerHTML = h;
+  }
+  // ----- Notifications « nouvelle tâche » sur le téléphone (appli gratuite ntfy : une seule notification, rien dans l'agenda) -----
+  async function panneauNotif(op) {
+    const z = document.getElementById('notifP'); if (!z) return;
+    if (!op && z.innerHTML) { z.innerHTML = ''; return; }
+    z.innerHTML = '<div class="card"><div class="meta">Chargement…</div></div>';
+    let r; try { r = await api(op || 'notif_etat'); } catch (e) { r = { ok: false, message: 'Connexion impossible.' }; }
+    if (!r.ok) { z.innerHTML = '<div class="card"><p class="err">' + esc(r.message) + '</p></div>'; return; }
+    const lien = 'ntfy://ntfy.sh/' + r.topic;
+    z.innerHTML = '<div class="card" style="background:#F7F9FC"><h3 style="margin:0 0 4px;color:var(--navy)">🔔 Notifications sur mon téléphone</h3>' +
+      (r.topic ? '<p class="sub" style="margin:0 0 8px">Activées pour ' + esc(D.moi.prenom) + ' : une seule notification par nouvelle tâche, plus rien dans l\'agenda.</p>' +
+        '<ol style="margin:0 0 8px 18px;padding:0;line-height:1.7"><li>Installer l\'appli gratuite <b>ntfy</b> : <a href="https://play.google.com/store/apps/details?id=io.heckel.ntfy" target="_blank">Android</a> · <a href="https://apps.apple.com/app/ntfy/id1625396347" target="_blank">iPhone</a></li>' +
+        '<li>Sur ce téléphone : <a class="btn" style="padding:4px 10px" href="' + esc(lien) + '">S\'abonner à mes notifications</a><div class="meta">Si le bouton ne fait rien : dans ntfy, touchez « + » et tapez ce nom de sujet : <b style="user-select:all">' + esc(r.topic) + '</b></div></li>' +
+        '<li><button class="btn-light" onclick="panneauNotif(\'notif_tester\')">Envoyer une notification d\'essai</button>' + (op === 'notif_tester' ? ' <span style="color:var(--ok);font-weight:700">✓ Envoyée</span>' : '') + '</li></ol>' +
+        '<button class="btn-light" style="color:var(--ko)" onclick="if(confirm(\'Couper les notifications sur le téléphone ?\'))panneauNotif(\'notif_couper\')">Couper</button>'
+      : '<p class="sub" style="margin:0 0 8px">Recevez une seule petite notification quand on vous donne une tâche, directement sur le téléphone, sans rendez-vous dans l\'agenda.</p><button class="btn" onclick="panneauNotif(\'notif_activer\')">Activer</button>') + '</div>';
   }
   let infosEdit = '';
   const optTechs = cur => ['', 1, 2, 3, 4].map(x => '<option value="' + x + '"' + (String(cur) === String(x) ? ' selected' : '') + '>' + (x === '' ? '—' : x + ' technicien' + (x > 1 ? 's' : '')) + '</option>').join('');
