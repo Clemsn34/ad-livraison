@@ -375,7 +375,21 @@
   // ----- Photos des tâches (pièce cassée, pièce à commander…) -----
   let PHN = [], photoEdit = null;
   // Photo réduite (1600 px, JPEG) + miniature (220 px) faites sur l'appareil : envoi rapide même en 4G
-  function reduirePhoto(file) {
+  // Photos HEIC (galerie Samsung / iPhone) : Chrome ne sait pas les lire, conversion en JPEG sur le téléphone
+let HEIC_LIB = null;
+function chargerHeic() {
+  if (!HEIC_LIB) HEIC_LIB = new Promise((ok, ko) => { const sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js'; sc.onload = () => ok(window.heic2any); sc.onerror = () => { HEIC_LIB = null; ko(new Error('Conversion HEIC indisponible')); }; document.head.appendChild(sc); });
+  return HEIC_LIB;
+}
+async function reduirePhoto(file) {
+  try { return await reduirePhotoBrute(file); }
+  catch (e) {
+    if (!/hei[cf]/i.test(file.type) && !/\.hei[cf]$/i.test(file.name || '')) throw e;
+    const h = await chargerHeic(); let b = await h({ blob: file, toType: 'image/jpeg', quality: 0.85 }); if (Array.isArray(b)) b = b[0];
+    return reduirePhotoBrute(b);
+  }
+}
+function reduirePhotoBrute(file) {
     return new Promise((ok, ko) => {
       const url = URL.createObjectURL(file), img = new Image();
       img.onload = () => {
