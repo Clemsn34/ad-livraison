@@ -297,11 +297,13 @@
   }
 
   // ---------------- Tâches ----------------
+  let triTaches = 'urgence'; try { triTaches = localStorage.getItem('ag_tri_taches') || 'urgence'; } catch (e) {}
   function vueTaches() {
     const liste = filtreTaches === 'moi' ? mesTaches() : filtreTaches === 'tous' ? D.taches : D.taches.filter(t => pourDe(t).includes(filtreTaches));
     let h = '<h2>' + (filtreTaches === 'moi' ? 'Mes tâches' : 'Tâches') + '</h2><p class="sub">Cochez une tâche quand elle est faite. Seules les tâches liées à une installation ont une date.</p>' +
       '<div class="toolbar"><select onchange="filtreTaches=this.value;afficher()"><option value="moi">Mes tâches</option><option value="tous"' + (filtreTaches === 'tous' ? ' selected' : '') + '>Toute l\'équipe</option>' +
       D.equipe.filter(e => e.prenom !== D.moi.prenom).map(e => '<option value="' + esc(e.prenom) + '"' + (filtreTaches === e.prenom ? ' selected' : '') + '>' + esc(e.prenom) + ' (' + esc(e.role) + ')</option>').join('') + '</select>' +
+      '<select title="Trier les tâches" style="width:auto" onchange="triTaches=this.value;try{localStorage.setItem(\'ag_tri_taches\',this.value)}catch(e){};afficher()">' + [['urgence', 'Trier : urgence'], ['creation', 'Trier : date de création'], ['alpha', 'Trier : ordre alphabétique']].map(o => '<option value="' + o[0] + '"' + (triTaches === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select>' +
       '<button class="btn-light" onclick="document.getElementById(\'nt\').style.display=\'block\'">+ Nouvelle tâche</button></div><div id="notifP"></div>' +
       '<div class="card" id="nt" style="display:none"><div class="g2"><div><label>Client / cabinet (vide = tâche interne)</label><input id="ntC" list="cabs" placeholder="Ex. : Dr Marty"></div><div><label>Tâche</label><input id="ntT" placeholder="Ex. : rappeler le Dr Martin pour le devis"></div>' +
       '</div>' +
@@ -312,7 +314,12 @@
       '<label class="btn-light" style="margin:8px 0 0;display:inline-block;cursor:pointer">📷 Ajouter une photo<input type="file" accept="image/*" multiple style="display:none" onchange="photosNouvelle(this)"></label><div id="ntPh">' + htmlPhotosNouvelle() + '</div>' +
       '<p class="err" id="ntErr"></p><button class="btn" onclick="ajouterTache(this)">Ajouter</button></div>' + datalistCabs();
     const cli = t => { if (t.cabinet) return { c: t.cabinet, t: t.titre }; const m = /^([^:]{2,60})\s*:\s*(.+)$/.exec(t.titre || ''); return m ? { c: m[1].trim(), t: m[2].trim().charAt(0).toUpperCase() + m[2].trim().slice(1) } : (t.install ? { c: 'Installation ' + t.install, t: t.titre } : null); };
-    const ordre = (a, b) => urgRang(a) - urgRang(b) || (jour(a.echeance) || 9e15) - (jour(b.echeance) || 9e15);
+    // Tri choisi (gardé sur l'appareil) : urgence, date de création (plus récentes d'abord) ou ordre alphabétique (client puis tâche)
+    const creeT = t => { const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\D+(\d{1,2})[:h](\d{2}))?/.exec(t.cree || ''); if (m) return new Date(+m[3], m[2] - 1, +m[1], +(m[4] || 0), +(m[5] || 0)).getTime(); const d = Date.parse(t.cree || ''); return isNaN(d) ? 0 : d; };
+    const nomT = t => { const c = cli(t); return ((c ? c.c + ' ' + c.t : t.titre) || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/^(dr|docteur)\.?\s+/i, '').toLowerCase(); };
+    const ordre = triTaches === 'creation' ? (a, b) => creeT(b) - creeT(a) || String(b.n).localeCompare(String(a.n), 'fr', { numeric: true })
+      : triTaches === 'alpha' ? (a, b) => nomT(a).localeCompare(nomT(b), 'fr')
+      : (a, b) => urgRang(a) - urgRang(b) || (jour(a.echeance) || 9e15) - (jour(b.echeance) || 9e15);
     const carte = t => {
       const k = cli(t), fait = t.statut === 'Fait', j = jour(t.echeance);
       const bd = fait ? '' : !j ? '' : j < auj ? '<span class="bdg r">En retard · ' + esc(t.echeance) + '</span>' : +j === +auj ? '<span class="bdg o">Aujourd\'hui</span>' : '<span class="bdg">' + esc(t.echeance) + '</span>';
