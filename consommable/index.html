@@ -60,6 +60,21 @@
   .btn:disabled { opacity: .6; }
   label { display: block; font-size: 12.5px; font-weight: 700; color: var(--navy); margin: 10px 0 4px; }
   input, select, textarea { width: 100%; padding: 9px 11px; border: 1.5px solid var(--line); border-radius: 9px; font: inherit; background: #fff; }
+  .rch { position: fixed; inset: 0; background: var(--bg); z-index: 9998; overflow: auto; -webkit-overflow-scrolling: touch; }
+  .rch-in { max-width: 900px; margin: 0 auto; padding: 0 10px 40px; }
+  .rch-top { position: sticky; top: 0; z-index: 2; display: flex; gap: 10px; align-items: center; background: var(--navy); color: #fff; padding: 10px 12px; margin: 0 -10px 10px; } .rch-top b { font-family: Poppins, sans-serif; font-size: 16px; } .rch-top .meta { color: #DCE6F5; }
+  .rch-ta { display: flex; gap: 6px; align-items: flex-start; } .rch-ta textarea, .rch-ta input { flex: 1; }
+  .rch-mic { font-size: 18px; padding: 6px 10px; } .rch-mic.on { background: var(--ko); color: #fff; border-color: var(--ko); animation: rchP 1.2s infinite; } @keyframes rchP { 50% { opacity: .6; } }
+  .rch-pa { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 5px 0; border-bottom: 1px solid var(--line); } .rch-pa input { flex: 1; min-width: 120px; }
+  .rch-env { margin: 0; display: inline-flex; gap: 3px; align-items: center; font-size: 16px; cursor: pointer; } .rch-env input { width: 18px; height: 18px; min-width: 0; }
+  .rch-p summary { cursor: pointer; font-size: 15px; color: var(--navy); padding: 2px 0; } .rch-p summary .bdg { font-size: 11px; }
+  .rch-re > div:first-child { flex: 1 1 260px !important; }
+  .rch-re { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 6px 0; border-bottom: 1px dashed var(--line); } .rch-re.lev input[data-k$=".t"] { text-decoration: line-through; color: var(--muted); }
+  .rch-pts { display: flex; flex-wrap: wrap; gap: 6px; } .rch-pt { border: 1.5px solid var(--line); background: #fff; border-radius: 10px; padding: 6px 10px; font: inherit; font-size: 12.5px; cursor: pointer; text-align: left; color: var(--text); }
+  .rch-pt b { color: var(--navy); } .rch-pt em { display: block; font-style: normal; font-size: 11px; color: var(--muted); } .rch-pt.ok { border-color: var(--ok); background: #E7F5EC; } .rch-pt.ok em { color: var(--ok); font-weight: 700; }
+  .rch-pt.ko { border-color: var(--ko); background: #FDECEA; } .rch-pt.ko em { color: var(--ko); font-weight: 700; } .rch-pt.av { border-color: var(--gold); background: #FFF8E8; } .rch-pt.av em { color: #8A5A00; font-weight: 700; }
+  .rch-ph { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; } .rch-ph > div { width: 120px; font-size: 12px; } .rch-ph img { width: 120px; height: 90px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); } .rch-ph input { padding: 4px 6px; font-size: 12px; margin-top: 3px; } .rch-ph a { color: var(--ko); text-decoration: none; }
+  .rch-add { display: inline-flex; align-items: center; height: 90px; margin: 0; cursor: pointer; }
   .g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .g3 { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 10px; }
   @media (max-width: 700px) { .g2, .g3 { grid-template-columns: 1fr; } }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -120,7 +135,7 @@
   const LECT_OPS = { souscr: ['souscriptions'], clients: ['clients'], installs: ['chantiers'], prets: ['prets'], atelier: ['atelier'], revs: ['revisions', 'ctr_liste'], financement: ['proj_catalogue'], conso: ['conso'], demandes: ['demandes', 'projets', 'resultats'], docs: ['docs_societe'], devis: ['devis_init'], conges: ['conges'], instr: ['instr_liste'], pieces: ['piece_liste'], publier: ['publications'], prospects: ['prospects'] };
   const LECT = { factures: 1 }; Object.keys(LECT_OPS).forEach(k => LECT_OPS[k].forEach(o => { LECT[o] = 1; }));
   // Appels qui ne modifient rien : ils ne périment pas la mémoire
-  const SANS_EFFET = /^(init|login|cab_docs|client_dossiers|fiche_client|parc_cabinet|doc_recherche|doc_dossier|resultats|projets|postes|doublons|devis_liste|exb_fiche|modele_textes|modele_apercu|doc_fichier|cab_doc_ouvrir|doc_ouvrir|facture_pdf|factures_envoyees|traduire|tache_infos|install_exb_chercher|tache_photo_ouvrir|notif_etat|install_exb_etat|souscriptions|sous_test_pdf)$/;
+  const SANS_EFFET = /^(init|login|rch_prep|cab_docs|client_dossiers|fiche_client|parc_cabinet|doc_recherche|doc_dossier|resultats|projets|postes|doublons|devis_liste|exb_fiche|modele_textes|modele_apercu|doc_fichier|cab_doc_ouvrir|doc_ouvrir|facture_pdf|factures_envoyees|traduire|tache_infos|install_exb_chercher|tache_photo_ouvrir|notif_etat|install_exb_etat|souscriptions|sous_test_pdf)$/;
   const MEM = {}, EN_COURS = {}, ATTENTE = {}; let GEN = 0, saisie = false, TABS = [];
   const cleMem = op => cleCache() + '|' + op;
   const bdd = new Promise(res => { try { const q = indexedDB.open('agence_lect', 1); q.onupgradeneeded = () => q.result.createObjectStore('l'); q.onsuccess = () => res(q.result); q.onerror = () => res(null); q.onblocked = () => res(null); } catch (e) { res(null); } });
@@ -552,7 +567,7 @@ function reduirePhotoBrute(file) {
     const dosEC = CH && CH.praticiens && CH.praticiens.ok ? CH.praticiens.libres.filter(d => d.enCours && !dejaIns.has(nIns(d.nom))).sort((a, b) => a.nom.localeCompare(b.nom, 'fr')) : [];
     h += '<div class="sec grp">En cours et à venir <em>' + (enCours.length + dosEC.length) + '</em></div>' + enCours.map(carteInstall).join('') +
       dosEC.map(d => '<div class="card"><div class="row" style="flex-wrap:wrap"><div style="flex:1;min-width:180px"><b style="color:var(--navy);font-size:15px">' + esc(d.nom) + '</b><div class="meta">Dossier technique du ' + esc(d.dt.date) + '</div></div>' +
-        '<button class="btn" onclick="pratOuvrir(this,\'' + esc(d.dt.id) + '\')">📄 Dossier technique' + mo(d.dt.taille) + '</button>' + btnMail([{ id: d.dt.id, nom: 'Dossier technique (' + d.dt.date + ')' }], d.nom) + '<button class="btn-light" onclick="pratDossier(\'' + esc(d.id) + '\')">📁 Dossier</button>' +
+        '<button class="btn" onclick="pratOuvrir(this,\'' + esc(d.dt.id) + '\')">📄 Dossier technique' + mo(d.dt.taille) + '</button>' + btnMail([{ id: d.dt.id, nom: 'Dossier technique (' + d.dt.date + ')' }], d.nom) + btnRch(d.id, d.nom) + '<button class="btn-light" onclick="pratDossier(\'' + esc(d.id) + '\')">📁 Dossier</button>' +
         '<button class="btn-light" data-nom="' + esc(d.nom) + '" onclick="blDepuisDossier(this)">📦 Bon de livraison</button></div></div>').join('') +
       (!enCours.length && !dosEC.length ? '<div class="vide">' + (D.chantiers && !CH ? 'Chargement…' : 'Aucune installation en cours.') + '</div>' : '');
     h += '<div class="sec grp">Praticiens installés <em id="nbFaites"></em></div>' +
@@ -1087,7 +1102,7 @@ function reduirePhotoBrute(file) {
   function pratBoutons(p, n) {
     return (p.dt ? '<button class="btn" onclick="pratOuvrir(this,\'' + esc(p.dt.id) + '\')">📄 Dossier technique' + mo(p.dt.taille) + '</button>' : '') +
       (p.aps ? '<button class="btn-light" onclick="pratOuvrir(this,\'' + esc(p.aps.id) + '\')">📐 ' + esc(p.aps.nom.replace(/\.pdf$/i, '')) + '</button>' : '') +
-      btnMail(docsPrat(p), p.nom, n) +
+      btnMail(docsPrat(p), p.nom, n) + btnRch(p.id, p.nom) +
       (p.id ? '<button class="btn-light" onclick="pratDossier(\'' + esc(p.id) + '\')">📁 Tout le dossier</button>' : '');
   }
   function blocPraticien(c) {
@@ -1144,6 +1159,175 @@ function reduirePhotoBrute(file) {
     e.style.color = 'var(--ok)'; e.textContent = '✓ Envoyé à ' + emails.join(', ') + ' (' + r.fichiers + ' document(s)).';
     b.textContent = 'Envoyé'; setTimeout(() => { const d = document.getElementById('dlgMail'); if (d) d.remove(); }, 2500);
   }
+  // ----- Réunion de chantier : compte rendu pièce par pièce (dicté), gardé dans le dossier du praticien, envoyé à tous en un seul e-mail -----
+  let RCH = null, RCH_MIC = null, rchT = null;
+  const RCH_ETATS = ['', 'ok', 'ko', 'av'], RCH_LIB = { '': 'À voir', ok: '✓ Conforme', ko: '⚠ À reprendre', av: '… À vérifier' };
+  function btnRch(dossier, nom) {
+    return dossier ? '<button class="btn-light" title="Compte rendu de réunion de chantier : pièce par pièce, dicté, envoyé à tous" data-nom="' + esc(nom || '') + '" onclick="rchOuvrir(\'' + esc(dossier) + '\',this.dataset.nom)">📝 Réunion de chantier</button>' : '';
+  }
+  function rchDlg(html) {
+    let d = document.getElementById('rchDlg');
+    if (!d) { d = document.createElement('div'); d.id = 'rchDlg'; d.className = 'rch'; document.body.appendChild(d); document.body.style.overflow = 'hidden'; }
+    d.innerHTML = html; return d;
+  }
+  function rchFermer() { rchMicStop(); rchSauver(true); const d = document.getElementById('rchDlg'); if (d) d.remove(); document.body.style.overflow = ''; RCH = null; }
+  const rchAuj = () => { const x = new Date(); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
+  async function rchOuvrir(dossier, nom) {
+    rchDlg('<div class="rch-in"><div class="rch-top"><b>📝 Réunion de chantier</b><button class="btn-light" onclick="rchFermer()">✕</button></div><div class="card"><p>Préparation du compte rendu de <b>' + esc(nom || '') + '</b>…</p><p class="meta">La première fois, le dossier technique est lu pièce par pièce (15 à 30 secondes).</p></div></div>');
+    let r; try { r = await api('rch_prep', { dossier }); } catch (e) { r = { ok: false, message: 'Connexion impossible.' }; }
+    if (!document.getElementById('rchDlg')) return;
+    if (!r.ok) { rchDlg('<div class="rch-in"><div class="rch-top"><b>📝 Réunion de chantier</b><button class="btn-light" onclick="rchFermer()">✕</button></div><div class="card"><p class="err">' + esc(r.message) + '</p></div></div>'); return; }
+    let br = null; try { br = JSON.parse(localStorage.getItem('ag_rch_' + dossier) || 'null'); } catch (e) {}
+    if (br && br.numero === r.numero && br.d && confirm('Un brouillon du compte rendu n°' + br.numero + ' (' + (br.maj || '') + ') existe sur cet appareil.\nOK = le reprendre · Annuler = repartir du dossier technique.')) {
+      RCH = Object.assign(br, { rapports: r.rapports, moi: r.moi });
+    } else RCH = rchNouveau(r);
+    rchRendre();
+  }
+  function rchNouveau(r) {
+    const a = r.analyse || { pieces: [], intervenants: [] }, pr = r.precedent;
+    const pieces = [], parNom = {};
+    const piece = nom => { const k = nom.toLowerCase(); if (!parNom[k]) { parNom[k] = { nom, obs: '', points: [], reserves: [], photos: [], ouvert: false }; pieces.push(parNom[k]); } return parNom[k]; };
+    (a.pieces || []).forEach(p => { const P = piece(p.nom); P.points = p.points.map(x => ({ code: x.code, lib: x.lib, etat: '', note: '' })); if (!pr) P.reserves = p.reserves.map(x => ({ t: x.t, depuis: x.depuis || '', etat: 'encours', qui: '' })); });
+    if (pr) (pr.pieces || []).forEach(p => {
+      const P = piece(p.nom), dep = (pr.dateTxt || '').slice(0, 5);
+      if (!P.points.length) P.points = (p.points || []).map(x => ({ code: x.code, lib: x.lib, etat: '', note: '' }));
+      (p.reserves || []).filter(x => x.etat !== 'levee').forEach(x => P.reserves.push({ t: x.t, depuis: x.depuis || dep, etat: 'encours', qui: x.qui || '' }));
+      (p.points || []).filter(x => x.etat === 'ko' || x.etat === 'av').forEach(x => P.reserves.push({ t: x.code + ' ' + x.lib + (x.note ? ' : ' + x.note : ''), depuis: dep, etat: 'encours', qui: '' }));
+    });
+    let participants = pr && pr.participants && pr.participants.length ? pr.participants.map(x => ({ lot: x.lot, nom: x.nom, email: x.email, presence: '', env: true }))
+      : (a.intervenants || []).map(x => ({ lot: x.lot, nom: x.nom, email: x.email, presence: '', env: true }));
+    return { dossier: r.dossier, numero: r.numero, nom: r.nom, rapports: r.rapports, moi: r.moi, erreurDt: r.erreurDt || '',
+      d: { date: rchAuj(), heure: new Date().toTimeString().slice(0, 5), chantier: a.titre || r.nom, adresse: a.adresse || (pr && pr.adresse) || '', dt: a.dt ? a.dt.nom : '',
+        participants, general: '', prochaine: '', pieces,
+        actions: pr && pr.actions ? pr.actions.filter(x => x.quoi).map(x => ({ qui: x.qui, quoi: x.quoi, quand: x.quand })) : [] },
+      message: '' };
+  }
+  function rchSauver(tout) {
+    if (!RCH) return; clearTimeout(rchT);
+    const f = () => { if (!RCH) return; RCH.maj = new Date().toLocaleString('fr-FR').slice(0, 16); const c = Object.assign({}, RCH, { rapports: undefined });
+      try { localStorage.setItem('ag_rch_' + RCH.dossier, JSON.stringify(c)); } catch (e) { try { const s = JSON.parse(JSON.stringify(c)); s.d.pieces.forEach(p => p.photos = []); localStorage.setItem('ag_rch_' + RCH.dossier, JSON.stringify(s)); } catch (x) {} } };
+    if (tout) f(); else rchT = setTimeout(f, 600);
+  }
+  function rchSet(k, v) { const t = k.split('.'); let o = RCH.d; t.slice(0, -1).forEach(x => o = o[x]); o[t[t.length - 1]] = v; rchSauver(); rchResume(); }
+  const rchVal = k => { let o = RCH.d; k.split('.').forEach(x => o = o == null ? '' : o[x]); return o == null ? '' : o; };
+  const rchMicB = (k) => window.SpeechRecognition || window.webkitSpeechRecognition ? '<button class="btn-light rch-mic" title="Dicter" data-k="' + k + '" onclick="rchMic(this)">🎤</button>' : '';
+  function rchTa(k, ph, rows) { return '<div class="rch-ta"><textarea rows="' + (rows || 3) + '" data-k="' + k + '" placeholder="' + esc(ph) + '" oninput="rchSet(this.dataset.k,this.value)">' + esc(rchVal(k)) + '</textarea>' + rchMicB(k) + '</div>'; }
+  function rchIn(k, ph, st) { return '<input data-k="' + k + '" value="' + esc(rchVal(k)) + '" placeholder="' + esc(ph || '') + '"' + (st ? ' style="' + st + '"' : '') + ' oninput="rchSet(this.dataset.k,this.value)">'; }
+  function rchResume() {
+    if (!RCH) return;
+    const n = RCH.d.participants.filter(x => x.env && /@/.test(x.email || '')).length, b = document.getElementById('rchEnv'); if (b) b.textContent = '✉ Enregistrer et envoyer à ' + n + ' personne' + (n > 1 ? 's' : '');
+    RCH.d.pieces.forEach((p, i) => { const s = document.getElementById('rchS' + i); if (s) s.innerHTML = rchCompte(p); });
+  }
+  function rchCompte(p) {
+    const ko = p.points.filter(x => x.etat === 'ko').length, ok = p.points.filter(x => x.etat === 'ok').length, rs = p.reserves.filter(x => x.etat !== 'levee').length;
+    return (rs ? '<span class="bdg o">' + rs + ' réserve' + (rs > 1 ? 's' : '') + '</span>' : '') + (ko ? '<span class="bdg r">' + ko + ' à reprendre</span>' : '') + (ok ? '<span class="bdg v">' + ok + ' conforme' + (ok > 1 ? 's' : '') + '</span>' : '') +
+      (p.obs ? '<span class="bdg">📝</span>' : '') + (p.photos.length ? '<span class="bdg">📷 ' + p.photos.length + '</span>' : '');
+  }
+  function rchRendre() {
+    if (!RCH) return;
+    const D2 = RCH.d, y = (document.getElementById('rchDlg') || {}).scrollTop || 0;
+    const pres = (x, i) => '<select data-k="participants.' + i + '.presence" onchange="rchSet(this.dataset.k,this.value)" style="width:auto">' + [['', 'Présence ?'], ['present', 'Présent'], ['absent', 'Absent'], ['excuse', 'Excusé'], ['diffusion', 'Diffusion seule']].map(o => '<option value="' + o[0] + '"' + (x.presence === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select>';
+    let h = '<div class="rch-in"><div class="rch-top"><b>📝 Réunion de chantier n°' + RCH.numero + '</b><span class="meta" style="flex:1">' + esc(RCH.nom) + '</span><button class="btn-light" title="Fermer (le brouillon reste sur cet appareil)" onclick="rchFermer()">✕</button></div>';
+    if (RCH.erreurDt) h += '<div class="card" style="border-color:var(--ko)"><span class="err">Dossier technique non lu : ' + esc(RCH.erreurDt) + '</span> Ajoutez les pièces à la main.</div>';
+    h += '<div class="card"><div class="g3"><div><label>Chantier</label>' + rchIn('chantier') + '</div><div><label>Date</label><input type="date" data-k="date" value="' + esc(D2.date) + '" oninput="rchSet(this.dataset.k,this.value)"></div><div><label>Heure</label><input type="time" data-k="heure" value="' + esc(D2.heure) + '" oninput="rchSet(this.dataset.k,this.value)"></div></div>' +
+      '<div class="g2"><div><label>Adresse</label>' + rchIn('adresse') + '</div><div><label>Prochaine réunion</label>' + rchIn('prochaine', 'Ex. : mardi 16/12 à 9 h sur place') + '</div></div></div>';
+    h += '<div class="card"><div class="sec" style="margin-top:0">Participants et destinataires <em>' + D2.participants.length + '</em></div><p class="meta" style="margin-top:0">✉ coché = reçoit le compte rendu. Tout le monde reçoit le même e-mail, avec tous les destinataires visibles.</p>' +
+      D2.participants.map((x, i) => '<div class="rch-pa"><label class="rch-env" title="Reçoit le compte rendu"><input type="checkbox"' + (x.env ? ' checked' : '') + ' onchange="RCH.d.participants[' + i + '].env=this.checked;rchSauver();rchResume()">✉</label>' +
+        rchIn('participants.' + i + '.lot', 'Lot', 'max-width:150px') + rchIn('participants.' + i + '.nom', 'Société / nom') + rchIn('participants.' + i + '.email', 'e-mail') + pres(x, i) +
+        '<button class="btn-light" title="Retirer" onclick="RCH.d.participants.splice(' + i + ',1);rchSauver();rchRendre()">✕</button></div>').join('') +
+      '<div class="toolbar" style="margin-top:6px"><button class="btn-light" onclick="RCH.d.participants.push({lot:\'\',nom:\'\',email:\'\',presence:\'present\',env:true});rchRendre()">+ Ajouter un participant</button>' +
+      '<button class="btn-light" onclick="RCH.d.participants.forEach(x=>x.presence=x.presence||\'present\');rchSauver();rchRendre()">Tous présents</button></div></div>';
+    h += '<div class="card"><div class="sec" style="margin-top:0">Points généraux</div>' + rchTa('general', 'Avancement général, planning, décisions prises… (touchez 🎤 pour dicter)', 3) + '</div>';
+    h += '<div class="sec">Pièce par pièce <em>' + D2.pieces.length + '</em></div><p class="meta" style="margin-top:0">Touchez un point pour passer de « À voir » à ✓ Conforme, ⚠ À reprendre ou … À vérifier. Les réserves non levées repassent au compte rendu suivant.</p>';
+    D2.pieces.forEach((p, i) => {
+      h += '<details class="card rch-p"' + (p.ouvert ? ' open' : '') + ' ontoggle="RCH.d.pieces[' + i + '].ouvert=this.open"><summary><b>' + esc(p.nom) + '</b> <span id="rchS' + i + '">' + rchCompte(p) + '</span></summary>' +
+        '<label>Ce qu\'on a constaté</label>' + rchTa('pieces.' + i + '.obs', 'Dictez ce qui est fait, ce qui manque, ce qui est à reprendre…', 3);
+      h += '<label>Réserves</label>' + (p.reserves.length ? p.reserves.map((r, j) => '<div class="rch-re' + (r.etat === 'levee' ? ' lev' : '') + '"><div style="flex:1;min-width:180px">' + rchIn('pieces.' + i + '.reserves.' + j + '.t', 'Réserve') +
+          '<div class="meta">' + (r.depuis ? 'Depuis le ' + esc(r.depuis) + ' · ' : '') + '<input data-k="pieces.' + i + '.reserves.' + j + '.qui" value="' + esc(r.qui || '') + '" placeholder="Qui s\'en charge ?" oninput="rchSet(this.dataset.k,this.value)" style="width:170px;padding:3px 6px;font-size:12px"></div></div>' +
+          '<select onchange="rchSet(\'pieces.' + i + '.reserves.' + j + '.etat\',this.value);this.closest(\'.rch-re\').classList.toggle(\'lev\',this.value===\'levee\')" style="width:auto">' + [['encours', 'En cours'], ['levee', '✓ Levée'], ['nouvelle', 'Nouvelle']].map(o => '<option value="' + o[0] + '"' + (r.etat === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select>' +
+          '<button class="btn-light" title="Supprimer" onclick="RCH.d.pieces[' + i + '].reserves.splice(' + j + ',1);rchSauver();rchRendre()">✕</button></div>').join('') : '<div class="meta">Aucune réserve.</div>') +
+        '<div class="rch-ta" style="margin-top:6px"><input id="rchNR' + i + '" placeholder="Nouvelle réserve (ex. : renfort radio absent)" onkeydown="if(event.key===\'Enter\')rchReserve(' + i + ')">' + rchMicB('#rchNR' + i) + '<button class="btn-light" onclick="rchReserve(' + i + ')">+ Ajouter</button></div>';
+      h += '<label>Points techniques du dossier</label><div class="rch-pts">' + p.points.map((x, j) => '<button class="rch-pt ' + (x.etat || 'nv') + '" onclick="rchPoint(' + i + ',' + j + ')"><b>' + esc(x.code) + '</b> ' + esc(x.lib) + '<em>' + RCH_LIB[x.etat || ''] + '</em></button>').join('') +
+        '<button class="rch-pt nv" onclick="rchPointAjout(' + i + ')">+ point</button></div>' +
+        p.points.map((x, j) => x.etat === 'ko' || x.etat === 'av' || x.note ? '<div class="rch-ta" style="margin-top:4px"><span class="bdg ' + (x.etat === 'ko' ? 'r' : 'o') + '">' + esc(x.code) + '</span>' + rchIn('pieces.' + i + '.points.' + j + '.note', 'Ce qu\'il faut reprendre sur ' + x.code + '…') + rchMicB('pieces.' + i + '.points.' + j + '.note') + '</div>' : '').join('');
+      h += '<label>Photos</label><div class="rch-ph">' + p.photos.map((ph, j) => '<div><img src="' + ph.mini + '"><input placeholder="Légende" data-k="pieces.' + i + '.photos.' + j + '.legende" value="' + esc(ph.legende || '') + '" oninput="rchSet(this.dataset.k,this.value)"><a href="#" onclick="RCH.d.pieces[' + i + '].photos.splice(' + j + ',1);rchSauver();rchRendre();return false">✕ retirer</a></div>').join('') +
+        (p.photos.length < 6 ? '<label class="btn-light rch-add">📷 Ajouter<input type="file" accept="image/*" multiple style="display:none" onchange="rchPhotos(this,' + i + ')"></label>' : '') + '</div>' +
+        '<div class="toolbar" style="margin-top:8px;justify-content:flex-end"><button class="btn-light" style="font-size:12px" onclick="if(confirm(\'Retirer la pièce « \'+RCH.d.pieces[' + i + '].nom+\' » du compte rendu ?\')){RCH.d.pieces.splice(' + i + ',1);rchSauver();rchRendre()}">Retirer cette pièce</button></div></details>';
+    });
+    h += '<div class="toolbar"><input id="rchNP" placeholder="Autre pièce (ex. : Bureau, Sanitaires…)" style="flex:1;min-width:180px" onkeydown="if(event.key===\'Enter\')rchPiece()"><button class="btn-light" onclick="rchPiece()">+ Ajouter une pièce</button></div>';
+    h += '<div class="card" style="margin-top:12px"><div class="sec" style="margin-top:0">Actions à mener</div>' + D2.actions.map((x, i) => '<div class="rch-pa">' + rchIn('actions.' + i + '.qui', 'Qui', 'max-width:170px') + '<div class="rch-ta" style="flex:2;min-width:200px">' + rchIn('actions.' + i + '.quoi', 'Quoi') + rchMicB('actions.' + i + '.quoi') + '</div>' + rchIn('actions.' + i + '.quand', 'Pour le', 'max-width:120px') +
+      '<button class="btn-light" title="Faite / supprimer" onclick="RCH.d.actions.splice(' + i + ',1);rchSauver();rchRendre()">✕</button></div>').join('') +
+      '<button class="btn-light" style="margin-top:6px" onclick="RCH.d.actions.push({qui:\'\',quoi:\'\',quand:\'\'});rchRendre()">+ Ajouter une action</button></div>';
+    h += '<div class="card"><div class="sec" style="margin-top:0">Message de l\'e-mail (facultatif)</div><textarea rows="2" placeholder="Laisser vide : « Bonjour à tous, vous trouverez ci-joint le compte rendu… »" oninput="RCH.message=this.value;rchSauver()">' + esc(RCH.message || '') + '</textarea>' +
+      '<p class="err" id="rchE"></p><div class="toolbar"><button class="btn" id="rchEnv" onclick="rchEnvoyer(this,true)"></button><button class="btn-light" onclick="rchEnvoyer(this,false)">💾 Enregistrer sans envoyer</button><button class="btn-light" onclick="rchApercu(this)">👁 Aperçu du PDF</button></div>' +
+      '<p class="meta">Le PDF est rangé dans le dossier du praticien (Drive « Praticiens » › ' + esc(RCH.nom) + ' › Réunions de chantier). Vous êtes en copie de l\'e-mail.</p></div>';
+    if (RCH.rapports && RCH.rapports.length) h += '<div class="card"><div class="sec" style="margin-top:0">Comptes rendus précédents</div><div class="toolbar">' + RCH.rapports.map(x => '<button class="btn-light" onclick="pratOuvrir(this,\'' + esc(x.id) + '\')">📄 ' + esc(x.nom.replace(/^Compte rendu réunion de chantier /, 'CR ').replace(/ - .*$/, '')) + '</button>').join('') + '</div></div>';
+    h += '</div>';
+    const d = rchDlg(h); d.scrollTop = y; rchResume();
+  }
+  function rchPoint(i, j) { const x = RCH.d.pieces[i].points[j]; x.etat = RCH_ETATS[(RCH_ETATS.indexOf(x.etat || '') + 1) % RCH_ETATS.length]; rchSauver(); rchRendre(); }
+  function rchPointAjout(i) { const t = prompt('Point à ajouter (ex. : « Ra Radio » ou « Prise sous la banque »)'); if (!t || !t.trim()) return; const m = t.trim().match(/^([A-Z][a-z]{0,2}\d?)\s+(.+)$/); RCH.d.pieces[i].points.push({ code: m ? m[1] : '•', lib: m ? m[2] : t.trim(), etat: 'ko', note: '' }); rchSauver(); rchRendre(); }
+  function rchReserve(i) { const e = document.getElementById('rchNR' + i), t = (e.value || '').trim(); if (!t) return; RCH.d.pieces[i].reserves.push({ t, depuis: '', etat: 'nouvelle', qui: '' }); RCH.d.pieces[i].ouvert = true; rchSauver(); rchRendre(); }
+  function rchPiece() { const e = document.getElementById('rchNP'), t = (e.value || '').trim(); if (!t) return; RCH.d.pieces.push({ nom: t, obs: '', points: [], reserves: [], photos: [], ouvert: true }); rchSauver(); rchRendre(); }
+  async function rchPhotos(inp, i) {
+    const P = RCH.d.pieces[i];
+    for (const f of [...inp.files].slice(0, 6 - P.photos.length)) { try { const x = await reduirePhoto(f); P.photos.push({ base64: x.base64, mini: x.mini, legende: '' }); } catch (e) { alert('Photo illisible : ' + f.name); } }
+    inp.value = ''; P.ouvert = true; rchSauver(); rchRendre();
+  }
+  // Dictée : 🎤 ajoute le texte dicté au champ (touchez à nouveau pour arrêter)
+  function rchMicStop() { if (RCH_MIC) { RCH_MIC.fin = true; try { RCH_MIC.rec.stop(); } catch (e) {} if (RCH_MIC.b) { RCH_MIC.b.textContent = '🎤'; RCH_MIC.b.classList.remove('on'); } RCH_MIC = null; } }
+  function rchMic(b) {
+    if (RCH_MIC && RCH_MIC.b === b) { rchMicStop(); return; }
+    rchMicStop();
+    const R = window.SpeechRecognition || window.webkitSpeechRecognition; if (!R) return;
+    const k = b.dataset.k, champ = k.charAt(0) === '#' ? document.querySelector(k) : b.parentNode.querySelector('[data-k="' + k + '"]'); if (!champ) return;
+    const M = RCH_MIC = { b, fin: false, base: champ.value };
+    const lancer = () => {
+      const rec = M.rec = new R(); rec.lang = 'fr-FR'; rec.interimResults = true; rec.continuous = true;
+      rec.onresult = e => {
+        let fin = '', prov = '';
+        for (let x = e.resultIndex; x < e.results.length; x++) { if (e.results[x].isFinal) fin += e.results[x][0].transcript; else prov += e.results[x][0].transcript; }
+        if (fin) { M.base = (M.base ? M.base.replace(/\s+$/, '') + (/[.!?]$/.test(M.base.trim()) ? ' ' : (M.base.trim() ? ', ' : '')) : '') + fin.trim().replace(/^./, c => M.base.trim() && !/[.!?]$/.test(M.base.trim()) ? c : c.toUpperCase()); }
+        champ.value = M.base + (prov ? ' ' + prov : '');
+        if (k.charAt(0) !== '#') rchSet(k, M.base);
+      };
+      rec.onerror = e => { if (e.error === 'not-allowed') { alert('Autorisez le micro pour dicter.'); rchMicStop(); } };
+      rec.onend = () => { if (!M.fin && RCH_MIC === M) { try { lancer(); } catch (e) { rchMicStop(); } } };
+      rec.start();
+    };
+    b.textContent = '⏺'; b.classList.add('on');
+    try { lancer(); } catch (e) { rchMicStop(); }
+  }
+  function rchDonnees() {
+    const D2 = JSON.parse(JSON.stringify(RCH.d));
+    D2.pieces.forEach(p => { delete p.ouvert; p.photos = p.photos.map(x => ({ base64: x.base64, legende: x.legende })); });
+    D2.participants = D2.participants.map(x => ({ lot: x.lot, nom: x.nom, email: x.email, presence: x.presence || (x.env ? 'diffusion' : '') }));
+    return D2;
+  }
+  async function rchApercu(b) {
+    rchMicStop(); const t = b.textContent; b.disabled = true; b.textContent = 'Préparation…';
+    let r; try { r = await api('rch_enregistrer', { dossier: RCH.dossier, numero: RCH.numero, data: rchDonnees(), apercu: true }); } catch (e) { r = { ok: false, message: 'Connexion impossible.' }; }
+    b.disabled = false; b.textContent = t;
+    if (!r.ok) { document.getElementById('rchE').textContent = r.message; return; }
+    const bin = Uint8Array.from(atob(r.base64), c => c.charCodeAt(0)), url = URL.createObjectURL(new Blob([bin], { type: 'application/pdf' }));
+    const a = document.createElement('a'); a.href = url; a.download = r.nom; document.body.appendChild(a); a.click(); a.remove();
+  }
+  async function rchEnvoyer(b, envoyer) {
+    rchMicStop();
+    const e = document.getElementById('rchE'), emails = RCH.d.participants.filter(x => x.env).map(x => (x.email || '').trim()).filter(Boolean);
+    const mauv = emails.filter(x => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x)); if (envoyer && mauv.length) { e.textContent = 'Adresse incorrecte : ' + mauv.join(', '); return; }
+    if (envoyer && !emails.length) { e.textContent = 'Cochez ✉ au moins un destinataire.'; return; }
+    if (envoyer && !confirm('Envoyer le compte rendu n°' + RCH.numero + ' à ' + emails.length + ' personne(s) en un seul e-mail ?\n\n' + emails.join('\n'))) return;
+    const t = b.textContent; b.disabled = true; e.style.color = 'var(--muted)'; e.textContent = envoyer ? 'Création du PDF et envoi…' : 'Création du PDF…';
+    let r; try { r = await api('rch_enregistrer', { dossier: RCH.dossier, numero: RCH.numero, data: rchDonnees(), envoyer, emails, message: RCH.message || '' }); } catch (x) { r = { ok: false, message: 'Connexion impossible.' }; }
+    b.disabled = false; b.textContent = t;
+    if (!r.ok) { e.style.color = ''; e.textContent = r.message; return; }
+    try { localStorage.removeItem('ag_rch_' + RCH.dossier); } catch (x) {}
+    try { let h = JSON.parse(localStorage.getItem('ag_mails') || '[]'); emails.forEach(m => { h = h.filter(x => x.m.toLowerCase() !== m.toLowerCase()); h.unshift({ m }); }); localStorage.setItem('ag_mails', JSON.stringify(h.slice(0, 30))); } catch (x) {}
+    const nom = RCH.nom, num = r.numero; RCH = null;
+    rchDlg('<div class="rch-in"><div class="rch-top"><b>📝 Réunion de chantier</b><button class="btn-light" onclick="rchFermer()">✕</button></div><div class="card"><p style="color:var(--ok);font-weight:700">✓ Compte rendu n°' + num + ' enregistré' + (r.envoye ? ' et envoyé à ' + r.envoye + ' personne(s)' : '') + '.</p>' +
+      '<p class="meta">Rangé dans le dossier de ' + esc(nom) + ' › Réunions de chantier.</p><div class="toolbar"><button class="btn" onclick="pratOuvrir(this,\'' + esc(r.id) + '\')">📄 Ouvrir le PDF</button><button class="btn-light" onclick="rchFermer()">Fermer</button></div></div></div>');
+  }
   async function pratOuvrir(b, id) {
     const t = b.innerHTML; b.disabled = true; b.textContent = 'Téléchargement…';
     let r; try { r = await api('chantier_prat_ouvrir', { id }); } catch (e) { r = { ok: false, message: 'Connexion impossible.' }; }
@@ -1172,7 +1356,7 @@ function reduirePhotoBrute(file) {
     if (!p) { z.innerHTML = '<div class="meta">Aucun dossier praticien trouvé à ce nom dans le Drive (dossier « Praticiens »).</div>'; return; }
     z.innerHTML = '<div class="toolbar">' +
       (p.dt ? '<button class="btn" onclick="pratOuvrir(this,\'' + esc(p.dt.id) + '\')">📄 Dossier technique (' + esc(p.dt.date) + ')' + mo(p.dt.taille) + '</button>' : '') +
-      (p.aps ? '<button class="btn-light" onclick="pratOuvrir(this,\'' + esc(p.aps.id) + '\')">📐 Plan</button>' : '') + btnMail(docsPrat(p), z.dataset.nom) +
+      (p.aps ? '<button class="btn-light" onclick="pratOuvrir(this,\'' + esc(p.aps.id) + '\')">📐 Plan</button>' : '') + btnMail(docsPrat(p), z.dataset.nom) + btnRch(p.id, z.dataset.nom) +
       '<button class="btn-light" onclick="pratDossier(\'' + esc(p.id) + '\')">📁 Tout le dossier (' + (p.nb || 0) + ' fichiers)</button>' +
       '<a class="btn-light" style="text-decoration:none;display:inline-block" href="' + esc(p.url) + '" target="_blank">Ouvrir dans Google Drive</a></div>' +
       '<div class="meta">Dossier Drive : ' + esc(p.nom) + (p.dt ? '' : ' · pas de PDF « dossier technique » dedans') + '</div>';
