@@ -68,6 +68,7 @@
   .rch-pa { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 5px 0; border-bottom: 1px solid var(--line); } .rch-pa input { flex: 1; min-width: 120px; }
   .rch-env { margin: 0; display: inline-flex; gap: 3px; align-items: center; font-size: 16px; cursor: pointer; } .rch-env input { width: 18px; height: 18px; min-width: 0; }
   .rch-p summary { cursor: pointer; font-size: 15px; color: var(--navy); padding: 2px 0; } .rch-p summary .bdg { font-size: 11px; }
+  .rch-inst { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: flex-end; margin-top: 10px; padding: 10px; border: 1.5px solid var(--ko); background: #FDECEA; border-radius: 10px; } .rch-inst input[type=date] { width: auto; }
   .rch-re > div:first-child { flex: 1 1 260px !important; }
   .rch-re { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 6px 0; border-bottom: 1px dashed var(--line); } .rch-re.lev input[data-k$=".t"] { text-decoration: line-through; color: var(--muted); }
   .rch-pts { display: flex; flex-wrap: wrap; gap: 6px; } .rch-pt { border: 1.5px solid var(--line); background: #fff; border-radius: 10px; padding: 6px 10px; font: inherit; font-size: 12.5px; cursor: pointer; text-align: left; color: var(--text); }
@@ -1197,7 +1198,7 @@ function reduirePhotoBrute(file) {
     let participants = pr && pr.participants && pr.participants.length ? pr.participants.map(x => ({ lot: x.lot, nom: x.nom, email: x.email, presence: '', env: true }))
       : (a.intervenants || []).map(x => ({ lot: x.lot, nom: x.nom, email: x.email, presence: '', env: true }));
     return { dossier: r.dossier, numero: r.numero, nom: r.nom, rapports: r.rapports, moi: r.moi, erreurDt: r.erreurDt || '',
-      d: { date: rchAuj(), heure: new Date().toTimeString().slice(0, 5), chantier: a.titre || r.nom, adresse: a.adresse || (pr && pr.adresse) || '', dt: a.dt ? a.dt.nom : '',
+      d: { date: rchAuj(), heure: new Date().toTimeString().slice(0, 5), installation: pr && pr.installation && pr.installation >= rchAuj() ? pr.installation : '', derniere: false, chantier: a.titre || r.nom, adresse: a.adresse || (pr && pr.adresse) || '', dt: a.dt ? a.dt.nom : '',
         participants, general: '', prochaine: '', pieces,
         actions: pr && pr.actions ? pr.actions.filter(x => x.quoi).map(x => ({ qui: x.qui, quoi: x.quoi, quand: x.quand })) : [] },
       message: '' };
@@ -1230,7 +1231,10 @@ function reduirePhotoBrute(file) {
     let h = '<div class="rch-in"><div class="rch-top"><b>📝 Réunion de chantier n°' + RCH.numero + '</b><span class="meta" style="flex:1">' + esc(RCH.nom) + '</span><button class="btn-light" title="Fermer (le brouillon reste sur cet appareil)" onclick="rchFermer()">✕</button></div>';
     if (RCH.erreurDt) h += '<div class="card" style="border-color:var(--ko)"><span class="err">Dossier technique non lu : ' + esc(RCH.erreurDt) + '</span> Ajoutez les pièces à la main.</div>';
     h += '<div class="card"><div class="g3"><div><label>Chantier</label>' + rchIn('chantier') + '</div><div><label>Date</label><input type="date" data-k="date" value="' + esc(D2.date) + '" oninput="rchSet(this.dataset.k,this.value)"></div><div><label>Heure</label><input type="time" data-k="heure" value="' + esc(D2.heure) + '" oninput="rchSet(this.dataset.k,this.value)"></div></div>' +
-      '<div class="g2"><div><label>Adresse</label>' + rchIn('adresse') + '</div><div><label>Prochaine réunion</label>' + rchIn('prochaine', 'Ex. : mardi 16/12 à 9 h sur place') + '</div></div></div>';
+      '<div class="g2"><div><label>Adresse</label>' + rchIn('adresse') + '</div><div><label>Prochaine réunion</label>' + rchIn('prochaine', 'Ex. : mardi 16/12 à 9 h sur place') + '</div></div>' +
+      '<div class="rch-inst"><div><label>⚠ Date d\'installation du matériel</label><input type="date" data-k="installation" value="' + esc(D2.installation || '') + '" oninput="rchSet(this.dataset.k,this.value);rchRendre()"></div>' +
+      '<label class="rch-env" style="font-size:14px;font-weight:700"><input type="checkbox"' + (D2.derniere ? ' checked' : '') + ' onchange="rchSet(\'derniere\',this.checked)"> Dernière réunion avant l\'installation</label>' +
+      (D2.installation ? '<div class="meta" style="flex-basis:100%;color:var(--ko)">Le compte rendu et l\'e-mail commencent par un encadré rouge : « ATTENTION, installation le … : tous les travaux doivent être terminés avant notre venue ».</div>' : '') + '</div></div>';
     h += '<div class="card"><div class="sec" style="margin-top:0">Participants et destinataires <em>' + D2.participants.length + '</em></div><p class="meta" style="margin-top:0">✉ coché = reçoit le compte rendu. Tout le monde reçoit le même e-mail, avec tous les destinataires visibles.</p>' +
       D2.participants.map((x, i) => '<div class="rch-pa"><label class="rch-env" title="Reçoit le compte rendu"><input type="checkbox"' + (x.env ? ' checked' : '') + ' onchange="RCH.d.participants[' + i + '].env=this.checked;rchSauver();rchResume()">✉</label>' +
         rchIn('participants.' + i + '.lot', 'Lot', 'max-width:150px') + rchIn('participants.' + i + '.nom', 'Société / nom') + rchIn('participants.' + i + '.email', 'e-mail') + pres(x, i) +
