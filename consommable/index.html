@@ -136,7 +136,7 @@
   const LECT_OPS = { souscr: ['souscriptions'], clients: ['clients'], installs: ['chantiers'], prets: ['prets'], atelier: ['atelier'], revs: ['revisions', 'ctr_liste'], financement: ['proj_catalogue'], conso: ['conso'], demandes: ['demandes', 'projets', 'resultats'], docs: ['docs_societe'], devis: ['devis_init'], conges: ['conges'], instr: ['instr_liste'], pieces: ['piece_liste'], publier: ['publications'], prospects: ['prospects'] };
   const LECT = { factures: 1 }; Object.keys(LECT_OPS).forEach(k => LECT_OPS[k].forEach(o => { LECT[o] = 1; }));
   // Appels qui ne modifient rien : ils ne périment pas la mémoire
-  const SANS_EFFET = /^(init|login|rch_prep|cab_docs|client_dossiers|fiche_client|parc_cabinet|doc_recherche|doc_dossier|resultats|projets|postes|doublons|devis_liste|exb_fiche|modele_textes|modele_apercu|doc_fichier|cab_doc_ouvrir|doc_ouvrir|facture_pdf|factures_envoyees|traduire|tache_infos|install_exb_chercher|tache_photo_ouvrir|notif_etat|install_exb_etat|souscriptions|sous_test_pdf)$/;
+  const SANS_EFFET = /^(init|login|rch_prep|pret_photo_ouvrir|cab_docs|client_dossiers|fiche_client|parc_cabinet|doc_recherche|doc_dossier|resultats|projets|postes|doublons|devis_liste|exb_fiche|modele_textes|modele_apercu|doc_fichier|cab_doc_ouvrir|doc_ouvrir|facture_pdf|factures_envoyees|traduire|tache_infos|install_exb_chercher|tache_photo_ouvrir|notif_etat|install_exb_etat|souscriptions|sous_test_pdf)$/;
   const MEM = {}, EN_COURS = {}, ATTENTE = {}; let GEN = 0, saisie = false, TABS = [];
   const cleMem = op => cleCache() + '|' + op;
   const bdd = new Promise(res => { try { const q = indexedDB.open('agence_lect', 1); q.onupgradeneeded = () => q.result.createObjectStore('l'); q.onsuccess = () => res(q.result); q.onerror = () => res(null); q.onblocked = () => res(null); } catch (e) { res(null); } });
@@ -1852,10 +1852,13 @@ function reduirePhotoBrute(file) {
     if (ptAjout) h += '<div class="card"><div class="g3"><div><label>Type</label><select id="ptT"><option value="">Choisir…</option>' + PT.types.map(t => '<option>' + esc(t) + '</option>').join('') + '</select></div>' +
       '<div><label>Marque</label><input id="ptM" placeholder="Ex. : W&H, NSK, KaVo…"></div><div><label>N° de série</label><input id="ptS"></div></div>' +
       '<div class="g3"><div><label>Modèle (facultatif)</label><input id="ptO"></div><div><label>Note ou couleur (facultatif)</label><input id="ptN" placeholder="Ex. : bleu marine, rayure sur le côté"></div><div><label>Où est-il rangé ?</label><select id="ptE">' + ptEmplOpts('Showroom') + '</select></div></div>' +
+      '<label>Photo de l\'appareil (pour le reconnaître)</label><div class="toolbar"><label class="btn-light" style="margin:0;cursor:pointer">📷 Prendre / choisir la photo<input type="file" accept="image/*" style="display:none" onchange="ptPhotoNouv(this)"></label><span id="ptPhA">' + (ptNouvPh ? '<img src="' + ptNouvPh.mini + '" style="height:60px;border-radius:8px;vertical-align:middle">' : '<span class="meta">Facultatif : vous pourrez l\'ajouter plus tard.</span>') + '</span></div>' +
       '<p class="err" id="ptErr"></p><button class="btn" onclick="ptAjouter(this)">Ajouter au parc de prêt</button></div>';
     const carte = x => {
       const p = x.pret, o = ptSortie === x.n;
-      return '<div class="card"' + (p && p.retard ? ' style="border-color:#C0392B"' : '') + '><div class="row" style="align-items:flex-start"><div style="flex:1"><b style="color:var(--navy)">' + esc(x.type) + ' ' + esc(x.marque) + (x.modele ? ' ' + esc(x.modele) : '') + '</b>' +
+      const vign = x.mini ? '<img src="' + x.mini + '" alt="" title="Voir la photo en grand" onclick="ptPhotoVoir(\'' + esc(x.photo) + '\')" style="width:72px;height:72px;object-fit:cover;border-radius:10px;border:1px solid var(--line);cursor:zoom-in;flex-shrink:0">'
+        : '<label title="Ajouter une photo de l\'appareil" style="width:72px;height:72px;border:1.5px dashed var(--line);border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:22px;cursor:pointer;flex-shrink:0;margin:0;color:var(--muted)">📷<span style="font-size:10px">Photo</span><input type="file" accept="image/*" style="display:none" onchange="ptPhotoAjout(this,\'' + esc(x.n) + '\')"></label>';
+      return '<div class="card"' + (p && p.retard ? ' style="border-color:#C0392B"' : '') + '><div class="row" style="align-items:flex-start;gap:12px">' + vign + '<div style="flex:1"><b style="color:var(--navy)">' + esc(x.type) + ' ' + esc(x.marque) + (x.modele ? ' ' + esc(x.modele) : '') + '</b>' +
         '<div class="meta">' + esc(x.n) + ' · N° de série ' + esc(x.serie) + (x.notes ? ' · ' + esc(x.notes) : '') + '</div>' +
         (ptEdit === x.n ? '<div style="margin-top:8px"><div class="g3"><div><label>Type</label><select id="peT">' + PT.types.concat(PT.types.indexOf(x.type) < 0 ? [x.type] : []).map(t => '<option' + (t === x.type ? ' selected' : '') + '>' + esc(t) + '</option>').join('') + '</select></div>' +
           '<div><label>Marque</label><input id="peM" value="' + esc(x.marque) + '"></div><div><label>N° de série</label><input id="peS" value="' + esc(x.serie) + '"></div></div>' +
@@ -1867,12 +1870,14 @@ function reduirePhotoBrute(file) {
           : '<div style="margin-top:6px"><span class="bdg ' + (x.etat === 'Disponible' ? 'v' : 'r') + '">' + esc(x.etat) + '</span></div>') + '</div>' +
         '<div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end">' +
         (ptEdit !== x.n ? '<button class="btn-light" title="Modifier (type, marque, n° de série, modèle, couleur)" onclick="ptEdit=\'' + esc(x.n) + '\';vuePrets()">✎ Modifier</button>' : '') +
+        (x.mini ? '<label class="btn-light" style="margin:0;cursor:pointer;font-size:12.5px" title="Remplacer la photo">📷 Changer la photo<input type="file" accept="image/*" style="display:none" onchange="ptPhotoAjout(this,\'' + esc(x.n) + '\')"></label>' : '') +
         (p ? '<button class="btn" onclick="ptRetour(this,\'' + esc(p.n) + '\')">Récupéré ✓</button>'
           : (x.etat === 'Disponible' ? '<button class="btn" onclick="ptSortie=ptSortie===\'' + esc(x.n) + '\'?\'\':\'' + esc(x.n) + '\';vuePrets()">Prêter</button>' : '') +
             '<select style="width:auto" onchange="ptEtat(\'' + esc(x.n) + '\',this.value)">' + PT.etats.map(e => '<option' + (e === x.etat ? ' selected' : '') + '>' + esc(e) + '</option>').join('') + '</select>') + '</div></div>' +
         (o ? '<div style="border-top:1px solid var(--line);margin-top:10px"><div class="g3"><div><label>Cabinet</label><input id="psC" list="cabs" placeholder="Nom du cabinet"></div><div><label>Praticien</label><input id="psP" placeholder="Dr …"></div>' +
           '<div><label>Retour prévu</label><input id="psR" type="date"></div></div><label>Notes (facultatif)</label><input id="psN" placeholder="Ex. : prêté pendant la réparation de sa turbine">' +
           '<details style="margin-top:8px"><summary style="font-weight:700;color:var(--navy);cursor:pointer">🔧 On récupère du matériel du cabinet pour réparation</summary><div class="g3"><div><label>Matériel récupéré</label><input id="prM" placeholder="Ex. : turbine"></div><div><label>Marque / modèle</label><input id="prO"></div><div><label>N° de série</label><input id="prS"></div></div><label>Panne</label><input id="prP" placeholder="Ex. : bruit, perte de puissance"><p class="meta">Une fiche est créée dans l\'onglet Atelier, liée à ce prêt.</p></div></details>' +
+          (x.mini ? '' : '<div class="toolbar" style="margin-top:8px;background:#FFF8E8;border-radius:10px;padding:8px 10px"><span style="flex:1;font-size:13px">📷 Pas encore de photo de cet appareil : prenez-la maintenant pour le reconnaître au retour.</span><label class="btn-light" style="margin:0;cursor:pointer">📷 Photo<input type="file" accept="image/*" style="display:none" onchange="ptPhotoAjout(this,\'' + esc(x.n) + '\')"></label></div>') +
           '<p class="err" id="psErr"></p><button class="btn" onclick="ptSortir(this,\'' + esc(x.n) + '\')">Valider le prêt</button></div>' : '') + '</div>';
     };
     h += '<div class="sec">Prêtés (' + pretes.length + ')</div>' + (pretes.length ? pretes.sort((a, b) => (b.pret.retard - a.pret.retard)).map(carte).join('') : '<div class="vide">Aucun matériel prêté.</div>');
@@ -1902,6 +1907,27 @@ function reduirePhotoBrute(file) {
     const x = PT && PT.materiels.find(y => y.n === n); if (x) x.emplacement = val;
     const r = await api('pret_emplacement', { n, emplacement: val }); if (!r.ok) { alert(r.message); ptRecharger(); }
   }
+  let ptNouvPh = null;
+  async function ptPhotoNouv(inp) {
+    const f = inp.files[0]; if (!f) return; const z = document.getElementById('ptPhA'); z.textContent = 'Préparation de la photo…';
+    try { ptNouvPh = await reduirePhoto(f); z.innerHTML = '<img src="' + ptNouvPh.mini + '" style="height:60px;border-radius:8px;vertical-align:middle"> <span class="meta">✓ photo prête</span>'; } catch (e) { ptNouvPh = null; z.textContent = 'Photo illisible : ' + f.name; }
+    inp.value = '';
+  }
+  async function ptPhotoAjout(inp, n) {
+    const f = inp.files[0]; if (!f) return; inp.value = '';
+    const lab = inp.closest('label'); if (lab) lab.style.opacity = '.5';
+    try { const x = await reduirePhoto(f); const r = await api('pret_photo', { n, base64: x.base64, mini: x.mini }); if (!r.ok) throw new Error(r.message); }
+    catch (e) { alert('Photo non enregistrée : ' + e.message); }
+    ptRecharger();
+  }
+  async function ptPhotoVoir(id) {
+    if (!id) return;
+    const box = document.createElement('div'); box.style.cssText = 'position:fixed;inset:0;background:rgba(15,35,71,.85);z-index:80;display:flex;align-items:center;justify-content:center;padding:12px;color:#fff;font-weight:700';
+    box.textContent = 'Chargement de la photo…'; box.onclick = () => box.remove(); document.body.appendChild(box);
+    const r = await api('pret_photo_ouvrir', { id });
+    if (!r.ok) { box.textContent = r.message; return; }
+    box.innerHTML = '<img src="data:' + r.mime + ';base64,' + r.base64 + '" style="max-width:100%;max-height:100%;border-radius:10px;box-shadow:0 8px 30px rgba(0,0,0,.4)">';
+  }
   async function ptAjouter(b) {
     const v = id => document.getElementById(id).value.trim(), err = document.getElementById('ptErr');
     if (!v('ptT')) { err.textContent = 'Choisissez le type.'; return; }
@@ -1910,7 +1936,8 @@ function reduirePhotoBrute(file) {
     b.disabled = true;
     const r = await api('pret_materiel', { type: v('ptT'), marque: v('ptM'), serie: v('ptS'), modele: v('ptO'), notes: v('ptN'), emplacement: v('ptE') });
     if (!r.ok) { b.disabled = false; err.textContent = r.message; return; }
-    ptRecharger();
+    if (ptNouvPh && r.n) { b.textContent = 'Envoi de la photo…'; try { const r2 = await api('pret_photo', { n: r.n, base64: ptNouvPh.base64, mini: ptNouvPh.mini }); if (!r2.ok) alert('Matériel ajouté, mais photo non enregistrée : ' + r2.message); } catch (e) { alert('Matériel ajouté, mais photo non enregistrée.'); } }
+    ptNouvPh = null; ptAjout = false; ptRecharger();
   }
   async function ptSortir(b, n) {
     const v = id => document.getElementById(id).value.trim(), err = document.getElementById('psErr');
