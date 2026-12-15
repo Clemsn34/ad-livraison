@@ -2557,7 +2557,7 @@ function reduirePhotoBrute(file) {
     else { cab = (g('Prénom') + ' ' + g('Nom')).trim() + ' (étudiant)'; titre = 'Rappeler : ' + court(g('Projet') || g('Installation envisagée') || 'projet d\'installation'); det = [g('Portable'), g('Année'), g('Installation envisagée'), g('Projet')]; }
     onglet = 'taches'; filtreTaches = 'moi'; afficher();
     const f = document.getElementById('nt'); f.style.display = 'block';
-    document.getElementById('ntC').value = cab; document.getElementById('ntT').value = titre; document.getElementById('ntD').value = det.filter(Boolean).join(' · ').slice(0, 900);
+    document.getElementById('ntC').value = cab; document.getElementById('ntT').value = titre; document.getElementById('ntD').value = det.filter(Boolean).join(' · ');
     f.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
