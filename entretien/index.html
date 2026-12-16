@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="../logo-bleu.png">
+<title>Simulez l'entretien de votre cabinet · Alternative Dentaire</title>
+<meta name="description" content="Simulez en 1 minute le budget d'entretien annuel du matériel de votre cabinet dentaire : fauteuils, stérilisation, compresseur, aspiration, imagerie. Loyer mensuel TTC, tarifs à jour.">
+<style>
+:root{--navy:#0F2347;--gold:#E3A72F;--muted:#5A6880;--line:#DCE3EE;--ok:#1E8449}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Segoe UI",system-ui,Arial,sans-serif;background:#F4F6FA;color:#1F2937}
+header{background:var(--navy);border-bottom:4px solid var(--gold);color:#fff;padding:12px 20px;text-align:center}
+header img{width:46px;height:46px;background:#fff;border-radius:50%;padding:4px}
+header b{display:block;color:var(--gold);letter-spacing:3px;font-size:12px;margin-top:4px}
+header h1{margin:2px 0 0;font-size:21px}
+main{max-width:1180px;margin:0 auto;padding:14px 16px 30px}
+.intro{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.intro span{flex:1 1 200px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:9px 12px;font-size:12.5px;color:var(--muted)}
+.intro b{display:block;color:var(--navy);font-size:13.5px}
+.grille{display:grid;grid-template-columns:1fr 380px;gap:16px;align-items:start}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+h2{color:var(--navy);font-size:17px;margin:0 0 4px}
+.sous{color:var(--muted);font-size:13px;margin:0 0 10px;line-height:1.45}
+#cherche{width:100%;padding:10px 12px;font:inherit;font-size:15px;border:1.5px solid var(--line);border-radius:10px;margin-bottom:10px}
+.cat{font-weight:700;color:var(--navy);font-size:14px;margin:12px 0 4px;padding-bottom:4px;border-bottom:2px solid #EEF2F8;display:flex;align-items:center;gap:8px}
+.art{display:flex;align-items:center;gap:10px;padding:7px 8px;border-radius:9px;cursor:pointer;font-size:13.5px}
+.art:hover{background:#F6F8FC}
+.art.on{background:#FFF8E8;outline:1px solid #F3D9A4}
+.art input[type=checkbox]{width:18px;height:18px;margin:0;accent-color:var(--navy);flex:none}
+.art .nom{flex:1;min-width:0}
+.art .qte{width:54px;padding:5px;border:1.5px solid var(--line);border-radius:8px;font:inherit;font-size:14px;text-align:center;visibility:hidden}
+.art.on .qte{visibility:visible}
+.art .prix{white-space:nowrap;font-weight:700;color:var(--navy);min-width:92px;text-align:right}
+.art .prix small{font-weight:500;color:var(--muted)}
+.liste{max-height:calc(100vh - 290px);min-height:320px;overflow:auto;padding-right:4px}
+.cote{position:sticky;top:12px}
+.total{background:var(--navy);color:#fff;border-radius:12px;padding:12px 14px;text-align:center;margin:8px 0 10px}
+.total span{display:block;font-size:12.5px;color:#C9D3E6}
+.total b{display:block;font-size:30px;color:var(--gold);line-height:1.15}
+.det{display:flex;justify-content:space-between;gap:10px;font-size:13px;padding:4px 0;border-bottom:1px dashed #E5EAF2}
+.det b{color:var(--navy);white-space:nowrap}
+label.t{display:block;font-weight:700;color:var(--navy);font-size:12.5px;margin:10px 0 4px}
+select,input.c{width:100%;padding:8px 10px;font:inherit;font-size:14.5px;border:1.5px solid var(--line);border-radius:9px;background:#fff}
+.vip{display:flex;gap:9px;align-items:flex-start;border:1px solid var(--gold);background:#FFF8E8;border-radius:10px;padding:8px 10px;margin-top:10px;font-size:12.5px;cursor:pointer;line-height:1.4}
+.vip input{margin-top:2px;width:16px;height:16px;flex:none}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.btn{display:block;width:100%;background:var(--navy);color:#fff;border:2px solid var(--gold);border-radius:12px;padding:12px;font:inherit;font-size:16px;font-weight:700;cursor:pointer;margin-top:12px}
+.btn:disabled{opacity:.6;cursor:default}
+.ko{color:#C0392B;font-size:13px;margin:8px 0 0}
+.info{color:var(--muted);font-size:12px;text-align:center;margin:8px 0 0}
+.vide{color:var(--muted);font-size:13px;text-align:center;padding:30px 10px}
+@media(max-width:900px){.grille{grid-template-columns:1fr}.cote{position:static}.liste{max-height:none}}
+</style>
+</head>
+<body>
+<header><img src="../logo-bleu.png" alt=""><b>ALTERNATIVE DENTAIRE</b><h1>Simulez l'entretien de votre cabinet</h1></header>
+<main>
+<div class="intro">
+  <span><b>Contrôle ARS</b>l'entretien annuel de votre matériel doit être justifié</span>
+  <span><b>Révision annuelle incluse</b>rappel automatique, justificatif pour l'ARS</span>
+  <span><b>Loyer mensuel fixe</b>prélèvement automatique : budget maîtrisé</span>
+  <span><b>Dépannage en moins de 3 h</b>pour toute panne bloquante</span>
+</div>
+<div class="grille">
+  <div class="card">
+    <h2>1. Cochez les appareils de votre cabinet</h2>
+    <p class="sous">Indiquez la quantité si vous en avez plusieurs identiques. Prix de la révision annuelle, en TTC par mois.</p>
+    <input id="cherche" placeholder="Rechercher une marque ou un modèle (ex. : Melag, K2, Cattani…)" oninput="filtrer()">
+    <div class="liste" id="liste"><div class="vide">Chargement des tarifs…</div></div>
+  </div>
+  <div class="cote">
+    <div class="card" id="carte">
+      <h2>2. Votre budget d'entretien</h2>
+      <div class="total"><span>Votre loyer d'entretien</span><b id="tot">0,00 €</b><span id="totAn">TTC / mois · cochez vos appareils</span></div>
+      <div id="details"></div>
+      <label class="t" for="zone">Déplacement du technicien (selon la distance du cabinet)</label>
+      <select id="zone" onchange="maj()"></select>
+      <label class="vip"><input type="checkbox" id="vip" onchange="maj()"><span><b>⭐ Ajouter le forfait VIP dépannage (+<span id="vipP">49</span> € TTC / mois)</b><br>1 intervention de dépannage par mois sans déplacement ni main-d'œuvre : seules les pièces sont facturées.</span></label>
+      <h2 style="margin-top:14px">3. Recevez votre devis</h2>
+      <label class="t" for="cab">Cabinet</label><input class="c" id="cab" autocomplete="organization" placeholder="Ex. : Cabinet du Dr Martin, Lavérune">
+      <div class="duo">
+        <div><label class="t" for="nom">Votre nom</label><input class="c" id="nom" autocomplete="name" placeholder="Dr Martin"></div>
+        <div><label class="t" for="tel">Téléphone</label><input class="c" id="tel" type="tel" autocomplete="tel" placeholder="06 12 34 56 78"></div>
+      </div>
+      <p class="ko" id="err"></p>
+      <button class="btn" id="envoi" onclick="envoyer()">Recevoir mon devis</button>
+      <p class="info">Tarifs à jour · une question ? 04 69 96 03 60 · du lundi au vendredi, 9 h - 17 h</p>
+    </div>
+  </div>
+</div>
+<p class="info" style="margin-top:14px">Alternative Dentaire · 10 rue de la Prade, 34880 Lavérune · plus de <span class="annees-exp">25</span> ans d'expérience dans le dentaire · un seul interlocuteur</p>
+</main>
+<script>
+const EXEC="https://script.google.com/macros/s/AKfycbylyfquDSMq2V5u_fq6L0a8N-MNIRzZhmXa1vGSX_h-k6lBg0w4P-QcrAjZzz_y7pw2hQ/exec";
+document.querySelectorAll('.annees-exp').forEach(e=>e.textContent=new Date().getFullYear()-2001);
+let cat=[],zones=[],vipPrix=49;const sel={};
+const eur=v=>(Math.round(v*100)/100).toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2})+' €';
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const ICO={'Fauteuil / unit':'🦷','Stérilisation (autoclave, thermodésinfecteur)':'♨️','Compresseur / aspiration':'💨','Panoramique / cône beam':'🩻','Radio intra-orale / capteur':'📷'};
+const ORDRE=['Fauteuil / unit','Stérilisation (autoclave, thermodésinfecteur)','Compresseur / aspiration','Panoramique / cône beam','Radio intra-orale / capteur'];
+async function charger(){
+  try{
+    const r=await(await fetch(EXEC,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'tarifs_entretien'})})).json();
+    if(!r.ok)throw new Error();
+    cat=r.catalogue||[];zones=r.zones||[];vipPrix=Number(r.vipPrix)||49;
+    document.getElementById('vipP').textContent=vipPrix;
+    document.getElementById('zone').innerHTML='<option value="">Choisissez votre zone…</option>'+zones.map((z,i)=>'<option value="'+i+'">'+esc(z.lib.replace(/^Forfait déplacement /,'').replace(/^en /,''))+' · '+eur(z.ttc/12)+' / mois</option>').join('');
+    afficher();
+  }catch(e){document.getElementById('liste').innerHTML='<div class="vide">Tarifs indisponibles pour le moment. Appelez-nous au <b>04 69 96 03 60</b> pour votre devis.</div>';}
+}
+function afficher(){
+  const cats=[];cat.forEach((a,i)=>{a._i=i;let c=cats.find(x=>x.nom===a.categorie);if(!c)cats.push(c={nom:a.categorie,items:[]});c.items.push(a);});
+  cats.sort((x,y)=>(ORDRE.indexOf(x.nom)+1||99)-(ORDRE.indexOf(y.nom)+1||99));
+  document.getElementById('liste').innerHTML=cats.map(c=>'<div class="grp"><div class="cat">'+(ICO[c.nom]||'🔧')+' '+esc(c.nom)+'</div>'+c.items.map(a=>
+    '<label class="art" data-i="'+a._i+'" data-t="'+esc((a.article+' '+a.categorie).toLowerCase())+'"><input type="checkbox" onchange="cocher('+a._i+',this.checked)"><span class="nom">'+esc(a.article.replace(/Révision annuelle /i,''))+'</span>'+
+    '<input class="qte" type="number" min="1" max="20" value="1" title="Quantité" onclick="event.stopPropagation()" oninput="qte('+a._i+',this.value)">'+
+    '<span class="prix">'+(a.prix?eur(a.prix/12)+'<small> / mois</small>':'sur devis')+'</span></label>').join('')+'</div>').join('');
+  maj();
+}
+function filtrer(){const q=document.getElementById('cherche').value.trim().toLowerCase();
+  document.querySelectorAll('.art').forEach(el=>{el.style.display=!q||el.dataset.t.includes(q)||sel[el.dataset.i]?'':'none';});
+  document.querySelectorAll('.grp').forEach(g=>{g.style.display=[...g.querySelectorAll('.art')].some(el=>el.style.display!=='none')?'':'none';});}
+function cocher(i,on){const el=document.querySelector('.art[data-i="'+i+'"]');if(on)sel[i]=Math.max(1,Number(el.querySelector('.qte').value)||1);else delete sel[i];el.classList.toggle('on',on);maj();}
+function qte(i,v){if(sel[i]!==undefined){sel[i]=Math.max(1,Math.min(20,Number(v)||1));maj();}}
+function calc(){
+  let rev=0,n=0;Object.keys(sel).forEach(i=>{rev+=(cat[i].prix||0)*sel[i];n+=sel[i];});
+  const zi=document.getElementById('zone').value,z=zi===''?null:zones[zi],vip=document.getElementById('vip').checked;
+  const mois=rev/12+(z&&n?z.ttc/12:0)+(vip&&n?vipPrix:0);
+  return{rev,n,z,vip,mois};
+}
+function maj(){
+  const c=calc();
+  document.getElementById('tot').textContent=eur(c.mois);
+  document.getElementById('totAn').textContent=c.n?'TTC / mois · '+c.n+' appareil'+(c.n>1?'s':'')+' · '+eur(c.mois*12)+' TTC / an':'TTC / mois · cochez vos appareils';
+  document.getElementById('details').innerHTML=c.n?
+    '<div class="det"><span>Révision annuelle des appareils</span><b>'+eur(c.rev/12)+' / mois</b></div>'+
+    '<div class="det"><span>Déplacement'+(c.z?'':' (choisissez votre zone)')+'</span><b>'+(c.z?eur(c.z.ttc/12)+' / mois':'—')+'</b></div>'+
+    (c.vip?'<div class="det"><span>⭐ Forfait VIP dépannage</span><b>'+eur(vipPrix)+' / mois</b></div>':''):'';
+}
+async function envoyer(){
+  const e=document.getElementById('err'),b=document.getElementById('envoi'),c=calc();e.textContent='';
+  if(!c.n){e.textContent='Cochez au moins un appareil.';return;}
+  if(!c.z){e.textContent='Choisissez votre zone de déplacement.';document.getElementById('zone').focus();return;}
+  const cab=document.getElementById('cab').value.trim(),nom=document.getElementById('nom').value.trim(),tel=document.getElementById('tel').value.trim();
+  if(cab.length<3){e.textContent='Indiquez le nom du cabinet.';document.getElementById('cab').focus();return;}
+  if(tel.replace(/\D/g,'').length<9){e.textContent='Indiquez un numéro de téléphone pour vous rappeler.';document.getElementById('tel').focus();return;}
+  b.disabled=true;b.textContent='Envoi…';
+  try{
+    const r=await(await fetch(EXEC,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'devis',cabinet:cab,contact:nom,telephone:tel,
+      poste:('Site web · '+c.z.code+(c.vip?' · VIP':'')).slice(0,60),
+      articles:Object.keys(sel).map(i=>({code:cat[i].code,article:cat[i].article,quantite:sel[i],reperes:[]}))})})).json();
+    if(!r.ok)throw new Error(r.message);
+    document.getElementById('carte').innerHTML='<h2>✓ Demande de devis envoyée</h2><p class="sous">Référence <b>'+esc(r.numero||'')+'</b></p>'+
+      '<div class="total"><span>Votre loyer d\'entretien estimé</span><b>'+eur(c.mois)+'</b><span>TTC / mois</span></div>'+
+      '<p class="sous">Alternative Dentaire vous rappelle pour finaliser votre contrat. Une question ? <b>04 69 96 03 60</b></p>';
+  }catch(x){e.textContent=x.message||'Envoi impossible. Appelez-nous au 04 69 96 03 60.';b.disabled=false;b.textContent='Recevoir mon devis';}
+}
+charger();
+</script>
+</body>
+</html>
