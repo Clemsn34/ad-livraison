@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-<meta charset="utf-8">
+<meta charset="utf-8"><meta name="robots" content="noindex" data-adv="gh">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="../logo-bleu.png">
 <title>Simulez l'entretien de votre cabinet · Alternative Dentaire</title>
@@ -50,6 +50,7 @@ select,input.c{width:100%;padding:8px 10px;font:inherit;font-size:14.5px;border:
 .ko{color:#C0392B;font-size:13px;margin:8px 0 0}
 .info{color:var(--muted);font-size:12px;text-align:center;margin:8px 0 0}
 .vide{color:var(--muted);font-size:13px;text-align:center;padding:30px 10px}
+@media(min-width:901px) and (max-height:860px){.intro{display:none}.total{padding:8px 12px;margin:6px 0 6px}.total b{font-size:26px}label.t{margin:6px 0 3px}.card{padding:12px 16px}h2{font-size:16px}.btn{padding:10px;margin-top:8px}.vip{margin-top:6px;padding:6px 10px}}
 @media(max-width:900px){.grille{grid-template-columns:1fr}.cote{position:static}.liste{max-height:none}}
 </style>
 </head>
@@ -82,9 +83,11 @@ select,input.c{width:100%;padding:8px 10px;font:inherit;font-size:14.5px;border:
       <div class="duo">
         <div><label class="t" for="nom">Votre nom</label><input class="c" id="nom" autocomplete="name" placeholder="Dr Martin"></div>
         <div><label class="t" for="tel">Téléphone</label><input class="c" id="tel" type="tel" autocomplete="tel" placeholder="06 12 34 56 78"></div>
+        <div><label class="t" for="mail">E-mail (devis PDF)</label><input class="c" id="mail" type="email" autocomplete="email" placeholder="dr.martin@…"></div>
+        <div><label class="t" for="ville">Ville</label><input class="c" id="ville" autocomplete="address-level2" placeholder="Montpellier"></div>
       </div>
       <p class="ko" id="err"></p>
-      <button class="btn" id="envoi" onclick="envoyer()">Recevoir mon devis</button>
+      <button class="btn" id="envoi" onclick="envoyer()">Recevoir mon devis par e-mail</button>
       <p class="info">Tarifs à jour · une question ? 04 69 96 03 60 · du lundi au vendredi, 9 h - 17 h</p>
     </div>
   </div>
@@ -142,19 +145,19 @@ async function envoyer(){
   const e=document.getElementById('err'),b=document.getElementById('envoi'),c=calc();e.textContent='';
   if(!c.n){e.textContent='Cochez au moins un appareil.';return;}
   if(!c.z){e.textContent='Choisissez votre zone de déplacement.';document.getElementById('zone').focus();return;}
-  const cab=document.getElementById('cab').value.trim(),nom=document.getElementById('nom').value.trim(),tel=document.getElementById('tel').value.trim();
+  const v=id=>document.getElementById(id).value.trim(),cab=v('cab'),nom=v('nom'),tel=v('tel'),mail=v('mail'),ville=v('ville');
   if(cab.length<3){e.textContent='Indiquez le nom du cabinet.';document.getElementById('cab').focus();return;}
   if(tel.replace(/\D/g,'').length<9){e.textContent='Indiquez un numéro de téléphone pour vous rappeler.';document.getElementById('tel').focus();return;}
+  if(!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(mail)){e.textContent='Indiquez votre e-mail : votre devis PDF y sera envoyé.';document.getElementById('mail').focus();return;}
   b.disabled=true;b.textContent='Envoi…';
   try{
-    const r=await(await fetch(EXEC,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'devis',cabinet:cab,contact:nom,telephone:tel,
-      poste:('Site web · '+c.z.code+(c.vip?' · VIP':'')).slice(0,60),
-      articles:Object.keys(sel).map(i=>({code:cat[i].code,article:cat[i].article,quantite:sel[i],reperes:[]}))})})).json();
+    const r=await(await fetch(EXEC,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'devis_site',cabinet:cab,contact:nom,telephone:tel,email:mail,ville:ville,zone:c.z.code,vip:c.vip,
+      articles:Object.keys(sel).map(i=>({code:cat[i].code,article:cat[i].article,quantite:sel[i]}))})})).json();
     if(!r.ok)throw new Error(r.message);
-    document.getElementById('carte').innerHTML='<h2>✓ Demande de devis envoyée</h2><p class="sous">Référence <b>'+esc(r.numero||'')+'</b></p>'+
-      '<div class="total"><span>Votre loyer d\'entretien estimé</span><b>'+eur(c.mois)+'</b><span>TTC / mois</span></div>'+
-      '<p class="sous">Alternative Dentaire vous rappelle pour finaliser votre contrat. Une question ? <b>04 69 96 03 60</b></p>';
-  }catch(x){e.textContent=x.message||'Envoi impossible. Appelez-nous au 04 69 96 03 60.';b.disabled=false;b.textContent='Recevoir mon devis';}
+    document.getElementById('carte').innerHTML='<h2>✓ Votre devis est envoyé</h2><p class="sous">Référence <b>'+esc(r.numero||'')+'</b></p>'+
+      '<div class="total"><span>Votre loyer d\'entretien</span><b>'+eur(r.mois||c.mois)+'</b><span>TTC / mois</span></div>'+
+      '<p class="sous">'+(r.envoye?'Votre devis PDF vient de partir à <b>'+esc(mail)+'</b> (pensez à regarder dans les indésirables). ':'')+'Alternative Dentaire vous rappelle très vite pour le finaliser. Une question ? <b>04 69 96 03 60</b></p>';
+  }catch(x){e.textContent=x.message||'Envoi impossible. Appelez-nous au 04 69 96 03 60.';b.disabled=false;b.textContent='Recevoir mon devis par e-mail';}
 }
 charger();
 </script>
