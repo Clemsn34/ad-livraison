@@ -259,7 +259,13 @@
   const pourDe = t => String(t.pour || '').split(/\s*[,;]\s*/).filter(Boolean);
   function mesTaches() { return D.taches.filter(t => pourDe(t).includes(D.moi.prenom)); }
   let attribuant = '';
-  function chipsPour(nom, choisis) { return '<div class="chips">' + D.equipe.map(e => '<label><input type="checkbox" name="' + nom + '" value="' + esc(e.prenom) + '"' + (choisis.includes(e.prenom) ? ' checked' : '') + '>' + esc(e.prenom) + '</label>').join('') + '</div>'; }
+  // Tâches : tout le monde peut en donner aux deux équipes (Alternative Dentaire et consommable), chacune sur sa ligne
+  function chipsPour(nom, choisis) {
+    const eq = D.equipeTaches || D.equipe, moiSoc = (D.moi && D.moi.societe) || '', soc = [...new Set(eq.map(e => e.societe || ''))].sort((a, b) => (b === moiSoc) - (a === moiSoc));
+    const lab = e => '<label><input type="checkbox" name="' + nom + '" value="' + esc(e.prenom) + '"' + (choisis.includes(e.prenom) ? ' checked' : '') + '>' + esc(e.prenom) + '</label>';
+    if (soc.length < 2) return '<div class="chips">' + eq.map(lab).join('') + '</div>';
+    return soc.map(s => '<div class="meta" style="margin:6px 0 2px">' + (/consommable/i.test(s) ? '📦 ' : '🦷 ') + esc(s || 'Équipe') + '</div><div class="chips">' + eq.filter(e => (e.societe || '') === s).map(lab).join('') + '</div>').join('');
+  }
   const cochés = nom => [...document.querySelectorAll('input[name=' + nom + ']:checked')].map(i => i.value);
   async function attribuer(b, n) {
     const l = cochés('at_' + n); if (!l.length) { alert('Choisissez au moins une personne.'); return; }
