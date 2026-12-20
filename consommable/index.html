@@ -136,7 +136,7 @@
   const LECT_OPS = { souscr: ['souscriptions'], clients: ['clients'], installs: ['chantiers'], prets: ['prets'], atelier: ['atelier'], revs: ['revisions', 'ctr_liste'], financement: ['proj_catalogue'], conso: ['conso'], demandes: ['demandes', 'projets', 'resultats'], docs: ['docs_societe'], devis: ['devis_init'], conges: ['conges'], instr: ['instr_liste'], pieces: ['piece_liste'], publier: ['publications'], prospects: ['prospects'] };
   const LECT = { factures: 1 }; Object.keys(LECT_OPS).forEach(k => LECT_OPS[k].forEach(o => { LECT[o] = 1; }));
   // Appels qui ne modifient rien : ils ne périment pas la mémoire
-  const SANS_EFFET = /^(init|login|rch_prep|pret_photo_ouvrir|cab_docs|client_dossiers|fiche_client|parc_cabinet|doc_recherche|doc_dossier|resultats|projets|postes|doublons|devis_liste|exb_fiche|modele_textes|modele_apercu|doc_fichier|cab_doc_ouvrir|doc_ouvrir|facture_pdf|factures_envoyees|traduire|tache_infos|install_exb_chercher|tache_photo_ouvrir|notif_etat|install_exb_etat|souscriptions|sous_test_pdf)$/;
+  const SANS_EFFET = /^(init|login|rch_prep|pret_photo_ouvrir|cab_docs|client_dossiers|fiche_client|parc_cabinet|doc_recherche|doc_dossier|resultats|projets|postes|doublons|devis_liste|exb_fiche|modele_textes|modele_apercu|doc_fichier|cab_doc_ouvrir|doc_ouvrir|facture_pdf|factures_envoyees|traduire|tache_infos|install_exb_chercher|tache_photo_ouvrir|notif_etat|install_exb_etat|souscriptions|sous_test_pdf|cabInfo|accesLire|parcRenouveler)$/;
   const MEM = {}, EN_COURS = {}, ATTENTE = {}; let GEN = 0, saisie = false, TABS = [];
   const cleMem = op => cleCache() + '|' + op;
   const bdd = new Promise(res => { try { const q = indexedDB.open('agence_lect', 1); q.onupgradeneeded = () => q.result.createObjectStore('l'); q.onsuccess = () => res(q.result); q.onerror = () => res(null); q.onblocked = () => res(null); } catch (e) { res(null); } });
@@ -1767,7 +1767,7 @@ function reduirePhotoBrute(file) {
     const l = CL.filter(c => !f || n([c.nom, c.ville, c.cp, c.id, c.contact, c.personnes.map(p => p.nom).join(' ')].join(' ')).includes(f));
     const tel = t => t ? '<a class="btn-light" style="text-decoration:none;display:inline-block" href="tel:' + esc(String(t).replace(/\s/g, '')) + '">📞 ' + esc(t) + '</a>' : '';
     if (facVue) { return vueFactures(); }
-    let h = (peutFactures() || D.voitTout ? '<div class="toolbar" style="justify-content:flex-end">' + (D.voitTout ? '<button class="btn-light" onclick="vuePostes()">💻 PC Mon Cabinet AD</button><button class="btn-light" onclick="vueDoublons()">🔁 Doublons de cabinets</button>' : '') + (peutFactures() ? '<button class="btn-light" onclick="facVue=true;vueFactures()">💶 Factures en attente (Extrabat)</button>' : '') + '</div>' : '') + '<h2>Clients</h2><p class="sub">' + CL.length + ' cabinets. Touchez un cabinet pour voir l\'adresse, les praticiens, le matériel prêté et les installations.</p>' +
+    let h = (peutFactures() || D.voitTout ? '<div class="toolbar" style="justify-content:flex-end">' + (D.voitTout ? '<button class="btn-light" onclick="vuePostes()">💻 PC Mon Cabinet AD</button><button class="btn-light" onclick="vueRenouveler()">♻️ PC à renouveler</button><button class="btn-light" onclick="vueDoublons()">🔁 Doublons de cabinets</button>' : '') + (peutFactures() ? '<button class="btn-light" onclick="facVue=true;vueFactures()">💶 Factures en attente (Extrabat)</button>' : '') + '</div>' : '') + '<h2>Clients</h2><p class="sub">' + CL.length + ' cabinets. Touchez un cabinet pour voir l\'adresse, les praticiens, le matériel prêté et les installations.</p>' +
       '<div class="toolbar"><input id="clQ" placeholder="Rechercher (cabinet, ville, praticien…)" style="flex:1;min-width:200px" value="' + esc(clFiltre) + '" oninput="clFiltre=this.value;window.__clF=true;clearTimeout(window.__cl);window.__cl=setTimeout(vueClients,250)"></div>';
     h += l.slice(0, 150).map(c => {
       const o = clOuvert === c.id, adr = [c.adresse, (c.cp + ' ' + c.ville).trim()].filter(Boolean).join(', ');
@@ -1781,6 +1781,7 @@ function reduirePhotoBrute(file) {
           (c.prets.length ? '<div class="sec" style="margin-top:10px">Matériel prêté</div>' + c.prets.map(p => '<div class="meta" style="padding:2px 0">' + esc(p.materiel) + (p.serie ? ' · n° ' + esc(p.serie) : '') + (p.retour ? ' · retour ' + (p.retard ? '<b style="color:#C0392B">prévu le ' + esc(p.retour) + ' (en retard)</b>' : 'prévu le ' + esc(p.retour)) : '') + '</div>').join('') : '') +
           (c.installs.length ? '<div class="sec" style="margin-top:10px">Installations</div>' + c.installs.map(i => '<div class="meta" style="padding:2px 0">' + esc(i.date || 'Date à fixer') + ' · ' + esc(i.materiel) + ' · ' + esc(i.statut) + '</div>').join('') : '') +
           (D.estAD ? '<div class="sec" style="margin-top:10px">En cours pour ce cabinet</div><div id="cabEnCours" data-id="' + esc(c.id) + '" data-nom="' + esc(c.nom) + '"><div class="meta">Chargement…</div></div>' : '') +
+          (D.estAD ? '<div class="sec" style="margin-top:10px">Informatique</div><div id="cabInfo" data-id="' + esc(c.id) + '" data-nom="' + esc(c.nom) + '"><div class="meta">Chargement…</div></div>' : '') +
           (c.notes ? '<div class="sec" style="margin-top:10px">Notes</div><div class="meta">' + esc(c.notes) + '</div>' : '') +
           (D.chantiers ? '<div class="sec" style="margin-top:10px">Dossier technique et Drive du praticien</div><div id="cabPrat" data-id="' + esc(c.id) + '" data-nom="' + esc(c.nom) + '" data-contact="' + esc((c.personnes[0] || {}).nom || '') + '"><div class="meta">Chargement…</div></div>' : '') +
           (D.chantiers ? '<div class="sec" style="margin-top:10px">Financement</div><div id="cabFin" onclick="event.stopPropagation()" data-id="' + esc(c.id) + '" data-nom="' + esc(c.nom) + '" data-contact="' + esc((c.personnes[0] || {}).nom || '') + '" data-ville="' + esc(c.ville || '') + '"><div class="toolbar"><input id="finMt" type="number" inputmode="decimal" placeholder="Montant du projet TTC" style="max-width:220px" oninput="finCabCalc()"><input id="finMail" type="email" placeholder="E-mail du praticien" value="' + esc(c.email || '') + '" style="max-width:260px"></div><div id="finGrille"></div><div class="toolbar"><button class="btn-light" onclick="finProposition(this, false)">💶 Créer la proposition (sans envoi)</button><button class="btn" onclick="finPreparerEnvoi()">✉ Préparer l\'envoi par e-mail…</button></div><div id="finConf"></div><div id="finRes"></div></div>' : '') +
@@ -1790,6 +1791,7 @@ function reduirePhotoBrute(file) {
     main.innerHTML = h;
     if (document.getElementById('cabDocs')) chargerCabDocs();
     if (document.getElementById('cabEnCours')) chargerEnCours();
+    if (document.getElementById('cabInfo')) chargerInfo();
     if (document.getElementById('cabPrat')) chargerCabPrat();
     if (window.__clF) { const q = document.getElementById('clQ'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); window.__clF = false; }
   }
@@ -2379,6 +2381,58 @@ function reduirePhotoBrute(file) {
     main.innerHTML = '<h2>Recherche : « ' + esc(RQ) + ' »</h2>' + (h || '<div class="vide">Rien trouvé. Essayez un autre mot (nom du cabinet, référence, n° de fiche…).</div>');
   }
   // Fiche cabinet : tout ce qui est en cours pour lui (tâches, pièces, instruments)
+
+  // ---------------- Informatique du cabinet (Mon Cabinet AD, rien n'est montré au praticien) ----------------
+  async function chargerInfo() {
+    const z = document.getElementById('cabInfo'); if (!z) return;
+    const id = z.dataset.id, r = await api('cabInfo', { cabId: id });
+    const z2 = document.getElementById('cabInfo'); if (!z2 || z2.dataset.id !== id) return;
+    if (!r.ok) { z2.innerHTML = '<div class="meta">' + esc(r.message) + '</div>'; return; }
+    const rouge = t => '<span style="color:#C0392B;font-weight:700">' + t + '</span>', vert = t => '<span style="color:#1E8449;font-weight:700">' + t + '</span>';
+    const sv = p => p.svJours == null ? (/serveur/i.test(p.role) ? rouge('aucune sauvegarde repérée') : '<span class="meta">—</span>') : (p.svJours > 3 ? rouge('il y a ' + p.svJours + ' j') : vert(p.svJours === 0 ? "aujourd'hui" : 'il y a ' + p.svJours + ' j')) + '<div class="meta">' + esc(p.sauvegarde) + '</div>';
+    let h = r.postes.length ? '<div class="tw"><table><tr><th>PC</th><th>Sauvegarde</th><th>Test de lecture</th><th>Dentaire</th><th>Matériel</th></tr>' + r.postes.map(p =>
+      '<tr><td><b>' + esc(p.poste) + '</b><div class="meta">' + esc(p.role || '') + ' · vu le ' + esc(p.le) + '</div></td><td>' + sv(p) + '</td>' +
+      '<td>' + (p.test ? (/^ÉCHEC/.test(p.test) ? rouge(esc(p.test)) : esc(p.test)) : '<span class="meta">pas encore</span>') + '</td>' +
+      '<td>' + (p.dentaire ? rouge(esc(p.dentaire)) : vert('OK')) + '</td>' +
+      '<td>' + esc(p.pc || '') + '<div class="meta">' + (p.age !== '' ? esc(p.age) + ' ans · ' : '') + (p.ram !== '' ? esc(p.ram) + ' Go · ' : '') + 'Windows 11 : ' + esc(p.w11) + '</div>' + (p.renouveler ? '<div style="color:#B9770E;font-weight:700">♻️ ' + esc(p.renouveler) + '</div>' : '') + '</td></tr>' +
+      (p.maintenance ? '<tr><td></td><td colspan="4" class="meta">Fait seul cette nuit-là : ' + esc(p.maintenance) + '</td></tr>' : '')).join('') + '</table></div>'
+      : '<div class="meta">Aucun PC n\'a encore envoyé son contrôle de nuit (Mon Cabinet AD 1.13.36 ou plus).</div>';
+    const doss = []; r.postes.forEach(p => (p.dossiers || []).forEach(d => { if (doss.indexOf(d) < 0) doss.push(d); }));
+    h += '<div class="row" style="margin-top:8px;flex-wrap:wrap;gap:6px;align-items:flex-end"><div style="flex:1;min-width:240px"><label>Dossier de sauvegarde à surveiller (plusieurs : séparer par ;)</label><input id="infoSv" list="infoSvL" value="' + esc(r.dossier) + '" placeholder="Vide = trouvé automatiquement"><datalist id="infoSvL">' + doss.map(d => '<option value="' + esc(d) + '">').join('') + '</datalist></div>' +
+      '<button class="btn-light" onclick="enrSauvegarde(this,\'' + esc(id) + '\')">Enregistrer</button><button class="btn-light" onclick="voirAcces(\'' + esc(id) + '\',\'' + esc(z.dataset.nom).replace(/'/g, '') + '\')">🔐 Fiche d\'accès</button></div>';
+    if (r.reseau && r.reseau.appareils) {
+      h += '<details style="margin-top:8px"><summary style="cursor:pointer;color:var(--navy);font-weight:700">🌐 Plan du réseau (' + r.reseau.appareils.length + ' appareils, relevé le ' + esc(r.reseau.le) + ')</summary><div class="tw"><table><tr><th>Adresse</th><th>Type</th><th>Nom</th><th>Services</th></tr>' +
+        r.reseau.appareils.map(a => '<tr><td>' + esc(a.ip) + '</td><td>' + esc(a.type || '') + '</td><td>' + esc(a.nom || '') + '<div class="meta">' + esc(a.mac || '') + '</div></td><td class="meta">' + esc((a.ports || []).join(', ')) + '</td></tr>').join('') + '</table></div></details>';
+    }
+    z2.innerHTML = h;
+  }
+  async function enrSauvegarde(b, id) {
+    b.disabled = true; const r = await api('cabSauvegarde', { cabId: id, dossier: document.getElementById('infoSv').value });
+    b.disabled = false; b.textContent = r.ok ? '✓ Enregistré' : 'Erreur'; if (!r.ok) alert(r.message);
+  }
+  async function voirAcces(id, nom) {
+    let box = document.getElementById('dbBox'); if (!box) { box = document.createElement('div'); box.id = 'dbBox'; box.style.cssText = 'position:fixed;inset:0;background:rgba(15,35,71,.45);z-index:60;overflow:auto;padding:16px 10px'; document.body.appendChild(box); }
+    box.innerHTML = '<div class="card" style="max-width:760px;margin:0 auto"><p class="sub">Ouverture de la fiche d\'accès…</p></div>';
+    const r = await api('accesLire', { cabId: id, cabinet: nom }); if (!r.ok) { box.remove(); alert(r.message); return; }
+    box.innerHTML = '<div class="card" style="max-width:760px;margin:0 auto"><div class="row"><h2 style="margin:0;flex:1">🔐 Accès · ' + esc(nom) + '</h2><button class="btn-light" onclick="fermerAcces()">Fermer</button></div>' +
+      '<p class="sub">Rangé chiffré, visible seulement par l\'équipe Alternative Dentaire. Chaque ouverture est notée dans le journal.' + (r.modif ? ' Modifié le ' + esc(r.modif) + '.' : '') + '</p>' +
+      r.champs.map(c => '<label>' + esc(c[1]) + '</label><textarea id="acc_' + c[0] + '" rows="2" autocomplete="off" spellcheck="false" style="width:100%;font-family:monospace">' + esc(r.data[c[0]] || '') + '</textarea>').join('') +
+      '<div class="row" style="margin-top:10px;justify-content:flex-end"><button class="btn" onclick="enrAcces(this,\'' + esc(id) + '\',\'' + esc(nom).replace(/'/g, '') + '\',' + JSON.stringify(r.champs.map(c => c[0])).replace(/"/g, '&quot;') + ')">Enregistrer</button></div></div>';
+  }
+  function fermerAcces() { const b = document.getElementById('dbBox'); if (b) { b.innerHTML = ''; b.remove(); } }
+  async function enrAcces(b, id, nom, champs) {
+    const data = {}; champs.forEach(k => data[k] = document.getElementById('acc_' + k).value);
+    b.disabled = true; b.textContent = 'Enregistrement…'; const r = await api('accesEcrire', { cabId: id, cabinet: nom, data });
+    if (!r.ok) { b.disabled = false; b.textContent = 'Enregistrer'; alert(r.message); return; } fermerAcces();
+  }
+  async function vueRenouveler() {
+    let box = document.getElementById('dbBox'); if (!box) { box = document.createElement('div'); box.id = 'dbBox'; box.style.cssText = 'position:fixed;inset:0;background:rgba(15,35,71,.45);z-index:60;overflow:auto;padding:16px 10px'; document.body.appendChild(box); }
+    box.innerHTML = '<div class="card" style="max-width:1000px;margin:0 auto"><p class="sub">Chargement…</p></div>';
+    const r = await api('parcRenouveler'); if (!r.ok) { box.remove(); alert(r.message); return; }
+    box.innerHTML = '<div class="card" style="max-width:1000px;margin:0 auto"><div class="row"><h2 style="margin:0;flex:1">♻️ PC à renouveler (' + r.liste.length + ')</h2><button class="btn-light" onclick="document.getElementById(\'dbBox\').remove()">Fermer</button></div>' +
+      '<p class="sub">Relevé chaque nuit par Mon Cabinet AD. À proposer au praticien à votre rythme (passage au cabinet, devis). Le praticien ne reçoit aucune alerte.</p>' +
+      (r.liste.length ? '<div class="tw"><table><tr><th>Cabinet</th><th>PC</th><th>Âge</th><th>Pourquoi</th></tr>' + r.liste.map(x => '<tr><td><b>' + esc(x.cabinet) + '</b><div class="meta">' + esc(x.cabId) + '</div></td><td>' + esc(x.poste) + '<div class="meta">' + esc(x.pc || '') + '</div></td><td>' + (x.age !== '' ? esc(x.age) + ' ans' : '') + '</td><td>' + esc(x.raisons) + '</td></tr>').join('') + '</table></div>' : '<div class="vide">Aucun PC à renouveler pour l\'instant.</div>') + '</div>';
+  }
   async function chargerEnCours() {
     const z = document.getElementById('cabEnCours'); if (!z) return;
     const id = z.dataset.id, q = pcNorm(z.dataset.nom), meme = (cid, nom) => (id && cid && cid === id) || (q && pcNorm(nom) === q);
