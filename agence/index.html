@@ -1561,13 +1561,33 @@ function reduirePhotoBrute(file) {
       '<label>Techniciens</label>' + chipsPour('rv_t', pourDe(t)) + '<label>Objet</label><input id="rv_o" value="' + esc(k ? k.t : t.titre) + '">' +
       '<div class="toolbar" style="margin-top:6px"><button class="btn"' + (cab ? '' : ' disabled') + ' onclick="creerRdv(this,\'' + esc(t.n) + '\',\'' + esc(cab ? cab.id : '') + '\')">Créer le RDV dans Extrabat</button><button class="btn-light" onclick="rdvEdit=\'\';afficher()">Annuler</button></div><p class="err" id="rvErr"></p></div>';
   }
+  let rvLier = null;
+  async function rvLierPuisRdv(btn, exId) {
+    if (!rvLier) return; const x = rvLier; btn.disabled = true;
+    const r = await api('exb_lier', { cabId: x.cabId, nom: x.cab.nom, adresse: x.cab.adresse || '', cp: x.cab.cp || '', ville: x.cab.ville || '', exId });
+    if (!r.ok) { btn.disabled = false; alert(r.message); return; }
+    rvLier = null; creerRdv(x.b, x.n, x.cabId);
+  }
   async function creerRdv(b, n, cabId) {
     const v = id => document.getElementById(id).value.trim(), t = D.taches.find(x => x.n === n) || {}, cab = D.cabinets.find(c => c.id === cabId) || {};
     if (!v('rv_d') || !v('rv_h')) { document.getElementById('rvErr').textContent = 'Indiquez la date et l\'heure.'; return; }
     const techs = cochés('rv_t'); if (!techs.length) { document.getElementById('rvErr').textContent = 'Choisissez au moins un technicien.'; return; }
     b.disabled = true;
     const r = await api('exb_rdv', { cabId, nom: cab.nom, ville: cab.ville || '', debut: v('rv_d') + ' ' + v('rv_h'), duree: v('rv_u'), techs, objet: v('rv_o'), observation: [t.detail, t.pieces ? 'Pièces : ' + t.pieces : ''].filter(Boolean).join('\n'), tache: t.n });
-    if (!r.ok) { b.disabled = false; document.getElementById('rvErr').textContent = r.message; return; }
+    if (!r.ok) {
+      b.disabled = false; const e = document.getElementById('rvErr'); e.textContent = r.message;
+      // Cabinet pas encore relié à Extrabat : proposer les fiches tout de suite, puis créer le RDV
+      if (/Reliez/i.test(r.message || '')) {
+        e.textContent = 'Recherche de la fiche Extrabat…';
+        let f; try { f = await api('exb_fiche', { cabId, nom: cab.nom, ville: cab.ville || '' }); } catch (x) { f = { ok: false }; }
+        if (!f.ok) { e.textContent = r.message; return; }
+        if (f.lie) { creerRdv(b, n, cabId); return; }
+        rvLier = { b, n, cabId, cab };
+        e.innerHTML = '<span style="color:var(--text)">Ce cabinet n\'est pas encore relié à Extrabat. ' + ((f.candidats || []).length ? 'Choisissez sa fiche, le RDV sera créé juste après :' : 'Aucune fiche Extrabat au nom proche : reliez-le ou créez-le depuis l\'onglet Clients.') + '</span>' +
+          (f.candidats || []).map(c => '<div class="row" style="padding:4px 0;border-bottom:1px solid var(--line)"><div style="flex:1;color:var(--text)"><b>' + esc(c.nom) + '</b> <span class="meta">n° ' + esc(c.id) + (c.adresse ? ' · ' + esc(c.adresse) : '') + '</span></div><button class="btn-light" onclick="rvLierPuisRdv(this,' + Number(c.id) + ')">C\'est lui</button></div>').join('');
+      }
+      return;
+    }
     alert('Rendez-vous créé dans Extrabat' + (r.manquants && r.manquants.length ? ' (non trouvés dans Extrabat : ' + r.manquants.join(', ') + ')' : '') + '.');
     rdvEdit = ''; afficher();
   }
