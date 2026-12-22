@@ -947,7 +947,7 @@ function finLoyerPlm(b, M, mois, plm) {
 }
 function zoneFinCalc() {
   return '<label>Montant du projet TTC</label><input id="fmt" type="number" inputmode="decimal" placeholder="Ex. : 24500" value="' + esc(ls.get('dict_fin') || '') + '" style="font-size:22px">' +
-    '<div class="chips" id="fdur" style="margin-top:8px"><button data-v="regle" class="' + (ls.get('dict_findur') !== 'tout' ? 'on' : '') + '">Durées conseillées</button><button data-v="tout" class="' + (ls.get('dict_findur') === 'tout' ? 'on' : '') + '">Toutes les durées</button></div>' +
+    '<div id="fdur" style="margin-top:8px"></div>' +
     '<div id="fres"><p class="etat">Chargement du barème…</p></div>';
 }
 async function initFinCalc() {
@@ -958,7 +958,12 @@ async function initFinCalc() {
     const M = Number(String($('fmt').value).replace(',', '.').replace(/\s/g, '')); ls.set('dict_fin', $('fmt').value);
     if (!M) { z.innerHTML = '<p class="etat">Tapez le montant TTC : toutes les mensualités s\'affichent.</p>'; return; }
     if (M < 1000 || M > 500000) { z.innerHTML = '<p class="err">Montant hors barème (1 000 à 500 000 € TTC).</p>'; return; }
-    const tout = ls.get('dict_findur') === 'tout', durees = tout ? (F.durees || []).slice().sort((a, b) => a - b) : (M < 10000 ? [36, 48, 60] : [60, 72, 84, 96]), plm = F.plm || [];
+    const toutes = (F.durees || []).slice().sort((a, b) => a - b), conseil = (M < 10000 ? [36, 48, 60] : [60, 72, 84, 96]).filter(m => !toutes.length || toutes.includes(m)), v = ls.get('dict_findur') || 'regle';
+    let durees = v === 'tout' ? toutes : v === 'aucune' ? [] : v === 'regle' ? conseil : v.split(',').map(Number).filter(m => toutes.includes(m)); if (v !== 'aucune' && !durees.length) durees = conseil;
+    const ans = m => (m % 12 ? m + ' mois' : (m / 12) + (m === 12 ? ' an' : ' ans'));
+    $('fdur').innerHTML = '<div class="chips"><button data-v="regle">Conseillées</button><button data-v="tout">Toutes</button></div><div class="chips" style="margin-top:6px">' +
+      toutes.map(m => '<label style="display:inline-flex;align-items:center;gap:6px;border:1px solid #DCE3EE;border-radius:999px;padding:6px 12px;margin:0 6px 6px 0;font-size:15px;background:' + (durees.includes(m) ? '#EEF2F9' : '#fff') + '"><input type="checkbox" style="width:auto;margin:0" value="' + m + '"' + (durees.includes(m) ? ' checked' : '') + '>' + ans(m) + '</label>').join('') + '</div>';
+    if (!durees.length) { z.innerHTML = '<p class="etat">Cochez au moins une durée.</p>'; return; }
     z.innerHTML = durees.map(m => {
       const l = finLoyerPlm(F, M, m, 0); if (!l) return '';
       return '<div class="fcalc"><div class="d"><span><b style="font-size:16px">' + m + ' mois</b> (' + (m / 12).toString().replace('.', ',') + ' ans)</span><b>' + eur(l.loyer) + '</b></div><div style="text-align:right;font-size:12px;color:#5A6880">TTC / mois, ' + m + ' loyers identiques</div>' +
@@ -966,7 +971,8 @@ async function initFinCalc() {
     }).join('') + '<div class="dern" style="font-size:12px">Barème ' + esc(F.fichier || '') + (F.fin ? ' · valable jusqu\'au ' + esc(F.fin.split('-').reverse().join('/')) : '') + ' · location financière, loyers TTC (le praticien ne récupère pas la TVA)</div>';
   };
   $('fmt').oninput = maj;
-  $('fdur').onclick = e => { const b = e.target.closest('button'); if (!b) return; ls.set('dict_findur', b.dataset.v); document.querySelectorAll('#fdur button').forEach(x => x.classList.toggle('on', x === b)); maj(); };
+  $('fdur').onclick = e => { const b = e.target.closest('button'); if (!b) return; ls.set('dict_findur', b.dataset.v); maj(); };
+  $('fdur').onchange = () => { const l = [...document.querySelectorAll('#fdur input:checked')].map(i => +i.value); ls.set('dict_findur', l.length ? l.join(',') : 'aucune'); maj(); };
   maj();
   try { const r = await api('proj_catalogue', {}); if (r.ok) { CAT = r; ls.set('dict_cat', JSON.stringify(r)); maj(); } else if (!CAT) { $('fres').innerHTML = '<p class="err">' + esc(r.message || 'Barème indisponible.') + '</p>'; } }
   catch (e) { if (e.message === 'code') { ecranCode('Session expirée : entrez à nouveau votre code.'); return; } if (!CAT) $('fres').innerHTML = '<p class="err">Pas de réseau : barème indisponible.</p>'; }
