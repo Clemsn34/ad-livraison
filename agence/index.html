@@ -94,8 +94,8 @@
 </style>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0F2347">
-<link rel="icon" href="icone-192.png?v=3">
-<link rel="apple-touch-icon" href="icone-maskable-512.png?v=3">
+<link rel="icon" href="icone-192.png?v=4">
+<link rel="apple-touch-icon" href="icone-maskable-512.png?v=4">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 </head>
@@ -2132,7 +2132,7 @@ function reduirePhotoBrute(file) {
     if (!x) return;
     w = w || window.open('', '_blank');
     if (!w) { alert('Autorisez les fenêtres pour imprimer le bon.'); return; }
-    const logo = 'https://clemsn34.github.io/ad-livraison/agence/icone-192.png?v=2', auj = new Date().toLocaleDateString('fr-FR');
+    const logo = 'https://clemsn34.github.io/ad-livraison/agence/logo.png', auj = new Date().toLocaleDateString('fr-FR');
     const ligne = (l, v) => v ? '<tr><th>' + esc(l) + '</th><td>' + esc(v) + '</td></tr>' : '';
     const achat = x.garantieInfo && /acheté le/.test(x.garantieInfo) ? x.garantieInfo.replace(/\s*\(.*\)$/, '') : '';
     w.document.write('<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bon de réparation ' + esc(x.n) + '</title><style>' +
