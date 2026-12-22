@@ -222,10 +222,19 @@
     document.getElementById('cdErr').textContent = 'Connexion…';
     if (await connecter(c)) charger(); else document.getElementById('cdErr').textContent = 'Code incorrect.';
   }
+  // Deux sociétés séparées : l'appli Consommable ne montre que l'équipe Consommable ; dans l'Agence, chacun ne voit que sa société, sauf le gérant (voitTout).
+  const estConsoSoc = s => /consommable/i.test(s || '');
+  function separerSocietes(d) {
+    if (!d || !d.equipe || d._separe) return d;
+    const garder = APP === 'conso' ? (e => estConsoSoc(e.societe)) : d.voitTout ? (() => true) : (e => estConsoSoc(e.societe) === estConsoSoc(d.moi && d.moi.societe));
+    d.equipe = d.equipe.filter(garder); if (d.equipeTaches) d.equipeTaches = d.equipeTaches.filter(garder);
+    d._separe = true; return d;
+  }
+  const prenomsVisibles = () => new Set((D.equipe || []).map(e => e.prenom).concat(D.moi ? [D.moi.prenom] : []));
   async function charger() {
     // Les dernières données s'affichent tout de suite, avant même la connexion au serveur
     const c = lireCache(), dejaAffiche = !!c && !D;
-    if (dejaAffiche) { D = c; try { afficher(); } catch (e) {} bandeauMaj(true); }
+    if (dejaAffiche) { D = separerSocietes(c); try { afficher(); } catch (e) {} bandeauMaj(true); }
     if (!TOKEN) {
       let code = ''; try { code = localStorage.getItem('ag_code') || ''; } catch (e) {}
       if (!code || !(await connecter(code))) { bandeauMaj(false); ecranCode(); return; }
@@ -237,7 +246,7 @@
     if (!N.ok) { if (!dejaAffiche) document.getElementById('main').innerHTML = '<div class="vide">' + esc(N.message) + '</div>'; return; }
     if (c && c.moi && N.moi && c.moi.prenom !== N.moi.prenom) memVider();
     if (!N.cabinets && c && c.cabinets) N.cabinets = c.cabinets;
-    D = N; ecrireCache(N);
+    ecrireCache(N); D = separerSocietes(N);
     if (D.partage && D.partage.indexOf(QUI) < 0) { choisirQui(); return; }
     // Ne pas effacer une saisie en cours : on rafraîchit seulement si rien n'est en train d'être tapé
     const a = document.activeElement;
@@ -2245,6 +2254,7 @@ function reduirePhotoBrute(file) {
   async function vueConges() {
     const main = document.getElementById('main');
     if (!CG) { main.innerHTML = '<h2>Congés</h2><p class="sub">Chargement…</p>'; const d = await api('conges'); if (!d.ok) { main.innerHTML = '<div class="vide">' + esc(d.message || 'Erreur') + '</div>'; return; } CG = d; }
+    { const vis = prenomsVisibles(); CG.conges = CG.conges.filter(c => vis.has(c.prenom)); }
     const moi = D.moi.prenom, an = new Date().getFullYear(), ajd = new Date(); ajd.setHours(0, 0, 0, 0);
     const actifs = CG.conges.filter(c => c.statut !== 'Refusée' && c.statut !== 'Annulée');
     const aValider = CG.conges.filter(c => c.statut === 'Demandée' && c.peutValider), aAgenda = CG.conges.filter(c => c.statut === 'Acceptée');
