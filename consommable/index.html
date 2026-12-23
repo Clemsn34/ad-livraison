@@ -286,7 +286,7 @@
     document.getElementById('moi').innerHTML = esc(D.moi.prenom + ' ' + D.moi.nom) + '<small>' + esc(D.moi.poste || D.moi.role) + ' · ' + esc(D.moi.societe) +
       (D.partage ? ' · <a href="#" onclick="changerQui();return false" style="color:inherit">changer</a>' : '') + '</small>';
     const retard = mesTaches().filter(t => t.statut !== 'Fait' && jour(t.echeance) && jour(t.echeance) <= auj).length;
-    let tabs = [['taches', 'Mes tâches', retard]].concat(D.estAD ? [['clients', 'Clients'], ['installs', 'Installations']] : [], D.prets ? [['prets', 'Prêts'], ['atelier', 'Atelier']] : [], D.estAD ? [['instr', 'Réparations instruments'], ['pieces', 'Retours pièces']] : [], D.devis ? [['devis', 'Devis entretien']] : [], D.publier !== false ? [['publier', 'Publier']] : [], D.revisions ? [['revs', 'Révisions']] : [], D.conso ? [['conso', 'Consommables']] : [],
+    let tabs = [['taches', 'Mes tâches', retard]].concat(D.estAD ? [['clients', 'Clients'], ['installs', 'Installations']] : [], D.prets ? [['prets', 'Prêts'], ['atelier', 'Atelier']] : [], D.estAD || estConsoSoc(D.moi && D.moi.societe) ? [['instr', 'Réparations instruments']] : [], D.estAD ? [['pieces', 'Retours pièces']] : [], D.devis ? [['devis', 'Devis entretien']] : [], D.publier !== false ? [['publier', 'Publier']] : [], D.revisions ? [['revs', 'Révisions']] : [], D.conso ? [['conso', 'Consommables']] : [],
       D.estAD ? [['demandes', 'Demandes des cabinets'], ['doctech', 'Doc technique'], ['financement', 'Financement']] : [], D.prospects ? [['prospects', 'Prospects']] : [], D.voitTout ? [['souscr', 'Souscriptions']] : [], [['conges', 'Congés'], ['docs', 'Documents'], ['aide', 'Mode d\'emploi']]);
     // Le gérant voit tout, dans les deux applis
     if (D.voitTout) { /* tous les onglets */ }
@@ -2267,7 +2267,7 @@ function reduirePhotoBrute(file) {
   async function vueConges() {
     const main = document.getElementById('main');
     if (!CG) { main.innerHTML = '<h2>Congés</h2><p class="sub">Chargement…</p>'; const d = await api('conges'); if (!d.ok) { main.innerHTML = '<div class="vide">' + esc(d.message || 'Erreur') + '</div>'; return; } CG = d; }
-    { const vis = prenomsVisibles(); CG.conges = CG.conges.filter(c => vis.has(c.prenom)); }
+    { const vis = prenomsVisibles(); CG.conges = CG.conges.filter(c => vis.has(c.prenom)); if (Array.isArray(CG.personnes)) CG.personnes = CG.personnes.filter(p => vis.has(p.prenom)); }
     const moi = D.moi.prenom, an = new Date().getFullYear(), ajd = new Date(); ajd.setHours(0, 0, 0, 0);
     const actifs = CG.conges.filter(c => c.statut !== 'Refusée' && c.statut !== 'Annulée');
     const aValider = CG.conges.filter(c => c.statut === 'Demandée' && c.peutValider), aAgenda = CG.conges.filter(c => c.statut === 'Acceptée');
