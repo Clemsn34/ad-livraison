@@ -136,7 +136,7 @@
   const LECT_OPS = { souscr: ['souscriptions'], clients: ['clients'], installs: ['chantiers'], prets: ['prets'], atelier: ['atelier'], revs: ['revisions', 'ctr_liste'], financement: ['proj_catalogue'], conso: ['conso'], demandes: ['demandes', 'projets', 'resultats'], docs: ['docs_societe'], devis: ['devis_init'], conges: ['conges'], formations: ['form_liste', 'form_suivi'], instr: ['instr_liste'], pieces: ['piece_liste'], publier: ['publications'], prospects: ['prospects'] };
   const LECT = { factures: 1 }; Object.keys(LECT_OPS).forEach(k => LECT_OPS[k].forEach(o => { LECT[o] = 1; }));
   // Appels qui ne modifient rien : ils ne périment pas la mémoire
-  const SANS_EFFET = /^(init|login|form_liste|form_suivi|form_fournisseurs|form_visuel|form_convertir|rch_prep|pret_photo_ouvrir|cab_docs|client_dossiers|fiche_client|parc_cabinet|doc_recherche|doc_dossier|resultats|projets|postes|doublons|devis_liste|exb_fiche|modele_textes|modele_apercu|doc_fichier|cab_doc_ouvrir|doc_ouvrir|facture_pdf|factures_envoyees|traduire|tache_infos|install_exb_chercher|tache_photo_ouvrir|notif_etat|install_exb_etat|souscriptions|sous_test_pdf|cabInfo|accesLire|parcRenouveler)$/;
+  const SANS_EFFET = /^(init|login|form_liste|form_suivi|form_fournisseurs|form_traiteur|form_visuel|form_convertir|rch_prep|pret_photo_ouvrir|cab_docs|client_dossiers|fiche_client|parc_cabinet|doc_recherche|doc_dossier|resultats|projets|postes|doublons|devis_liste|exb_fiche|modele_textes|modele_apercu|doc_fichier|cab_doc_ouvrir|doc_ouvrir|facture_pdf|factures_envoyees|traduire|tache_infos|install_exb_chercher|tache_photo_ouvrir|notif_etat|install_exb_etat|souscriptions|sous_test_pdf|cabInfo|accesLire|parcRenouveler)$/;
   const MEM = {}, EN_COURS = {}, ATTENTE = {}; let GEN = 0, saisie = false, TABS = [];
   const cleMem = op => cleCache() + '|' + op;
   const bdd = new Promise(res => { try { const q = indexedDB.open('agence_lect', 1); q.onupgradeneeded = () => q.result.createObjectStore('l'); q.onsuccess = () => res(q.result); q.onerror = () => res(null); q.onblocked = () => res(null); } catch (e) { res(null); } });
@@ -2312,6 +2312,7 @@ function reduirePhotoBrute(file) {
     FO_CABS = typeof r.cabinets === 'number' ? r.cabinets : null; if (!FO_CABS && FO_VUE === 'cabs') FO_VUE = 'dates';
     const auj = foAuj(), ongl = foOnglets(Array.isArray(r.visuels));
     FO = r.formations || []; FO_SERVEUR = Array.isArray(r.visuels); FO_VIS = {}; (r.visuels || []).forEach(v => { FO_VIS[foCle(v.titre)] = v; }); FO_ORGS = Array.isArray(r.organismes) ? r.organismes : null;
+    if (FO_SERVEUR && FO_VUE === 'traiteur') { await foVueTraiteur(main, ongl); return; }
     if (FO_SERVEUR && FO_VUE === 'four') { await foVueFour(main, ongl); return; }
     if (FO_SERVEUR && FO_VUE !== 'dates') { await foVueSuivi(main, ongl); return; }
     const L = FO.slice().sort((a, b) => String(a.date).localeCompare(String(b.date)));
@@ -2321,7 +2322,7 @@ function reduirePhotoBrute(file) {
       const v = FO_VIS[foCle(f.titre)], id = esc(f.id), passee = (f.fin || f.date) < auj;
       return '<tr><td><b>' + esc(foDate(f.date)) + '</b>' + (f.fin && f.fin !== f.date ? '<br><small>au ' + esc(foDate(f.fin)) + '</small>' : '') + '</td><td>' + esc(f.heure || '') + '</td><td>' + (v && foImg(v.mini) ? '<img class="fo-mini" src="' + foImg(v.mini) + '" alt="">' : '') + '<b style="color:var(--navy)">' + esc(f.titre || '') + '</b></td><td style="white-space:pre-wrap">' + esc(f.description || '') + '</td><td><small>' + esc(f.lieu || '') + '</small></td><td>' + (f.places ? esc((f.inscrits || 0) + ' / ' + f.places) : esc(f.inscrits || '')) + '</td></tr>' +
         '<tr class="fo-act"><td colspan="6"><button class="btn-light" onclick="foModifier(\'' + id + '\')">✎ Modifier</button><button class="btn-light" onclick="foRefaireDates(\'' + id + '\')">📅 Autres dates</button>' +
-        (FO_SERVEUR ? '<button class="btn-light" onclick="FO_VUE=\'inscrits\';FI_FILTRE=\'' + id + '\';vueFormations()">👥 Inscrits' + (f.inscrits ? ' (' + f.inscrits + ')' : '') + '</button>' + (passee || FO_CABS === null ? '' : '<button class="btn-light" onclick="FO_VUE=\'four\';FF_FID=\'' + id + '\';vueFormations()">🤝 Fournisseurs</button>') + (passee ? '' : '<a class="btn-light" target="_blank" rel="noopener" href="' + FO_PAGE + encodeURIComponent(foCle(f.titre)) + '">👁 Page d\'inscription</a><button class="btn-light" onclick="foCopier(this,\'' + id + '\')">🔗 Copier le lien</button>') + (v ? '<button class="btn-light" onclick="foTelecharger(this,\'' + id + '\')">⬇ Visuel</button>' : '') : '') +
+        (FO_SERVEUR ? '<button class="btn-light" onclick="FO_VUE=\'inscrits\';FI_FILTRE=\'' + id + '\';vueFormations()">👥 Inscrits' + (f.inscrits ? ' (' + f.inscrits + ')' : '') + '</button>' + (passee || FO_CABS === null ? '' : '<button class="btn-light" onclick="FO_VUE=\'four\';FF_FID=\'' + id + '\';vueFormations()">🤝 Fournisseurs</button><button class="btn-light" onclick="FO_VUE=\'traiteur\';FT_FID=\'' + id + '\';FT_Q=null;vueFormations()">🍽 Traiteur</button>') + (passee ? '' : '<a class="btn-light" target="_blank" rel="noopener" href="' + FO_PAGE + encodeURIComponent(foCle(f.titre)) + '">👁 Page d\'inscription</a><button class="btn-light" onclick="foCopier(this,\'' + id + '\')">🔗 Copier le lien</button>') + (v ? '<button class="btn-light" onclick="foTelecharger(this,\'' + id + '\')">⬇ Visuel</button>' : '') : '') +
         '<button class="btn-light" onclick="foSupprimer(\'' + id + '\')">🗑 Supprimer</button></td></tr>';
     };
     const tete = '<tr><th>Date</th><th>Horaires</th><th>Formation</th><th>Description</th><th>Lieu</th><th>Places</th></tr>';
@@ -2548,7 +2549,7 @@ function reduirePhotoBrute(file) {
     b.disabled = false; b.textContent = t;
   }
   // ----- Suivi : inscrits (qui, comment, règlements) et organismes -----
-  const foOnglets = ok => ok ? '<div class="chips" style="margin:6px 0 12px">' + [['dates', '📅 Dates et visuels'], ['inscrits', '👥 Inscrits et règlements'], ['orga', '🏢 Organismes']].concat(FO_CABS !== null ? [['four', '🤝 Fournisseurs']] : []).concat(FO_CABS ? [['cabs', '🏥 Nouveaux cabinets (' + FO_CABS + ')']] : []).map(o => '<button class="' + (FO_VUE === o[0] ? 'btn' : 'btn-light') + '" onclick="FO_VUE=\'' + o[0] + '\';FF_FID=\'\';FI_FILTRE=\'\';FI_NOUV=false;vueFormations()">' + o[1] + '</button>').join('') + '<button class="btn-light" onclick="perime();vueFormations()">↻ Actualiser</button></div>' : '';
+  const foOnglets = ok => ok ? '<div class="chips" style="margin:6px 0 12px">' + [['dates', '📅 Dates et visuels'], ['inscrits', '👥 Inscrits et règlements'], ['orga', '🏢 Organismes']].concat(FO_CABS !== null ? [['traiteur', '🍽 Traiteur'], ['four', '🤝 Fournisseurs']] : []).concat(FO_CABS ? [['cabs', '🏥 Nouveaux cabinets (' + FO_CABS + ')']] : []).map(o => '<button class="' + (FO_VUE === o[0] ? 'btn' : 'btn-light') + '" onclick="FO_VUE=\'' + o[0] + '\';FF_FID=\'\';FT_FID=\'\';FT_Q=null;FI_FILTRE=\'\';FI_NOUV=false;vueFormations()">' + o[1] + '</button>').join('') + '<button class="btn-light" onclick="perime();vueFormations()">↻ Actualiser</button></div>' : '';
   const foEuros = n => (Math.round(n * 100) / 100).toLocaleString('fr-FR', { minimumFractionDigits: n % 1 ? 2 : 0 }) + ' €';
   const foReste = p => p.attente || p.regle ? 0 : Math.max(0, (Number(p.prix) || 0) - (p.acompteRecu ? Number(p.acompte) || 0 : 0));
   function foBilan(l) {
@@ -2680,6 +2681,127 @@ function reduirePhotoBrute(file) {
     b.disabled = true; let r; try { r = await api(FF_FID ? 'form_fourn_demander' : 'form_fourn_envoyer', { noms, fid: FF_FID }); } catch (e) { r = null; } alert((r && r.message) || 'Connexion coupée : actualisez pour voir ce qui est parti avant de recommencer.'); vueFormations();
   }
   async function ffLien(b, i) { const u = FF.fournisseurs[i].lien, t = b.textContent; try { await navigator.clipboard.writeText(u); b.textContent = '✓ Lien copié'; setTimeout(() => { b.textContent = t; }, 1800); } catch (e) { prompt('Copiez le lien :', u); } }
+  // ===== Choix du traiteur (bloc identique dans agence, consommable et organisme) =====
+  // Carte d'un traiteur : une pièce par ligne ; une ligne qui finit par « : » ouvre une rubrique. Formules : « 12 pièces = 14 ».
+  const TR_MOMENTS = ['Déjeuner', 'Accueil café', 'Pause', 'Cocktail du soir'];
+  const trEur = n => (Math.round(n * 100) / 100).toLocaleString('fr-FR', { minimumFractionDigits: n % 1 ? 2 : 0 }) + ' €';
+  function trCarte(t) {
+    const R = []; let r = null;
+    String((t && t.carte) || '').split(/\r?\n/).map(l => l.replace(/^[-•\s]+/, '').trim()).filter(Boolean).forEach(l => { if (/:$/.test(l)) R.push(r = { nom: l.replace(/\s*:$/, ''), pieces: [] }); else { if (!r) R.push(r = { nom: 'Pièces', pieces: [] }); if (!r.pieces.includes(l)) r.pieces.push(l); } });
+    return R.filter(x => x.pieces.length);
+  }
+  const trFormules = t => String((t && t.formules) || '').split(/\r?\n/).map(l => l.match(/^\D*(\d+)\D*=\s*(\d+(?:[.,]\d+)?)/)).filter(Boolean).map(m => ({ n: +m[1], prix: +m[2].replace(',', '.') }));
+  // Proposition de départ : 40 % de chaque rubrique, réparties sur toute la carte
+  const trProposer = t => [].concat(...trCarte(t).map(r => { const n = Math.ceil(r.pieces.length * .4); return Array.from({ length: n }, (_, i) => r.pieces[Math.floor(i * r.pieces.length / n)]); }));
+  const trAutres = q => String(q.autres || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+  function trCompte(q, t) {
+    const pers = (+q.participants || 0) + (+q.formateurs || 0) + (+q.equipe || 0), types = q.pieces.concat(trAutres(q)), total = pers * (+q.parPers || 0), f = trFormules(t).find(x => x.n === +q.parPers);
+    return { pers, types, total, chaque: types.length ? Math.ceil(total / types.length) : 0, prix: f ? f.prix * pers * (+q.repas || 1) : null };
+  }
+  function trForm(q, T) {
+    const t = T.find(x => x.nom === q.traiteur), F = trFormules(t), n = (k, l, min) => '<div><label>' + l + '</label><input type="number" min="' + min + '" max="500" data-q="' + k + '" value="' + esc(q[k]) + '"></div>';
+    return '<div class="tr-t">1. Le traiteur</div><div class="tr-l">' + T.map(x => '<label class="tr-c"><input type="radio" name="trT" value="' + esc(x.nom) + '"' + (x.nom === q.traiteur ? ' checked' : '') + '><span><b>' + esc(x.nom) + '</b>' + (trCarte(x).length ? '' : '<small>Carte à recevoir</small>') + '</span></label>').join('') + '</div>' +
+      '<div class="tr-t">2. Combien de personnes</div><div class="tr-n">' + n('participants', 'Participants', 0) + n('formateurs', 'Formateurs', 0) + n('equipe', 'Équipe', 0) + n('repas', 'Nombre de repas', 1) + '</div>' +
+      '<div class="tr-n">' + n('parPers', 'Pièces par personne', 1) + '<div><label>Moment</label><select data-q="moment">' + TR_MOMENTS.map(m => '<option' + (m === q.moment ? ' selected' : '') + '>' + m + '</option>').join('') + '</select></div><div><label>Heure de livraison</label><input type="time" data-q="heure" value="' + esc(q.heure) + '"></div></div>' +
+      (F.length ? '<div class="tr-l">' + F.map(f => '<button type="button" class="btn-light cl" data-n="' + f.n + '">' + f.n + ' pièces · ' + trEur(f.prix) + ' / pers.</button>').join('') + '</div>' : '') +
+      '<div class="tr-t">3. Les pièces</div>' + (t ? trCarte(t).map(r => '<div class="tr-r">' + esc(r.nom) + '</div><div class="tr-p">' + r.pieces.map(p => '<label class="tr-c"><input type="checkbox" data-p value="' + esc(p) + '"' + (q.pieces.includes(p) ? ' checked' : '') + '><span>' + esc(p) + '</span></label>').join('') + '</div>').join('') : '<p class="meta">Choisissez d\'abord le traiteur.</p>') +
+      '<label>Autres pièces (une par ligne)</label><textarea rows="2" data-q="autres">' + esc(q.autres) + '</textarea>' +
+      '<label>Allergies, régimes et précisions</label><textarea rows="2" data-q="note" placeholder="Ex. : 2 végétariens, 1 sans gluten">' + esc(q.note) + '</textarea><div class="tr-b"></div>';
+  }
+  function trBilan(q, t) {
+    const c = trCompte(q, t); if (!q.traiteur) return 'Choisissez un traiteur.';
+    return '<b>' + c.pers + ' personne' + (c.pers > 1 ? 's' : '') + ' × ' + (+q.parPers || 0) + ' pièces = ' + c.total + ' pièces</b>' + (+q.repas > 1 ? ' par repas, ' + (+q.repas) + ' repas' : '') + '<br>' + (c.types.length ? c.types.length + ' sortes cochées, soit environ ' + c.chaque + ' de chaque' : 'Aucune pièce cochée') + '<br>' + (c.prix === null ? 'Prix : à demander au traiteur' : 'Estimation : <b>' + trEur(c.prix) + '</b>, à confirmer par le traiteur');
+  }
+  // z : zone du formulaire ; q : choix en cours, tenu à jour à chaque clic
+  function trBrancher(z, q, T) {
+    const t = () => T.find(x => x.nom === q.traiteur), bilan = () => { z.querySelector('.tr-b').innerHTML = trBilan(q, t()); };
+    const dessiner = () => { z.innerHTML = trForm(q, T); bilan(); };
+    z.oninput = z.onchange = e => {
+      const el = e.target;
+      if (el.name === 'trT') { if (el.value !== q.traiteur) { q.traiteur = el.value; q.pieces = trProposer(t()); dessiner(); } return; }
+      if (el.dataset.q) q[el.dataset.q] = el.value;
+      if (el.dataset.p !== undefined) q.pieces = [...z.querySelectorAll('[data-p]:checked')].map(i => i.value);
+      bilan();
+    };
+    z.onclick = e => { const b = e.target.closest('[data-n]'); if (b) { q.parPers = +b.dataset.n; z.querySelector('[data-q=parPers]').value = q.parPers; bilan(); } };
+    dessiner();
+  }
+  const trManque = q => !q.traiteur ? 'Choisissez un traiteur.' : trCompte(q).pers < 1 ? 'Indiquez le nombre de personnes.' : !(+q.parPers) ? 'Indiquez le nombre de pièces par personne.' : !trCompte(q).types.length ? 'Cochez au moins une pièce.' : '';
+  // Départ : le nombre de places (le plus sûr tant que les inscriptions sont ouvertes), un repas par jour de formation
+  function trDepart(f, c) {
+    if (c && c.traiteur) return Object.assign({}, c, { pieces: c.pieces.slice() });
+    const j = s => { const p = s.split('-'); return Date.UTC(+p[0], +p[1] - 1, +p[2]); }, soir = /soir[ée]e/i.test(f.titre);
+    return { traiteur: '', participants: f.places || f.inscrits || 0, formateurs: 1, equipe: 2, repas: f.fin && f.fin > f.date ? Math.round((j(f.fin) - j(f.date)) / 86400000) + 1 : 1, parPers: soir ? 12 : 18, moment: soir ? 'Cocktail du soir' : 'Déjeuner', heure: soir ? '18:30' : '11:30', pieces: [], autres: '', note: '' };
+  }
+  const TR_CSS = '<style>.tr-t{font-weight:800;color:var(--navy);margin:16px 0 8px}.tr-r{font-weight:700;color:var(--muted);font-size:13px;margin:10px 0 5px}.tr-l{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.tr-p{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:6px;margin-bottom:8px}.tr-c{display:flex!important;gap:9px;align-items:center;border:1.5px solid var(--line);border-radius:10px;padding:8px 11px;margin:0!important;cursor:pointer;background:#fff;font-size:14px;font-weight:500;color:var(--text)}.tr-c:has(input:checked){border-color:var(--gold);background:#FFF8E8}.tr-c input{width:20px!important;height:20px;flex:none;margin:0;accent-color:var(--navy)}.tr-c small{display:block;color:var(--muted)}.tr-n{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:8px}.tr-n label{font-size:12.5px;color:var(--muted)}.tr-n input,.tr-n select{width:100%;box-sizing:border-box;font:inherit;border:1.5px solid var(--line);border-radius:9px;padding:8px 10px;background:#fff}.tr-b{background:#EAF0FA;border-radius:10px;padding:10px 14px;margin:12px 0;line-height:1.6}.tr-av{background:#FDECEA;color:#7A1F14;border-radius:10px;padding:10px 14px;margin:8px 0;line-height:1.5}</style>';
+  // ===== Fin du bloc traiteur =====
+  // ----- Traiteur : une proposition par formation, choisie par nous ou par le formateur -----
+  let FT = null, FT_FID = '', FT_Q = null;
+  const FT_JOURS = 14;  // choix à arrêter au plus tard deux semaines avant
+  const FT_PAYE = ['Compris dans le prix de la formation', 'Payé par le formateur ou l\'organisme', 'Offert par Alternative Dentaire ou un fournisseur'];
+  const ftLimite = f => { const p = f.date.split('-'), d = new Date(+p[0], +p[1] - 1, +p[2] - FT_JOURS); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  const ftEtat = (f, c) => !c || !c.par ? ['r', 'À organiser'] : c.par === 'aucun' ? ['', 'Pas de repas'] : c.valide ? ['v', '✓ Choix validé par ' + c.validePar] : c.par === 'formateur' ? ['o', 'En attente du formateur'] : ['o', 'À valider'];
+  async function foVueTraiteur(main, ongl) {
+    let r; try { r = await api('form_traiteur'); } catch (e) { r = null; }
+    if (onglet !== 'formations' || FO_VUE !== 'traiteur') return;
+    if (!r || !r.ok) { main.innerHTML = '<h2>Formations</h2>' + ongl + '<div class="vide">' + esc((r && r.message) || 'Connexion impossible.') + '</div>'; return; }
+    FT = r; const f = FO.find(x => x.id === FT_FID);
+    main.innerHTML = '<h2>Formations</h2>' + ongl + (f ? ftFiche(f) : ftListe()) + TR_CSS;
+    if (f) ftMontrer(f);
+  }
+  function ftListe() {
+    const L = FO.filter(f => (f.fin || f.date) >= foAuj()).sort((a, b) => a.date.localeCompare(b.date));
+    return '<p class="sub">Pour chaque formation : qui choisit, combien de personnes, quelles pièces. À arrêter deux semaines avant.</p>' +
+      (L.map(f => { const c = FT.choix[f.id], e = ftEtat(f, c), t = c && FT.traiteurs.find(x => x.nom === c.traiteur), k = c && c.traiteur && c.par !== 'aucun' ? trCompte(c, t) : null, tard = e[0] !== 'v' && e[1] !== 'Pas de repas' && ftLimite(f) <= foAuj();
+        return '<div class="card"><div class="row" style="flex-wrap:wrap"><div style="flex:1;min-width:220px"><b style="color:var(--navy);font-size:15.5px">' + esc(f.titre) + '</b><div class="meta">' + esc(foJourLong(f.date)) + ' · ' + (f.inscrits || 0) + (f.places !== '' ? ' / ' + f.places : '') + ' inscrits</div><div style="margin-top:6px"><span class="bdg ' + e[0] + '">' + esc(e[1]) + '</span>' + (tard ? '<span class="bdg r">⚠ À arrêter maintenant</span>' : e[0] !== 'v' && e[1] !== 'Pas de repas' ? '<span class="bdg">Avant le ' + esc(foDate(ftLimite(f))) + '</span>' : '') + '</div>' + (k ? '<div class="meta" style="margin-top:6px">' + esc(c.traiteur) + ' · ' + k.pers + ' personnes · ' + k.total + ' pièces' + (k.prix === null ? '' : ' · environ ' + trEur(k.prix)) + '</div>' : '') + '</div><button class="btn" onclick="FT_FID=\'' + esc(f.id) + '\';FT_Q=null;vueFormations()">🍽 ' + (c && c.par ? 'Ouvrir' : 'Organiser') + '</button></div></div>'; }).join('') || '<div class="vide">Aucune formation à venir.</div>') +
+      '<h2 style="margin-top:22px">Nos traiteurs</h2><p class="sub">Collez la carte reçue : une pièce par ligne. Une ligne qui finit par « : » ouvre une rubrique.</p>' + FT.traiteurs.concat([{ nom: '', carte: '', formules: '' }]).map(ftTraiteur).join('');
+  }
+  function ftTraiteur(t) {
+    const i = (k, l, ty) => '<div><label>' + l + '</label><input data-k="' + k + '" type="' + (ty || 'text') + '" value="' + esc(t[k] || '') + '"></div>', n = [].concat(...trCarte(t).map(r => r.pieces)).length;
+    return '<details class="card"' + '><summary style="cursor:pointer"><b style="color:var(--navy)">' + (t.nom ? '🍽 ' + esc(t.nom) : '+ Ajouter un traiteur') + '</b> ' + (t.nom ? (t.aConfirmer ? '<span class="bdg o">À confirmer</span>' : '') + '<span class="bdg ' + (n ? 'v' : 'r') + '">' + (n ? n + ' pièces' : 'Carte à recevoir') + '</span>' : '') + '</summary><div class="ft-f" data-nom="' + esc(t.nom) + '" style="margin-top:10px"><div class="g3">' + i('nom', 'Nom') + i('contact', 'Contact') + i('tel', 'Téléphone', 'tel') + '</div><div class="g2" style="margin-top:8px">' + i('email', 'E-mail', 'email') + i('remarque', 'Remarque (équipe seulement)') + '</div>' +
+      '<div class="g2" style="margin-top:8px"><div><label>Carte (une pièce par ligne)</label><textarea data-k="carte" rows="8" placeholder="Pièces froides :\nMini wrap saumon\nPièces sucrées :\nMini cannelé">' + esc(t.carte) + '</textarea></div><div><label>Formules et prix par personne (une par ligne)</label><textarea data-k="formules" rows="4" placeholder="12 pièces = 14">' + esc(t.formules) + '</textarea>' +
+      '<label class="tr-c" style="margin-top:8px!important"><input type="checkbox" data-k="aConfirmer"' + (t.aConfirmer ? ' checked' : '') + '><span>À confirmer avant de commander</span></label></div></div><div class="toolbar" style="margin-top:10px"><button class="btn" onclick="ftEnrTraiteur(this)">Enregistrer</button>' + (t.nom ? '<button class="btn-light" onclick="if(confirm(\'Ne plus proposer ce traiteur ?\'))ftEnrTraiteur(this,true)">Retirer</button>' : '') + '</div></div></details>';
+  }
+  async function ftEnvoyer(b, op, q) {
+    b.disabled = true; let r; try { r = await api(op, q); } catch (e) { r = null; }
+    if (!r || !r.ok) { b.disabled = false; alert((r && r.message) || 'Connexion impossible : rien n\'a été enregistré.'); return false; } return true;
+  }
+  async function ftEnrTraiteur(b, retirer) {
+    const c = b.closest('.ft-f'), q = { ancien: c.dataset.nom, retirer: !!retirer }; c.querySelectorAll('[data-k]').forEach(i => { q[i.dataset.k] = i.type === 'checkbox' ? i.checked : i.value.trim(); });
+    if (!q.nom) { alert('Indiquez le nom du traiteur.'); return; } if (await ftEnvoyer(b, 'form_traiteur_carte', q)) vueFormations();
+  }
+  function ftFiche(f) {
+    const c = FT.choix[f.id] || {}, q = FT_Q = FT_Q || Object.assign(trDepart(f, c), { par: c.par || '', paye: c.paye || (f.prix ? FT_PAYE[0] : '') });
+    const par = [['nous', 'C\'est nous'], ['formateur', 'C\'est le formateur']].concat([['aucun', 'Pas de repas']]);
+    return '<p><button class="btn-light" onclick="FT_FID=\'\';FT_Q=null;vueFormations()">← Toutes les formations</button></p><div class="card" id="ftF"><b style="color:var(--navy);font-size:15.5px">' + esc(f.titre) + '</b><div class="meta">' + esc(foJourLong(f.date)) + ' · ' + (f.inscrits || 0) + (f.places !== '' ? ' / ' + f.places : '') + ' inscrits à ce jour</div>' +
+      '<div class="tr-t">Qui choisit le repas ?</div><div class="tr-l">' + par.map(p => '<label class="tr-c"><input type="radio" name="ftPar" value="' + p[0] + '"' + (q.par === p[0] ? ' checked' : '') + ' onchange="FT_Q.par=this.value;ftMontrer(FO.find(x=>x.id===FT_FID))"><span>' + p[1] + '</span></label>').join('') + '</div><div id="ftS"></div></div>';
+  }
+  function ftMontrer(f) {
+    const s = document.getElementById('ftS'), q = FT_Q, c = FT.choix[f.id] || {};
+    if (!q.par) { s.innerHTML = ftPropositions(q); return; }
+    if (q.par === 'aucun') { s.innerHTML = '<div class="toolbar"><button class="btn" onclick="ftEnr(this,true)">Enregistrer</button></div>'; return; }
+    s.innerHTML = '<label>Qui paie le repas ?</label><select id="ftP" onchange="FT_Q.paye=this.value;ftRappel()"><option value="">À préciser</option>' + FT_PAYE.map(p => '<option' + (p === q.paye ? ' selected' : '') + '>' + esc(p) + '</option>').join('') + '</select><div id="ftR"></div>' +
+      (q.par === 'formateur' && !c.valide ? (f.organisme ? '<div class="tr-b">Le formateur fait son choix sur sa page de suivi (« ' + esc(f.organisme) + ' »). Vous êtes prévenu quand il valide. Aucun e-mail ne part tout seul : envoyez-lui son lien depuis l\'onglet Organismes.</div>' : '<div class="tr-av">Cette formation n\'a pas de formateur ou d\'organisme : ajoutez-le dans « Dates et visuels », bouton Modifier.</div>') + '<div class="toolbar"><button class="btn" onclick="ftEnr(this,false)">Lui laisser le choix</button></div><details><summary style="cursor:pointer;color:var(--muted)">Remplir à sa place</summary><div id="ftZ"></div>' + ftBoutons() + '</details>' : ftPropositions(q) + '<div id="ftZ"></div>' + ftBoutons());
+    trBrancher(document.getElementById('ftZ'), q, FT.traiteurs); ftRappel();
+  }
+  const ftBoutons = () => '<div class="toolbar"><button class="btn" onclick="ftEnr(this,true)">✓ Valider le choix</button><button class="btn-light" onclick="ftEnr(this,false)">Enregistrer sans valider</button><button class="btn-light" onclick="ftCopier(this)">📋 Copier la commande</button></div>';
+  // Les traiteurs côte à côte, avec le nombre de personnes prévu
+  const ftPropositions = q => '<div class="tr-t">Nos propositions pour cette formation</div><div class="tw"><table><tr><th>Traiteur</th><th>Ce qu\'on en sait</th><th>Quantité</th><th>Estimation</th></tr>' + FT.traiteurs.map(t => { const k = trCompte(Object.assign({}, q, { pieces: trProposer(t), autres: '' }), t); return '<tr><td><b>' + esc(t.nom) + '</b>' + (t.aConfirmer ? '<br><span class="bdg o">À confirmer</span>' : '') + '</td><td><small>' + esc(t.remarque) + '</small></td><td>' + k.pers + ' pers. × ' + esc(q.parPers) + ' = ' + k.total + ' pièces</td><td>' + (k.prix === null ? 'À demander' : '<b>' + trEur(k.prix) + '</b>') + '</td></tr>'; }).join('') + '</table></div>' + (q.par ? '' : '<p class="meta">Choisissez d\'abord qui s\'occupe du repas.</p>');
+  function ftRappel() {
+    const p = FT_Q.paye; document.getElementById('ftR').innerHTML = p === FT_PAYE[0] ? '' : p === FT_PAYE[2] ? '<div class="tr-av"><b>Loi anti-cadeaux :</b> un repas offert à des soignants demande une convention, déclarée au moins 8 jours ouvrables avant. À faire avant de commander.</div>' : p ? '<div class="tr-av"><b>Loi anti-cadeaux :</b> si le formateur est une marque ou un fournisseur qui offre le repas, c\'est à lui de déclarer la convention, au moins 8 jours ouvrables avant. Demandez-lui confirmation.</div>' : '<p class="meta">À préciser : un repas offert à des soignants doit être déclaré à l\'avance.</p>';
+  }
+  async function ftEnr(b, valide) {
+    const q = FT_Q, m = valide && q.par !== 'aucun' ? trManque(q) || (q.paye ? '' : 'Indiquez qui paie le repas.') : ''; if (m) { alert(m); return; }
+    if (await ftEnvoyer(b, 'form_traiteur_choix', Object.assign({}, q, { fid: FT_FID, valide }))) { FT_FID = ''; FT_Q = null; vueFormations(); }
+  }
+  function ftCommande(f, q) {
+    const k = trCompte(q, FT.traiteurs.find(t => t.nom === q.traiteur)), h = q.heure ? ' à ' + q.heure.replace(':', 'h') : '';
+    return 'Bonjour,\n\nPouvez-vous nous faire un devis pour :\n' + q.moment + ', ' + (+q.repas > 1 ? q.repas + ' repas à partir du ' : '') + foJourLong(f.date).toLowerCase() + '\nLivraison' + h + ' : Alternative Dentaire, 10 rue de la Prade, 34880 Lavérune\n' + k.pers + ' personnes, ' + q.parPers + ' pièces par personne, soit ' + k.total + ' pièces' + (+q.repas > 1 ? ' par repas' : '') + '\n\nEnviron ' + k.chaque + ' de chaque :\n' + k.types.map(p => '- ' + p).join('\n') + (q.note ? '\n\nÀ noter : ' + q.note : '') + '\n\nMerci,\nAlternative Dentaire, 04 69 96 03 60';
+  }
+  async function ftCopier(b) {
+    const m = trManque(FT_Q); if (m) { alert(m); return; } const u = ftCommande(FO.find(x => x.id === FT_FID), FT_Q), t = b.textContent;
+    try { await navigator.clipboard.writeText(u); b.textContent = '✓ Commande copiée'; setTimeout(() => { b.textContent = t; }, 1800); } catch (e) { prompt('Copiez la commande :', u); }
+  }
   async function foOrgaEnr(b) {
     const c = b.closest('.card'), nom = c.dataset.o || c.querySelector('.oN').value.trim(); if (!nom) { alert('Indiquez le nom de l\'organisme.'); return; }
     b.disabled = true; let r; try { r = await api('form_organisme', Object.assign({ nom }, foLireOrga(c))); } catch (e) { r = null; } if (!r || !r.ok) { b.disabled = false; alert((r && r.message) || 'Connexion impossible.'); return; } vueFormations();
