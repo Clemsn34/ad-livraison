@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0F2347">
+<link rel="icon" href="../logo-bleu.png">
+<title>Formations et événements · Alternative Dentaire</title>
+<style>
+  :root { --navy: #0F2347; --gold: #E3A72F; --text: #1F2937; --muted: #5A6880; --line: #DCE3EE; --bg: #F4F6FA; --ok: #1E8449; --ko: #C0392B; }
+  * { box-sizing: border-box; } [hidden] { display: none !important; }
+  body { margin: 0; font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; color: var(--text); background: var(--bg); font-size: 15px; line-height: 1.45; }
+  header { background: var(--navy); color: #fff; border-bottom: 3px solid var(--gold); padding: 14px 18px; }
+  header > div { max-width: 860px; margin: 0 auto; display: flex; align-items: center; gap: 12px; } header img { width: 46px; height: 46px; border-radius: 50%; background: #fff; padding: 3px; } header b { display: block; letter-spacing: 1.5px; } header span { color: #D5DDEB; font-size: 13.5px; }
+  main { max-width: 860px; margin: 0 auto; padding: 22px 16px 60px; }
+  h1 { color: var(--navy); font-size: 26px; margin: 0 0 6px; } h2 { color: var(--navy); font-size: 19px; margin: 0 0 4px; } h3 { color: var(--navy); font-size: 14.5px; margin: 16px 0 6px; } .sub { color: var(--muted); margin: 0 0 16px; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 18px; margin-bottom: 16px; } .card.or { border: 2px solid var(--gold); }
+  .f { border-top: 1px solid var(--line); padding: 14px 0; } .f:last-child { padding-bottom: 0; } .f > b { color: var(--navy); font-size: 15.5px; } .f small { display: block; color: var(--muted); font-size: 13.5px; }
+  .choix { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 9px; } .choix label { margin: 0; font-weight: 600; font-size: 14px; border: 1.5px solid var(--line); border-radius: 20px; padding: 7px 14px; cursor: pointer; display: inline-flex; gap: 7px; align-items: center; color: var(--text); }
+  .choix label:has(input:checked) { border-color: var(--gold); background: #FFF8E8; } .choix label:has(input:focus-visible) { outline: 2px solid var(--navy); } .choix input { margin: 0; accent-color: var(--navy); width: 16px; height: 16px; }
+  .plus { display: grid; grid-template-columns: 220px 1fr; gap: 10px; margin-top: 10px; } .deux { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  label { display: block; font-weight: 700; color: var(--navy); font-size: 13.5px; margin: 12px 0 4px; } .plus label { margin-top: 0; }
+  input[type=text], input[type=number], textarea, select { width: 100%; font: inherit; border: 1.5px solid var(--line); border-radius: 9px; padding: 9px 11px; background: #fff; } input:focus, textarea:focus, select:focus { outline: none; border-color: var(--gold); }
+  button { background: var(--navy); color: #fff; border: 2px solid var(--gold); border-radius: 10px; padding: 12px 24px; font: inherit; font-weight: 700; cursor: pointer; } button:disabled { opacity: .6; }
+  .loi { background: #EAF0FA; border-radius: 10px; padding: 10px 13px; font-size: 13.5px; margin: 12px 0 0; } .err { color: var(--ko); min-height: 20px; margin: 10px 0; } .ok { color: var(--ok); font-weight: 700; }
+  footer { text-align: center; color: var(--muted); font-size: 13px; padding: 0 16px 30px; }
+  @media (max-width: 640px) { .plus, .deux { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header><div><img src="../logo-bleu.png" alt=""><div><b>ALTERNATIVE DENTAIRE</b><span>Formations et événements 2027 au showroom</span></div></div></header>
+<main id="m"><p class="sub">Chargement…</p></main>
+<footer>Alternative Dentaire · 10 rue de la Prade, 34880 Lavérune · 04 69 96 03 60<br>Vos réponses ne sont vues que par notre équipe.</footer>
+<script>
+  const EXEC = 'https://script.google.com/macros/s/AKfycbylyfquDSMq2V5u_fq6L0a8N-MNIRzZhmXa1vGSX_h-k6lBg0w4P-QcrAjZzz_y7pw2hQ/exec';
+  // La clé est après le # : elle n'est envoyée ni à l'hébergeur ni aux sites suivants
+  const K = (location.hash.match(/k=([0-9a-f]+)/) || [])[1] || '';
+  const $ = id => document.getElementById(id), esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  let D = null;
+  async function appel(op, q) { const r = await fetch(EXEC, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ action: 'fournisseur', k: K, op }, q || {})) }); return r.json(); }
+  async function charger() {
+    let r = null; try { r = await appel('lire'); } catch (e) {}
+    if (!r || !r.ok) { $('m').innerHTML = '<div class="card"><h2>Page indisponible</h2><p>' + esc((r && r.message) || 'Vérifiez votre connexion et réessayez.') + '</p></div>'; return; }
+    D = r; afficher();
+  }
+  const LOI = '<p class="loi">Les repas, collations et avantages offerts à des professionnels de santé sont encadrés par la loi anti-cadeaux : une convention peut être à déclarer au moins 8 jours ouvrables avant l\'événement. Nous verrons ce point ensemble.</p>';
+  const parts = choisies => D.parts.map(g => '<h3>' + esc(g[0]) + '</h3><div class="choix" style="margin-top:0">' + g[1].map(x => '<label><input type="checkbox" data-part value="' + esc(x) + '"' + (choisies.includes(x) ? ' checked' : '') + '>' + esc(x) + '</label>').join('') + '</div>').join('') + LOI;
+  const lireParts = el => [...el.querySelectorAll('[data-part]:checked')].map(x => x.value);
+  const radios = (nom, l, v) => '<div class="choix">' + l.map(x => '<label><input type="radio" name="' + esc(nom) + '" value="' + esc(x) + '"' + (v === x ? ' checked' : '') + '>' + esc(x) + '</label>').join('') + '</div>';
+  function demande(d) {
+    return '<div class="card or" data-d="' + esc(d.fid) + '"><h2>Participez-vous ?</h2><b>' + esc(d.titre) + '</b><div>' + esc(d.date) + (d.heure ? ', ' + esc(d.heure) : '') + '</div><div class="sub" style="margin:0">' + esc(d.lieu) + '</div>' + radios('d' + d.fid, ['Oui', 'Non'], d.reponse) +
+      '<div class="avec"' + (d.reponse === 'Oui' ? '' : ' hidden') + '><h3>Avec quoi ?</h3>' + parts(d.participations.length ? d.participations : D.participations) + '</div><label>Message (facultatif)</label><textarea rows="2" maxlength="1000">' + esc(d.message) + '</textarea><p class="err" role="status"></p><button type="button" onclick="repondre(this)">' + (d.reponse ? 'Modifier ma réponse' : 'Envoyer ma réponse') + '</button></div>';
+  }
+  function afficher() {
+    $('m').innerHTML = '<h1>' + esc(D.nom) + ', construisons ces formations ensemble</h1><p class="sub">Dites-nous ce qui vous intéresse et ce que vous pouvez apporter. Vous pouvez revenir modifier vos réponses quand vous voulez avec le même lien.</p>' + D.demandes.map(demande).join('') +
+      '<form id="ff" onsubmit="enregistrer(event)">' + (D.catalogue.length ? '<div class="card"><h2>1. Les formations qui vous intéressent</h2>' + D.catalogue.map(c => { const s = D.souhaits[c.cle] || {}; return '<div class="f" data-f="' + esc(c.cle) + '"><b>' + esc(c.nom) + '</b>' + (c.detail ? '<small>' + esc(c.detail) + '</small>' : '') + radios('f' + c.cle, ['Oui', 'Peut-être', 'Non'], s.interet) +
+        '<div class="plus"' + (s.interet && s.interet !== 'Non' ? '' : ' hidden') + '><div><label>Durée nécessaire selon vous</label><select><option value="">À préciser</option>' + D.durees.map(x => '<option' + (x === s.duree ? ' selected' : '') + '>' + esc(x) + '</option>').join('') + '</select></div><div><label>Précision (facultatif)</label><input type="text" maxlength="500" placeholder="Thème, intervenant, matériel…" value="' + esc(s.precision || '') + '"></div></div></div>'; }).join('') + '</div>' : '') +
+      '<div class="card" id="cp"><h2>' + (D.catalogue.length ? '2. ' : '') + 'Ce que vous pouvez apporter</h2><p class="sub" style="margin:0">Cochez tout ce qui est possible. Rien n\'est définitif : nous vous demanderons votre accord pour chaque événement.</p>' + parts(D.participations) +
+      '<div class="deux"><div><label for="bud">Budget maximum par événement (€)</label><input type="number" id="bud" min="0" step="1" value="' + esc(D.budget) + '"></div><div><label for="dat">Vos dates ou périodes possibles</label><input type="text" id="dat" maxlength="500" placeholder="Ex. : jeudis de mars, pas en juillet" value="' + esc(D.dates) + '"></div></div>' +
+      '<label for="aut">Une autre idée, une autre formation à proposer</label><textarea id="aut" rows="3" maxlength="2000">' + esc(D.autre) + '</textarea><label for="int">Votre interlocuteur pour ces événements (nom, téléphone, e-mail)</label><input type="text" id="int" maxlength="200" value="' + esc(D.interlocuteur) + '"></div>' +
+      '<p class="err" id="er" role="status"></p><button id="ok">Enregistrer mes réponses</button></form>';
+  }
+  document.addEventListener('change', e => {
+    if (e.target.type !== 'radio') return; const f = e.target.closest('[data-f]'), d = e.target.closest('[data-d]');
+    if (f) f.querySelector('.plus').hidden = e.target.value === 'Non'; if (d) d.querySelector('.avec').hidden = e.target.value !== 'Oui';
+  });
+  async function enregistrer(ev) {
+    ev.preventDefault(); const s = {}, er = $('er'), b = $('ok'); er.className = 'err'; er.textContent = '';
+    document.querySelectorAll('[data-f]').forEach(f => { const r = f.querySelector('input[type=radio]:checked'); if (r) s[f.dataset.f] = { interet: r.value, duree: f.querySelector('select').value, precision: f.querySelector('.plus input').value.trim() }; });
+    if (D.catalogue.length && !Object.keys(s).length && !$('aut').value.trim()) { er.textContent = 'Répondez Oui, Peut-être ou Non à au moins une formation.'; return; }
+    b.disabled = true; b.textContent = 'Enregistrement…'; let r = null;
+    try { r = await appel('enregistrer', { souhaits: s, participations: lireParts($('cp')), budget: $('bud').value, dates: $('dat').value.trim(), autre: $('aut').value.trim(), interlocuteur: $('int').value.trim() }); } catch (e) {}
+    b.disabled = false; b.textContent = 'Enregistrer mes réponses';
+    if (!r || !r.ok) { er.textContent = (r && r.message) || 'Non enregistré : vérifiez votre connexion et réessayez.'; return; }
+    er.className = 'err ok'; er.textContent = '✓ Merci, vos réponses sont enregistrées. Nous revenons vers vous dès qu\'une date se précise.';
+  }
+  async function repondre(b) {
+    const c = b.closest('[data-d]'), x = c.querySelector('input[type=radio]:checked'), er = c.querySelector('.err'); er.className = 'err';
+    if (!x) { er.textContent = 'Choisissez Oui ou Non.'; return; } b.disabled = true; let r = null;
+    try { r = await appel('repondre', { fid: c.dataset.d, reponse: x.value, participations: lireParts(c), message: c.querySelector('textarea').value.trim() }); } catch (e) {}
+    b.disabled = false; if (!r || !r.ok) { er.textContent = (r && r.message) || 'Non envoyé : vérifiez votre connexion.'; return; }
+    er.className = 'err ok'; er.textContent = '✓ Réponse envoyée, merci.'; b.textContent = 'Modifier ma réponse';
+  }
+  charger();
+</script>
+</body>
+</html>
