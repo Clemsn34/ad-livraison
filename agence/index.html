@@ -2260,7 +2260,7 @@ function reduirePhotoBrute(file) {
   function rechercher(v) { RQ = v; clearTimeout(window.__rq); window.__rq = setTimeout(() => { if (RQ.trim().length >= 2) { onglet = 'recherche'; afficher(); } else if (onglet === 'recherche') { onglet = 'taches'; afficher(); } }, 250); }
   // ---------------- Formations (AFGSU, présentations…) : tableau, visuel (photo, flyer) et page d'inscription ----------------
   // Le visuel est rattaché au NOM de la formation : toutes ses dates, et les suivantes, le partagent.
-  let FO_EDIT = '', FO_PASSEES = false, FO_MODELE = null, FO = [], FO_VIS = {}, FO_SERVEUR = true, FV = null;
+  let FO_EDIT = '', FO_PASSEES = false, FO_MODELE = null, FO = [], FO_VIS = {}, FO_ORGS = null, FO_SERVEUR = true, FV = null;
   let FO_VUE = 'dates', FI = null, FI_FILTRE = '', FI_NOUV = false, FI_ORGA = '';
   const FO_TITRES = ['AFGSU niveau 1 (initiale)', 'AFGSU niveau 2 (initiale)', 'AFGSU recyclage', 'Soirée de présentation des nouveautés', 'Formation matériel'];
   const FO_LIEU = 'Showroom Alternative Dentaire, 10 rue de la Prade, 34880 Lavérune';
@@ -2281,7 +2281,21 @@ function reduirePhotoBrute(file) {
       '<td><textarea class="fo-desc" rows="3" placeholder="Description, programme, public…">' + esc(f.description || '') + '</textarea></td>' +
       '<td><textarea class="fo-lieu" rows="3" oninput="foApercu()">' + esc(f.titre ? (f.lieu || '') : FO_LIEU) + '</textarea></td>' +
       '<td><input class="fo-places" type="number" min="0" placeholder="places" value="' + esc(f.places || '') + '" style="width:74px">' + '' + '</td></tr>' +
-      '<tr class="fo-edit"><td colspan="6"><div class="g3" style="margin-bottom:10px"><div><label>Organisme qui assure la formation</label><input class="fo-orga" list="foOrgas" placeholder="Vide si c\'est nous" value="' + esc(f.organisme || '') + '"></div><div><label>Prix TTC par personne (€)</label><input class="fo-prix" type="number" min="0" step="0.01" value="' + esc(f.prix || '') + '"></div><div><label>Acompte demandé (€)</label><input class="fo-acompte" type="number" min="0" step="0.01" value="' + esc(f.acompte || '') + '"></div></div><div id="foVis"></div><div class="toolbar" style="margin:10px 0 0"><button class="btn" id="foOk" onclick="foEnregistrer(this)">✓ Enregistrer</button>' + (id || f.titre ? '<button class="btn-light" onclick="foFermer()">Annuler</button>' : '') + '<span class="meta" id="foEtat"></span></div></td></tr>';
+      '<tr class="fo-edit"><td colspan="6"><div class="g3" style="margin-bottom:10px"><div><label>Formateur, organisme ou fournisseur</label><input class="fo-orga" list="foOrgas" placeholder="Vide si c\'est nous" value="' + esc(f.organisme || '') + '" oninput="foOrgaChange()"></div><div><label>Prix TTC par personne (€)</label><input class="fo-prix" type="number" min="0" step="0.01" value="' + esc(f.prix || '') + '"></div><div><label>Acompte demandé (€)</label><input class="fo-acompte" type="number" min="0" step="0.01" value="' + esc(f.acompte || '') + '"></div></div>' + foHtmlCoord(f.organisme) + '<div id="foVis"></div><div class="toolbar" style="margin:10px 0 0"><button class="btn" id="foOk" onclick="foEnregistrer(this)">✓ Enregistrer</button>' + (id || f.titre ? '<button class="btn-light" onclick="foFermer()">Annuler</button>' : '') + '<span class="meta" id="foEtat"></span></div></td></tr>';
+  }
+  // Coordonnées du formateur, de l'organisme ou du fournisseur : une seule fiche par nom, partagée par toutes ses formations
+  const foFiche = n => (FO_ORGS || []).find(o => n && foCle(o.nom) === foCle(n)) || {};
+  const foChampsOrga = o => '<div class="g3"><div><label>E-mail (reçoit chaque inscription)</label><input class="oE" type="email" autocomplete="off" value="' + esc(o.email || '') + '"></div><div><label>Contact (nom de la personne)</label><input class="oC" autocomplete="off" value="' + esc(o.contact || '') + '"></div><div><label>Téléphone</label><input class="oT" type="tel" autocomplete="off" value="' + esc(o.tel || '') + '"></div></div>' +
+    '<div class="g3" style="margin-top:8px"><div><label>Adresse</label><textarea class="oA" rows="2">' + esc(o.adresse || '') + '</textarea></div><div style="grid-column:span 2"><label>Informations particulières (visibles par l\'équipe seulement)</label><textarea class="oI" rows="2" placeholder="SIRET, n° de déclaration, tarifs, conditions…">' + esc(o.infos || '') + '</textarea></div></div>';
+  const foLireOrga = c => { const v = k => c.querySelector('.' + k).value.trim(); return { email: v('oE'), contact: v('oC'), tel: v('oT'), adresse: v('oA'), infos: v('oI') }; };
+  function foHtmlCoord(nom) { return FO_ORGS ? '<div class="card" id="foCoord" style="margin:0 0 10px' + (nom ? '' : ';display:none') + '"><b style="color:var(--navy)">Ses coordonnées</b>' + foChampsOrga(foFiche(nom)) + '</div>' : ''; }
+  // Nom déjà connu : sa fiche s'affiche. Nouveau nom : ce qui est tapé reste, ce qui venait d'une autre fiche s'efface.
+  function foOrgaChange() {
+    const c = document.getElementById('foCoord'); if (!c) return;
+    const nom = foVal('fo-orga').trim(), o = foFiche(nom), avant = c.dataset.fiche !== undefined ? c.dataset.fiche : foCle((FO.find(x => x.id === FO_EDIT) || FO_MODELE || {}).organisme), cle = o.nom ? foCle(o.nom) : '';
+    c.style.display = nom ? '' : 'none';
+    if (cle !== avant && (cle || foFiche(avant).nom)) { const t = document.createElement('div'); t.innerHTML = foChampsOrga(o); ['oE', 'oC', 'oT', 'oA', 'oI'].forEach(k => { c.querySelector('.' + k).value = t.querySelector('.' + k).value; }); }
+    c.dataset.fiche = cle;
   }
   function foFermer() { FO_EDIT = ''; FO_MODELE = null; FV = null; saisie = false; vueFormations(); }
   function foModifier(id) { FO_EDIT = id; FO_MODELE = null; FV = null; vueFormations(); }
@@ -2293,7 +2307,7 @@ function reduirePhotoBrute(file) {
     if (onglet !== 'formations') return;
     if (!r || !r.ok) { main.innerHTML = '<h2>Formations</h2><div class="vide">' + esc((r && r.message) || 'Erreur') + '</div>'; return; }
     const auj = foAuj(), ongl = foOnglets(Array.isArray(r.visuels));
-    FO = r.formations || []; FO_SERVEUR = Array.isArray(r.visuels); FO_VIS = {}; (r.visuels || []).forEach(v => { FO_VIS[foCle(v.titre)] = v; });
+    FO = r.formations || []; FO_SERVEUR = Array.isArray(r.visuels); FO_VIS = {}; (r.visuels || []).forEach(v => { FO_VIS[foCle(v.titre)] = v; }); FO_ORGS = Array.isArray(r.organismes) ? r.organismes : null;
     if (FO_SERVEUR && FO_VUE !== 'dates') { await foVueSuivi(main, ongl); return; }
     const L = FO.slice().sort((a, b) => String(a.date).localeCompare(String(b.date)));
     const avenir = L.filter(f => (f.fin || f.date) >= auj), passees = L.filter(f => (f.fin || f.date) < auj).reverse();
@@ -2307,7 +2321,7 @@ function reduirePhotoBrute(file) {
     };
     const tete = '<tr><th>Date</th><th>Horaires</th><th>Formation</th><th>Description</th><th>Lieu</th><th>Places</th></tr>';
     main.innerHTML = '<h2>Formations</h2>' + ongl + '<p class="sub">Remplissez la première ligne, ajoutez une photo ou le flyer, puis « Enregistrer ». Chaque formation a sa page d\'inscription, avec toutes ses dates à venir.</p>' +
-      '<datalist id="foOrgas">' + [...new Set(FO.map(f => f.organisme))].filter(Boolean).map(t => '<option value="' + esc(t) + '">').join('') + '</datalist><datalist id="foTitres">' + [...new Set(FO.map(f => f.titre).concat(FO_TITRES))].filter(Boolean).map(t => '<option value="' + esc(t) + '">').join('') + '</datalist>' +
+      '<datalist id="foOrgas">' + [...new Set((FO_ORGS || []).map(o => o.nom).concat(FO.map(f => f.organisme).filter(n => !foFiche(n).nom)))].filter(Boolean).map(t => '<option value="' + esc(t) + '">').join('') + '</datalist><datalist id="foTitres">' + [...new Set(FO.map(f => f.titre).concat(FO_TITRES))].filter(Boolean).map(t => '<option value="' + esc(t) + '">').join('') + '</datalist>' +
       '<div class="card" style="overflow-x:auto"><table class="fo-tab">' + tete + (FO_EDIT ? '' : foLigneEdit(FO_MODELE)) + (avenir.length ? avenir.map(ligne).join('') : '<tr><td colspan="6" class="vide">Aucune formation à venir.</td></tr>') + '</table></div>' +
       (passees.length ? '<p><button class="btn-light" onclick="FO_PASSEES=!FO_PASSEES;vueFormations()">' + (FO_PASSEES ? '▾' : '▸') + ' Formations passées (' + passees.length + ')</button></p>' + (FO_PASSEES ? '<div class="card" style="overflow-x:auto"><table class="fo-tab">' + tete + passees.map(ligne).join('') + '</table></div>' : '') : '') +
       '<style>.fo-tab{width:100%;border-collapse:collapse;font-size:13.5px}.fo-tab th{background:#EEF2F8;color:var(--navy);text-align:left;padding:6px 8px;font-size:12.5px}.fo-tab td{padding:6px 8px;border-top:1px solid var(--line);vertical-align:top}.fo-tab input,.fo-tab textarea{font:inherit;border:1.5px solid var(--line);border-radius:8px;padding:5px 7px;width:100%;box-sizing:border-box}.fo-tab input[type=date]{min-width:130px;margin-bottom:3px}.fo-edit td{background:#FFFBEF}.fo-edit+.fo-edit td{border-top:0}' +
@@ -2465,6 +2479,17 @@ function reduirePhotoBrute(file) {
     const commun = { description: foVal('fo-desc'), places: foVal('fo-places'), prix: foVal('fo-prix'), acompte: foVal('fo-acompte'), organisme: foVal('fo-orga') }, titre = L[0].titre, dates = foDatesVisuel();
     b.disabled = true; saisie = true;
     let r = { ok: true }, faites = 0;
+    // La fiche d'abord : dès la première inscription, l'e-mail part à la bonne adresse
+    const coord = document.getElementById('foCoord'), nomOrga = commun.organisme.trim();
+    if (coord && nomOrga) {
+      const n = foLireOrga(coord), a = foFiche(nomOrga);
+      if (Object.keys(n).some(k => n[k] !== String(a[k] || '').trim())) {
+        etat.textContent = 'Enregistrement des coordonnées…';
+        try { r = await api('form_organisme', Object.assign({ nom: a.nom || nomOrga }, n)); } catch (e) { r = null; }
+        if (!r || !r.ok) { alert((r && r.message) || 'Connexion impossible.'); b.disabled = false; etat.textContent = ''; return; }
+        FO_ORGS = FO_ORGS.filter(o => o !== a).concat(Object.assign({}, a, { nom: a.nom || nomOrga }, n));
+      }
+    }
     for (const d of L) {
       etat.textContent = L.length > 1 ? 'Date ' + (faites + 1) + ' sur ' + L.length + '…' : 'Enregistrement…';
       try { r = await api(id ? 'form_maj' : 'form_ajouter', Object.assign({ id }, d, commun)); } catch (e) { r = { ok: false, message: 'Connexion impossible.' }; }
@@ -2572,16 +2597,16 @@ function reduirePhotoBrute(file) {
     const noms = [...new Set(FI.organismes.map(o => o.nom).concat(FO.map(f => f.organisme).filter(n => n && !FI.organismes.some(o => foCle(o.nom) === foCle(n)))))];
     const fiche = n => {
       const o = FI.organismes.find(x => x.nom === n) || { nom: n, messages: [] }, i = noms.indexOf(n), ids = FO.filter(f => foCle(f.organisme) === foCle(n) && (f.fin || f.date) >= foAuj()).map(f => f.id);
-      return '<div class="card" data-o="' + esc(n) + '"><b style="color:var(--navy);font-size:15.5px">🏢 ' + esc(n) + '</b>' + (o.email ? '' : ' <span class="bdg r">E-mail à renseigner</span>') + '<div style="margin:6px 0">' + foBilan(FI.inscrits.filter(p => ids.includes(p.fid))) + '</div><div class="g3"><div><label>E-mail (reçoit chaque inscription)</label><input class="oE" type="email" value="' + esc(o.email || '') + '"></div><div><label>Contact</label><input class="oC" value="' + esc(o.contact || '') + '"></div><div><label>Téléphone</label><input class="oT" type="tel" value="' + esc(o.tel || '') + '"></div></div>' +
+      return '<div class="card" data-o="' + esc(n) + '"><b style="color:var(--navy);font-size:15.5px">🏢 ' + esc(n) + '</b>' + (o.email ? '' : ' <span class="bdg r">E-mail à renseigner</span>') + '<div style="margin:6px 0">' + foBilan(FI.inscrits.filter(p => ids.includes(p.fid))) + '</div>' + foChampsOrga(o) +
         '<div class="toolbar" style="margin-top:10px"><button class="btn" onclick="foOrgaEnr(this)">Enregistrer</button>' + (o.lien ? '<a class="btn-light" style="text-decoration:none" target="_blank" rel="noopener" href="' + esc(o.lien) + '">👁 Sa page de suivi</a><button class="btn-light" onclick="foOrgaLien(this,' + i + ')">🔗 Copier son lien</button><button class="btn-light" onclick="FI_ORGA=FI_ORGA===String(' + i + ')?String():String(' + i + ');vueFormations()">💬 Messages (' + o.messages.length + ')</button>' : '') + '</div>' +
         (FI_ORGA === String(i) && o.lien ? '<div style="margin-top:6px">' + (o.messages.map(m => '<div class="fi-msg' + (/^Alternative Dentaire/.test(m.de) ? '' : ' eux') + '"><small>' + esc(m.de + ' · ' + m.le) + '</small>' + esc(m.texte) + '</div>').join('') || '<div class="meta">Aucun message.</div>') + '<textarea class="oM" rows="2" placeholder="Votre message (envoyé aussi par e-mail à l\'organisme)" style="margin-top:6px"></textarea><button class="btn" style="margin-top:6px" onclick="foOrgaMsg(this)">Envoyer</button></div>' : '') + '</div>';
     };
     return '<p class="sub">Chaque inscription part toute seule à l\'organisme indiqué sur la formation, avec la liste à jour et les règlements. Sur sa page, il voit ses inscrits et coche ce qui est confirmé ou payé.</p>' + noms.map(fiche).join('') +
-      '<div class="card"><b style="color:var(--navy)">+ Nouvel organisme</b><div class="g3"><div><label>Nom</label><input class="oN"></div><div><label>E-mail</label><input class="oE" type="email"></div><div><label>Contact</label><input class="oC"></div></div><input type="hidden" class="oT"><button class="btn" style="margin-top:10px" onclick="foOrgaEnr(this)">Ajouter</button></div>';
+      '<div class="card"><b style="color:var(--navy)">+ Nouveau formateur, organisme ou fournisseur</b><div class="g3" style="margin-bottom:8px"><div><label>Nom</label><input class="oN"></div></div>' + foChampsOrga({}) + '<button class="btn" style="margin-top:10px" onclick="foOrgaEnr(this)">Ajouter</button></div>';
   }
   async function foOrgaEnr(b) {
-    const c = b.closest('.card'), v = k => ((c.querySelector('.' + k) || {}).value || '').trim(), nom = c.dataset.o || v('oN'); if (!nom) { alert('Indiquez le nom de l\'organisme.'); return; }
-    b.disabled = true; let r; try { r = await api('form_organisme', { nom, email: v('oE'), contact: v('oC'), tel: v('oT') }); } catch (e) { r = null; } if (!r || !r.ok) { b.disabled = false; alert((r && r.message) || 'Connexion impossible.'); return; } vueFormations();
+    const c = b.closest('.card'), nom = c.dataset.o || c.querySelector('.oN').value.trim(); if (!nom) { alert('Indiquez le nom de l\'organisme.'); return; }
+    b.disabled = true; let r; try { r = await api('form_organisme', Object.assign({ nom }, foLireOrga(c))); } catch (e) { r = null; } if (!r || !r.ok) { b.disabled = false; alert((r && r.message) || 'Connexion impossible.'); return; } vueFormations();
   }
   async function foOrgaLien(b, i) { const u = b.parentElement.querySelector('a').href, t = b.textContent; try { await navigator.clipboard.writeText(u); b.textContent = '✓ Lien copié'; setTimeout(() => { b.textContent = t; }, 1800); } catch (e) { prompt('Copiez le lien :', u); } }
   async function foOrgaMsg(b) {
