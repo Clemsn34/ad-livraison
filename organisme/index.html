@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0F2347">
+<link rel="icon" href="../logo-bleu.png">
+<title>Suivi des inscrits · Alternative Dentaire</title>
+<style>
+  :root { --navy: #0F2347; --gold: #E3A72F; --text: #1F2937; --muted: #5A6880; --line: #DCE3EE; --bg: #F4F6FA; --ok: #1E8449; --ko: #C0392B; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; color: var(--text); background: var(--bg); font-size: 14.5px; }
+  header { background: var(--navy); color: #fff; border-bottom: 3px solid var(--gold); padding: 14px 18px; }
+  header > div { max-width: 1080px; margin: 0 auto; display: flex; align-items: center; gap: 12px; } header img { width: 46px; height: 46px; border-radius: 50%; background: #fff; padding: 3px; } header b { display: block; letter-spacing: 1.5px; } header span { color: #D5DDEB; font-size: 13.5px; }
+  main { max-width: 1080px; margin: 0 auto; padding: 20px 16px 50px; }
+  h1 { color: var(--navy); font-size: 24px; margin: 0 0 4px; } h2 { color: var(--navy); font-size: 18px; margin: 0; } .sub { color: var(--muted); margin: 0 0 16px; line-height: 1.5; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 14px; }
+  .bdg { display: inline-block; font-size: 12.5px; font-weight: 700; padding: 3px 10px; border-radius: 20px; background: #EAF0FA; color: var(--navy); margin: 8px 5px 0 0; } .bdg.o { background: #FFF4DC; color: #8A5A00; } .bdg.r { background: #FDECEA; color: var(--ko); } .bdg.v { background: #E7F5EC; color: var(--ok); }
+  table { width: 100%; border-collapse: collapse; margin-top: 12px; } th { text-align: left; background: #EEF2F8; color: var(--navy); font-size: 12.5px; padding: 8px; } td { padding: 9px 8px; border-top: 1px solid var(--line); vertical-align: middle; } td b { color: var(--navy); }
+  td input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--navy); cursor: pointer; } .c { text-align: center; } small { display: block; color: var(--muted); font-size: 12.5px; line-height: 1.4; } td a { color: inherit; }
+  input[type=text], textarea { width: 100%; font: inherit; border: 1.5px solid var(--line); border-radius: 9px; padding: 8px 10px; } input:focus, textarea:focus { outline: none; border-color: var(--gold); }
+  button { background: var(--navy); color: #fff; border: 2px solid var(--gold); border-radius: 10px; padding: 9px 18px; font: inherit; font-weight: 700; cursor: pointer; margin-top: 8px; } button:disabled { opacity: .6; } button.cl { background: #fff; color: var(--navy); border: 1.5px solid var(--line); margin: 0; }
+  .msg { border-radius: 10px; padding: 8px 12px; margin: 7px 0; background: #EAF0FA; max-width: 80%; white-space: pre-wrap; } .msg.moi { background: #FFF4DC; margin-left: auto; } .vide { color: var(--muted); }
+  #etat { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); background: var(--navy); color: #fff; border-radius: 20px; padding: 8px 18px; display: none; }
+  @media (max-width: 720px) { table, tbody, tr, td { display: block; } tr:first-child { display: none; } tr { border-top: 1px solid var(--line); padding: 8px 0; } td { border: 0; padding: 4px 0; } td.c { display: inline-block; width: 32%; text-align: left; } td.c::before { content: attr(data-t); display: block; font-size: 12px; font-weight: 700; color: var(--navy); } }
+  @media print { button, textarea, .nonimp { display: none; } body { background: #fff; } }
+</style>
+</head>
+<body>
+<header><div><img src="../logo-bleu.png" alt=""><div><b>ALTERNATIVE DENTAIRE</b><span>Suivi des inscrits aux formations</span></div></div></header>
+<main id="m"><p class="vide">Chargement…</p></main>
+<div id="etat" role="status"></div>
+<script>
+  const EXEC = 'https://script.google.com/macros/s/AKfycbylyfquDSMq2V5u_fq6L0a8N-MNIRzZhmXa1vGSX_h-k6lBg0w4P-QcrAjZzz_y7pw2hQ/exec';
+  // La clé est après le # : elle n'est envoyée ni à l'hébergeur ni aux sites suivants
+  const K = (location.hash.match(/k=([0-9a-f]+)/) || [])[1] || '';
+  const $ = id => document.getElementById(id), esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const eur = n => (Math.round(n * 100) / 100).toLocaleString('fr-FR', { minimumFractionDigits: n % 1 ? 2 : 0 }) + ' €';
+  const jour = s => { const p = s.split('-'), t = new Date(+p[0], +p[1] - 1, +p[2]).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }); return t.charAt(0).toUpperCase() + t.slice(1); };
+  const reste = p => p.attente || p.regle ? 0 : Math.max(0, (Number(p.prix) || 0) - (p.acompteRecu ? Number(p.acompte) || 0 : 0));
+  let D = null;
+  async function appel(op, q) { const r = await fetch(EXEC, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ action: 'organisme', k: K, op }, q || {})) }); return r.json(); }
+  function dire(t) { $('etat').textContent = t; $('etat').style.display = t ? 'block' : 'none'; }
+  async function charger() {
+    let r = null; try { r = await appel('lire'); } catch (e) {}
+    if (!r || !r.ok) { $('m').innerHTML = '<div class="card"><h2>Page indisponible</h2><p>' + esc((r && r.message) || 'Vérifiez votre connexion et réessayez.') + '</p></div>'; return; }
+    D = r; afficher();
+  }
+  function bilan(l) {
+    const v = l.filter(p => !p.attente), at = l.length - v.length, ac = v.filter(p => p.acompte && !p.acompteRecu && !p.regle).reduce((s, p) => s + Number(p.acompte), 0), re = v.reduce((s, p) => s + reste(p), 0);
+    return '<span class="bdg">' + v.length + ' inscrit' + (v.length > 1 ? 's' : '') + '</span>' + (at ? '<span class="bdg o">' + at + ' en liste d\'attente</span>' : '') + '<span class="bdg ' + (v.length && v.every(p => p.confirme) ? 'v' : 'o') + '">' + v.filter(p => p.confirme).length + ' confirmé(s)</span>' + (ac ? '<span class="bdg o">Acomptes à demander : ' + eur(ac) + '</span>' : '') + (re ? '<span class="bdg r">Reste à régler : ' + eur(re) + '</span>' : v.some(p => p.prix) ? '<span class="bdg v">Tout est réglé</span>' : '');
+  }
+  function ligne(p) {
+    const c = (k, v, t, s) => '<td class="c" data-t="' + t + '"><input type="checkbox" aria-label="' + t + ' : ' + esc(p.prenom + ' ' + p.nom) + '"' + (v ? ' checked' : '') + ' onchange="maj(this,\'' + esc(p.iid) + '\',{' + k + ':this.checked})"><small>' + esc(v ? String(v).slice(0, 10) : s || '') + '</small></td>';
+    return '<tr><td><b>' + esc(p.prenom + ' ' + p.nom) + '</b>' + (p.attente ? ' <span class="bdg o" style="margin:0">liste d\'attente</span>' : '') + '<small>' + esc([p.cabinet, p.profil].filter(Boolean).join(' · ')) + '</small></td><td><a href="tel:' + esc(p.portable.replace(/[^\d+]/g, '')) + '">' + esc(p.portable) + '</a><small><a href="mailto:' + esc(p.email) + '">' + esc(p.email) + '</a></small></td>' +
+      c('confirme', p.confirme, 'Confirmé') + c('acompteRecu', p.acompteRecu, 'Acompte reçu', p.acompte ? eur(Number(p.acompte)) : '') + c('regle', p.regle, 'Tout réglé', p.prix ? eur(Number(p.prix)) : '') + '<td><input type="text" value="' + esc(p.note) + '" placeholder="Note" aria-label="Note" onchange="maj(this,\'' + esc(p.iid) + '\',{note:this.value})"></td></tr>';
+  }
+  function afficher() {
+    const br = $('txt') ? $('txt').value : '';
+    $('m').innerHTML = '<h1>' + esc(D.organisme) + '</h1><p class="sub">Vos formations avec Alternative Dentaire. Cochez au fur et à mesure : nous voyons vos changements tout de suite, et vous voyez les nôtres.</p>' +
+      (D.formations.length ? D.formations.map(f => { const l = D.inscrits.filter(p => p.fid === f.id); return '<div class="card"><h2>' + esc(f.titre) + '</h2><div>' + esc(jour(f.date)) + (f.heure ? ', ' + esc(f.heure) : '') + (f.places !== '' ? ' · ' + f.places + ' places' : '') + '</div><small>' + esc(f.lieu) + '</small>' + bilan(l) + (l.length ? '<table><tr><th>Inscrit</th><th>Contact</th><th class="c">Confirmé</th><th class="c">Acompte reçu</th><th class="c">Tout réglé</th><th>Note</th></tr>' + l.map(ligne).join('') + '</table>' : '') + '</div>'; }).join('') : '<div class="card vide">Aucune formation programmée pour le moment.</div>') +
+      '<div class="card"><h2>Messages</h2>' + (D.messages.map(m => '<div class="msg' + (/^Alternative Dentaire/.test(m.de) ? '' : ' moi') + '"><small>' + esc(m.de + ' · ' + m.le) + '</small>' + esc(m.texte) + '</div>').join('') || '<p class="vide">Aucun message.</p>') + '<textarea id="txt" rows="3" maxlength="2000" placeholder="Écrire à Alternative Dentaire" aria-label="Votre message"></textarea><button type="button" onclick="message(this)">Envoyer</button></div>' +
+      '<button type="button" class="cl nonimp" onclick="print()">🖨 Imprimer la liste</button>';
+    $('txt').value = br;
+  }
+  async function maj(el, iid, q) {
+    el.disabled = true; dire('Enregistrement…'); let r = null; try { r = await appel('maj', Object.assign({ iid }, q)); } catch (e) {} el.disabled = false;
+    if (!r || !r.ok) { if (el.type === 'checkbox') el.checked = !el.checked; dire((r && r.message) || 'Non enregistré : vérifiez votre connexion.'); setTimeout(() => dire(''), 4000); return; }
+    Object.assign(D.inscrits.find(p => p.iid === iid), { confirme: r.inscrit.confirme, acompteRecu: r.inscrit.acompteRecu, regle: r.inscrit.regle, note: r.inscrit.note }); dire('✓ Enregistré'); setTimeout(() => dire(''), 1500);
+    if (el.type === 'checkbox') afficher();
+  }
+  async function message(b) {
+    const t = $('txt').value.trim(); if (!t) return; b.disabled = true; let r = null; try { r = await appel('message', { texte: t }); } catch (e) {} b.disabled = false;
+    if (!r || !r.ok) { dire((r && r.message) || 'Message non envoyé.'); setTimeout(() => dire(''), 4000); return; } D.messages = r.messages; $('txt').value = ''; afficher();
+  }
+  charger();
+</script>
+</body>
+</html>
