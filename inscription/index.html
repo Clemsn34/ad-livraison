@@ -106,6 +106,12 @@
   .fi-inf { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 8px; } .fi-inf li { display: flex; gap: 10px; font-size: 15.5px; line-height: 1.4; } .fi-inf b { color: var(--navy); }
   .fi-desc { white-space: pre-wrap; line-height: 1.55; margin: 0 0 18px; }
   .fi form h2 { margin-bottom: 0; }
+  .fi-doc { background: #fff; border: 1px solid var(--line); border-left: 4px solid var(--gold); border-radius: 12px; padding: 12px 14px; margin: 0 0 18px; line-height: 1.55; } .fi-doc b { display: block; color: var(--navy); margin-bottom: 4px; } .fi-doc p { margin: 0; white-space: pre-wrap; }
+  /* Cabinet : choisi dans la liste, ou créé */
+  .cab-l { display: grid; gap: 6px; margin-top: 6px; } .cab-l:empty { display: none; }
+  .cab-l button { font: inherit; font-size: 14px; text-align: left; background: #fff; border: 1.5px solid var(--line); border-radius: 10px; padding: 9px 12px; cursor: pointer; color: var(--text); } .cab-l button:hover, .cab-l button:focus-visible { border-color: var(--gold); background: #FFF8E8; outline: none; }
+  .cab-l button b { color: var(--navy); } .cab-l button.creer { border-style: dashed; color: var(--navy); font-weight: 700; } .cab-l button.sans { border: 0; background: none; padding: 2px 4px; color: var(--muted); text-decoration: underline; font-size: 13px; } .cab-l small { color: var(--muted); font-size: 13px; line-height: 1.4; } .cab-l small.bon { color: #1E7F4F; font-weight: 700; }
+  .cab-n { background: #FFF8E8; border: 1.5px solid var(--gold); border-radius: 12px; padding: 12px 14px; margin-top: 12px; } .cab-n > b { color: var(--navy); } .cab-n button { background: none; border: 0; padding: 0; margin-top: 10px; font: inherit; font-size: 13px; color: var(--muted); text-decoration: underline; cursor: pointer; }
   .fi-dates { display: grid; gap: 8px; margin: 10px 0 4px; }
   .fi-dates label { margin: 0; display: flex; align-items: center; gap: 12px; border: 1.5px solid var(--line); border-radius: 12px; padding: 10px 12px; cursor: pointer; font-weight: 500; color: var(--text); font-size: 14px; line-height: 1.35; }
   .fi-dates label:has(input:checked) { border-color: var(--gold); background: #FFF8E8; } .fi-dates label:has(input:focus-visible) { outline: 2px solid var(--navy); }
@@ -558,6 +564,7 @@
     if (FICHE_VUE === FICHE) { e.dates.forEach(d => { const el = document.querySelector('[data-pl="' + CSS.escape(String(d.id)) + '"]'); if (el) el.textContent = placesTxt(d); }); return; }  // ne pas effacer ce qui est en train d'être tapé
     FICHE_VUE = FICHE; document.title = e.intitule + ' · Alternative Dentaire';
     let p = {}; try { p = JSON.parse(localStorage.getItem('ad_etudiant') || 'null') || {}; } catch (x) {}
+    if (!CAB && p.cabChoisi && p.cabinet) CAB = { nom: p.cabinet, ville: p.ville || '', nouveau: p.cabinetNouveau };
     const pr = PROFILS[p.profil] ? p.profil : /^AFGSU/i.test(e.intitule) ? 'assistante' : 'omni', v = k => esc(p[k] || '');
     box.innerHTML = '<a class="fi-retour" href="./" onclick="fermerFiche();return false">← Toutes les formations</a><div class="fi">' +
       '<div class="fi-vis"><button type="button" class="grand" id="fiGrand" aria-label="Agrandir" onclick="zoomer()">' + vignette(e) + '</button><div class="fi-pages" id="fiPages"></div><div id="fiPdf"></div></div>' +
@@ -565,13 +572,14 @@
       '<ul class="fi-inf">' + (e.dates.length === 1 ? '<li>📅 <span><b>' + esc(majus(e.date)) + '</b>' + (e.horaires ? '<br>' + esc(e.horaires) : '') + '</span></li>' : '<li>📅 <b>' + e.dates.length + ' dates au choix</b></li>') + '<li>📍 <span>' + esc([...new Set(e.dates.map(d => d.lieu))].join(' ou ')) + '</span></li>' +
       (e.prix ? '<li>💶 <span>' + fmtEur(e.prix) + ' TTC par personne</span></li>' : '') + (e.financement ? '<li>🤝 <span>' + esc(e.financement) + '</span></li>' : '') + '</ul>' +
       (e.description ? '<p class="fi-desc">' + esc(e.description) + '</p>' : '') +
+      (e.documents ? '<div class="fi-doc"><b>📋 Documents à fournir et formalités</b><p>' + esc(e.documents) + '</p></div>' : '') +
       '<form id="ff" onsubmit="inscrireFiche(event)"><h2>' + (e.dates.length > 1 ? 'Choisissez votre date' : 'Je m\'inscris') + '</h2>' +
       '<div class="fi-dates">' + e.dates.map(d => '<label><input type="radio" name="iDate" required value="' + esc(d.id) + '"' + (e.dates.length === 1 || String(d.id) === DATE_LIEN ? ' checked' : '') + ' onchange="majBouton()"><span><b>' + esc(majus(d.date)) + '</b>' + esc(d.horaires || '') + '</span><span class="places' + (d.places === 0 ? ' full' : '') + '" data-pl="' + esc(d.id) + '">' + placesTxt(d) + '</span></label>').join('') + '</div>' +
       '<div class="row"><div><label for="iPrenom">Prénom</label><input id="iPrenom" autocomplete="given-name" required value="' + v('prenom') + '"></div><div><label for="iNom">Nom</label><input id="iNom" autocomplete="family-name" required value="' + v('nom') + '"></div></div>' +
       '<div class="row"><div><label for="iTel">Portable</label><input id="iTel" type="tel" autocomplete="tel" required placeholder="06 12 34 56 78" value="' + v('portable') + '"></div><div><label for="iMail">E-mail</label><input id="iMail" type="email" autocomplete="email" required value="' + v('email') + '"></div></div>' +
       '<div class="row"><div><label for="iPro">Vous êtes</label><select id="iPro" onchange="majFicheProfil()">' + Object.keys(PROFILS).map(k => '<option value="' + k + '"' + (k === pr ? ' selected' : '') + '>' + PROFILS[k].nom + '</option>').join('') + '</select></div>' +
-      '<div><label for="iCab" id="iLCab">Cabinet et ville</label><input id="iCab" autocomplete="organization" value="' + esc(p.profil === 'etudiant' ? p.fac || '' : [p.cabinet, p.ville].filter(Boolean).join(', ')) + '"></div></div>' +
-      '<label class="check"><input type="checkbox" id="iAccord"' + (p.portable && p.email ? ' checked' : '') + '> <span>J\'accepte qu\'Alternative Dentaire garde mes coordonnées pour gérer mon inscription, les transmette à l\'organisme qui assure la formation' + (e.organisme ? ' (' + esc(e.organisme) + ')' : '') + ', et m\'informe de ses formations. Je peux demander leur suppression à tout moment (contact@alternativedentaire.fr).</span></label>' +
+      '<div><label for="iCab" id="iLCab">Votre cabinet</label><input id="iCab" autocomplete="off" oninput="cabTape()" value="' + esc(p.profil === 'etudiant' ? p.fac || '' : CAB ? cabTxt(CAB) : [p.cabinet, p.ville].filter(Boolean).join(', ')) + '"><div class="cab-l" id="iCabL" aria-live="polite"></div></div></div><div id="iCabN"></div>' +
+      '<label class="check"><input type="checkbox" id="iAccord"' + (p.portable && p.email ? ' checked' : '') + '> <span>J\'accepte qu\'Alternative Dentaire garde mes coordonnées pour gérer mon inscription, les transmette à l\'organisme qui assure la formation, et m\'informe de ses formations. Je peux demander leur suppression à tout moment (contact@alternativedentaire.fr).</span></label>' +
       '<label class="check"><input type="checkbox" id="iPhoto"' + (p.photo ? ' checked' : '') + '> <span>J\'accepte d\'apparaître sur les photos et vidéos publiées sur nos réseaux (facultatif).</span></label>' +
       '<p class="err" id="iErr"></p><button class="btn btn-gold" id="iSend" style="width:100%;justify-content:center">' + 'Je m\'inscris</button>' +
       '<p class="sub" style="font-size:13px;margin:10px 0 0;text-align:center">Une question ? 04 69 96 03 60</p></form></div></div>' +
@@ -581,7 +589,42 @@
   const placesTxt = e => e.places === 0 ? 'Complet · liste d\'attente' : e.places === null || e.places === undefined ? '' : e.places + ' place' + (e.places > 1 ? 's' : '');
   const dateChoisie = () => { const r = document.querySelector('input[name=iDate]:checked'); return r && tous.find(d => String(d.id) === r.value); };
   function majBouton() { const d = dateChoisie(); $('iSend').textContent = d && d.places === 0 ? 'M\'inscrire sur la liste d\'attente' : 'Je m\'inscris'; }
-  function majFicheProfil() { $('iLCab').textContent = $('iPro').value === 'etudiant' ? 'Faculté' : 'Cabinet et ville'; $('iCab').placeholder = $('iPro').value === 'etudiant' ? 'Ex. : Montpellier' : 'Ex. : Cabinet du Dr Martin, Montpellier'; }
+  function majFicheProfil() {
+    const etu = $('iPro').value === 'etudiant'; $('iLCab').textContent = etu ? 'Faculté' : 'Votre cabinet'; $('iCab').placeholder = etu ? 'Ex. : Montpellier' : 'Nom du praticien ou du cabinet'; $('iCabL').innerHTML = ''; $('iCabN').innerHTML = '';
+    if (!etu) { if (CAB) cabMontrer(); else if ($('iCab').value.trim()) cabChercher(); }
+  }
+  // ----- Cabinet : le praticien le retrouve (nom et ville seulement), ou le crée. CAB_LIBRE : recherche en panne, on accepte ce qui est tapé -----
+  let CAB = null, CAB_LISTE = [], CAB_LIBRE = false, cabT = 0, cabN = 0;
+  const cabTxt = c => c.sans ? 'Sans cabinet' : [c.nom, c.ville].filter(Boolean).join(', ');
+  function cabTape() { if ($('iPro').value === 'etudiant') return; CAB = null; $('iCabN').innerHTML = ''; clearTimeout(cabT); cabT = setTimeout(cabChercher, 450); }
+  async function cabChercher() {
+    const q = $('iCab').value.trim(), n = ++cabN, l = $('iCabL'); if (CAB) return;
+    if (q.replace(/[^a-zà-ÿ0-9]/gi, '').length < 3) { l.innerHTML = q ? '<small>Tapez au moins 3 lettres.</small>' : ''; return; }
+    l.innerHTML = '<small>Recherche…</small>';
+    let r = null; try { r = await appel({ action: 'cabinet_chercher', q }); } catch (e) {}
+    if (n !== cabN || CAB || $('iCabL') !== l || $('iPro').value === 'etudiant') return;
+    CAB_LIBRE = !r || !r.ok || !Array.isArray(r.cabinets);
+    if (CAB_LIBRE) { l.innerHTML = '<small>Indiquez le nom du cabinet et la ville, séparés par une virgule.</small>'; return; }
+    CAB_LISTE = r.cabinets;
+    l.innerHTML = r.cabinets.map((c, i) => '<button type="button" onclick="cabChoisir(' + i + ')"><b>' + esc(c.nom) + '</b>' + (c.ville ? ', ' + esc(c.ville) : '') + '</button>').join('') +
+      '<small>' + (r.court ? 'Tapez aussi le nom du praticien ou du cabinet.' : r.plus ? 'Il y en a d\'autres : ajoutez la ville pour préciser.' : r.cabinets.length ? 'Choisissez votre cabinet.' : 'Aucun cabinet à ce nom.') + '</small>' +
+      (r.court ? '' : '<button type="button" class="creer" onclick="cabCreer()">+ Mon cabinet n\'est pas dans la liste : le créer</button>') + '<button type="button" class="sans" onclick="cabSans()">Je n\'ai pas de cabinet en ce moment</button>';
+  }
+  function cabChoisir(i) { CAB = CAB_LISTE[i]; cabMontrer(); }
+  function cabSans() { CAB = { sans: true, nom: '', ville: '' }; cabMontrer(); }
+  function cabCreer() { const t = $('iCab').value.trim(); CAB = { nom: '', ville: '', nouveau: { nom: t.charAt(0).toUpperCase() + t.slice(1) } }; cabMontrer(); $('nNom').focus(); }
+  function cabMontrer() {
+    if (CAB.nouveau) {
+      const n = CAB.nouveau, ch = (id, k, l, x) => '<div><label for="' + id + '">' + l + '</label><input id="' + id + '" value="' + esc(n[k] || '') + '" ' + (x || '') + '></div>';
+      $('iCabL').innerHTML = ''; if (n.ville) $('iCab').value = cabTxt(n);
+      $('iCabN').innerHTML = '<div class="cab-n"><b>Créer mon cabinet</b>' + ch('nNom', 'nom', 'Nom du cabinet ou du praticien', 'maxlength="100" placeholder="Ex. : Dr Martin Paul" required') + ch('nAdr', 'adresse', 'Adresse', 'maxlength="200" autocomplete="street-address" required') +
+        '<div class="row">' + ch('nCp', 'cp', 'Code postal', 'inputmode="numeric" maxlength="5" autocomplete="postal-code" required') + ch('nVille', 'ville', 'Ville', 'maxlength="60" autocomplete="address-level2" required') + '</div>' +
+        '<div class="row">' + ch('nTel', 'tel', 'Téléphone du cabinet', 'type="tel" maxlength="20" required') + ch('nMail', 'email', 'E-mail du cabinet (facultatif)', 'type="email" maxlength="120"') + '</div><button type="button" onclick="cabRetour()">Revenir à la recherche</button></div>';
+      return;
+    }
+    $('iCabN').innerHTML = ''; $('iCab').value = cabTxt(CAB); $('iCabL').innerHTML = '<small class="bon">✓ ' + (CAB.sans ? 'C\'est noté.' : 'Cabinet choisi.') + ' Pour changer, effacez et retapez.</small>';
+  }
+  function cabRetour() { CAB = null; $('iCabN').innerHTML = ''; $('iCab').focus(); cabChercher(); }
   async function chargerVisuel(e) {
     if (!image(e.mini)) return;
     let r = VIS[e.cle];
@@ -609,7 +652,17 @@
     if (!e) { err.textContent = 'Choisissez une date.'; return; }
     DATE_LIEN = String(e.id);
     const p = { profil: prof, profils: [prof], prenom: v('iPrenom'), nom: v('iNom'), portable: v('iTel'), email: v('iMail'), insta: '', interets: [], photo: $('iPhoto').checked };
-    if (prof === 'etudiant') Object.assign(p, { fac: v('iCab'), annee: '', quand: '', type: '', dep: '' }); else Object.assign(p, { cabinet: cab[0] || '', ville: cab.slice(1).join(', '), situation: '' });
+    if (prof === 'etudiant') Object.assign(p, { fac: v('iCab'), annee: '', quand: '', type: '', dep: '' }); else {
+      if (CAB && CAB.nouveau) {
+        const n = CAB.nouveau = { nom: v('nNom'), adresse: v('nAdr'), cp: v('nCp'), ville: v('nVille'), tel: v('nTel'), email: v('nMail') };
+        if (n.nom.length < 3) { err.textContent = 'Indiquez le nom de votre cabinet.'; return; }
+        if (!/^\d{5}$/.test(n.cp)) { err.textContent = 'Vérifiez le code postal du cabinet.'; return; }
+        if (n.tel.replace(/\D/g, '').length < 9) { err.textContent = 'Vérifiez le téléphone du cabinet.'; return; }
+        CAB.nom = n.nom; CAB.ville = n.ville;
+      }
+      if (!CAB && !CAB_LIBRE) { err.textContent = 'Cherchez votre cabinet puis choisissez-le dans la liste. S\'il n\'y est pas, créez-le.'; $('iCab').focus(); return; }
+      Object.assign(p, CAB ? { cabinet: CAB.nom, ville: CAB.ville, cabinetNouveau: CAB.nouveau, cabChoisi: !CAB.sans } : { cabinet: cab[0] || '', ville: cab.slice(1).join(', ') }, { situation: '' });
+    }
     if (p.portable.replace(/\D/g, '').length < 9) { err.textContent = 'Indiquez votre numéro de portable.'; return; }
     if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(p.email)) { err.textContent = 'Vérifiez votre adresse e-mail.'; return; }
     if (!$('iAccord').checked) { err.textContent = 'Cochez la case d\'accord pour que nous puissions gérer votre inscription.'; return; }
@@ -620,7 +673,7 @@
     $('fiBas').remove();
     $('ff').innerHTML = '<div class="ok"><div class="big">🎉</div><h3>' + (r.attente ? 'Vous êtes sur la liste d\'attente' : 'C\'est noté, à très bientôt !') + '</h3><p class="sub"><b>' + esc(p.prenom + ' ' + p.nom) + '</b><br>' + esc(e.intitule) + '<br>' + esc(majus(e.date)) + (e.horaires ? ', ' + esc(e.horaires) : '') + '</p>' +
       '<button type="button" class="btn btn-light" id="iAutre">+ Inscrire une autre personne du cabinet</button></div>';
-    $('iAutre').onclick = () => { FICHE_VUE = ''; afficherFiche(); ['iPrenom', 'iNom', 'iTel', 'iMail'].forEach(k => $(k).value = ''); $('iCab').value = [p.cabinet || p.fac, p.ville].filter(Boolean).join(', '); $('iAccord').checked = false; $('iPhoto').checked = false; $('iPrenom').focus(); };
+    $('iAutre').onclick = () => { FICHE_VUE = ''; afficherFiche(); ['iPrenom', 'iNom', 'iTel', 'iMail'].forEach(k => $(k).value = ''); $('iPro').value = prof; majFicheProfil(); if (p.fac) $('iCab').value = p.fac; $('iAccord').checked = false; $('iPhoto').checked = false; $('iPrenom').focus(); };
     $('ff').scrollIntoView({ behavior: 'smooth', block: 'center' }); charger();
   }
 

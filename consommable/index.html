@@ -2263,7 +2263,7 @@ function reduirePhotoBrute(file) {
   function rechercher(v) { RQ = v; clearTimeout(window.__rq); window.__rq = setTimeout(() => { if (RQ.trim().length >= 2) { onglet = 'recherche'; afficher(); } else if (onglet === 'recherche') { onglet = 'taches'; afficher(); } }, 250); }
   // ---------------- Formations (AFGSU, présentations…) : tableau, visuel (photo, flyer) et page d'inscription ----------------
   // Le visuel est rattaché au NOM de la formation : toutes ses dates, et les suivantes, le partagent.
-  let FO_EDIT = '', FO_PASSEES = false, FO_MODELE = null, FO = [], FO_VIS = {}, FO_ORGS = null, FO_SERVEUR = true, FV = null;
+  let FO_EDIT = '', FO_PASSEES = false, FO_MODELE = null, FO = [], FO_VIS = {}, FO_ORGS = null, FO_CABS = 0, FO_SERVEUR = true, FV = null;
   let FO_VUE = 'dates', FI = null, FI_FILTRE = '', FI_NOUV = false, FI_ORGA = '';
   const FO_TITRES = ['AFGSU niveau 1 (initiale)', 'AFGSU niveau 2 (initiale)', 'AFGSU recyclage', 'Soirée de présentation des nouveautés', 'Formation matériel'];
   const FO_LIEU = 'Showroom Alternative Dentaire, 10 rue de la Prade, 34880 Lavérune';
@@ -2284,7 +2284,7 @@ function reduirePhotoBrute(file) {
       '<td><textarea class="fo-desc" rows="3" placeholder="Description, programme, public…">' + esc(f.description || '') + '</textarea></td>' +
       '<td><textarea class="fo-lieu" rows="3" oninput="foApercu()">' + esc(f.titre ? (f.lieu || '') : FO_LIEU) + '</textarea></td>' +
       '<td><input class="fo-places" type="number" min="0" placeholder="places" value="' + esc(f.places || '') + '" style="width:74px">' + '' + '</td></tr>' +
-      '<tr class="fo-edit"><td colspan="6"><div class="g3" style="margin-bottom:10px"><div><label>Formateur, organisme ou fournisseur</label><input class="fo-orga" list="foOrgas" placeholder="Vide si c\'est nous" value="' + esc(f.organisme || '') + '" oninput="foOrgaChange()"></div><div><label>Prix TTC par personne (€)</label><input class="fo-prix" type="number" min="0" step="0.01" value="' + esc(f.prix || '') + '"></div><div><label>Acompte demandé (€)</label><input class="fo-acompte" type="number" min="0" step="0.01" value="' + esc(f.acompte || '') + '"></div></div>' + foHtmlCoord(f.organisme) + '<div id="foVis"></div><div class="toolbar" style="margin:10px 0 0"><button class="btn" id="foOk" onclick="foEnregistrer(this)">✓ Enregistrer</button>' + (id || f.titre ? '<button class="btn-light" onclick="foFermer()">Annuler</button>' : '') + '<span class="meta" id="foEtat"></span></div></td></tr>';
+      '<tr class="fo-edit"><td colspan="6"><div class="g3" style="margin-bottom:10px"><div><label>Formateur, organisme ou fournisseur (jamais montré aux praticiens)</label><input class="fo-orga" list="foOrgas" placeholder="Vide si c\'est nous" value="' + esc(f.organisme || '') + '" oninput="foOrgaChange()"></div><div><label>Prix TTC par personne (€)</label><input class="fo-prix" type="number" min="0" step="0.01" value="' + esc(f.prix || '') + '"></div><div><label>Acompte demandé (€)</label><input class="fo-acompte" type="number" min="0" step="0.01" value="' + esc(f.acompte || '') + '"></div></div><div style="margin-bottom:10px"><label>Documents à fournir et formalités (affichés sur la page d\'inscription)</label><textarea class="fo-docs" rows="2" placeholder="Ex. : pièce d\'identité, attestation AFGSU de moins de 4 ans, dossier FIF-PL avant la formation…">' + esc(f.documents || '') + '</textarea></div>' + foHtmlCoord(f.organisme) + '<div id="foVis"></div><div class="toolbar" style="margin:10px 0 0"><button class="btn" id="foOk" onclick="foEnregistrer(this)">✓ Enregistrer</button>' + (id || f.titre ? '<button class="btn-light" onclick="foFermer()">Annuler</button>' : '') + '<span class="meta" id="foEtat"></span></div></td></tr>';
   }
   // Coordonnées du formateur, de l'organisme ou du fournisseur : une seule fiche par nom, partagée par toutes ses formations
   const foFiche = n => (FO_ORGS || []).find(o => n && foCle(o.nom) === foCle(n)) || {};
@@ -2309,6 +2309,7 @@ function reduirePhotoBrute(file) {
     let r; try { r = await api('form_liste'); } catch (e) { r = { ok: false, message: 'Connexion impossible.' }; }
     if (onglet !== 'formations') return;
     if (!r || !r.ok) { main.innerHTML = '<h2>Formations</h2><div class="vide">' + esc((r && r.message) || 'Erreur') + '</div>'; return; }
+    FO_CABS = r.cabinets || 0; if (!FO_CABS && FO_VUE === 'cabs') FO_VUE = 'dates';
     const auj = foAuj(), ongl = foOnglets(Array.isArray(r.visuels));
     FO = r.formations || []; FO_SERVEUR = Array.isArray(r.visuels); FO_VIS = {}; (r.visuels || []).forEach(v => { FO_VIS[foCle(v.titre)] = v; }); FO_ORGS = Array.isArray(r.organismes) ? r.organismes : null;
     if (FO_SERVEUR && FO_VUE !== 'dates') { await foVueSuivi(main, ongl); return; }
@@ -2367,6 +2368,7 @@ function reduirePhotoBrute(file) {
       '<label class="ch"><input type="radio" name="foMode" ' + (FV.mode === 'ad' ? 'checked' : '') + ' onchange="FV.mode=\'ad\';FV.actif=true;FV.modif=true;foPanneau()"> Créer le visuel Alternative Dentaire (titre et dates écrits tout seuls)</label>' +
       '<label class="ch"><input type="radio" name="foMode" ' + (FV.mode === 'doc' ? 'checked' : '') + (FV.docs.length ? '' : ' disabled') + ' onchange="FV.mode=\'doc\';FV.actif=true;FV.modif=true;foPanneau()"> Afficher mon document tel quel</label>' +
       (FV.mode === 'doc' ? '<div class="meta" style="margin-top:6px">⚠ Les dates imprimées sur ton document ne changent pas toutes seules.</div>' : '') +
+      (FV.docs.length ? '<div class="meta" style="margin-top:6px">⚠ Les praticiens voient ce fichier : vérifiez qu\'il ne montre ni le nom ni le logo du fournisseur.</div>' : '') +
       '<div class="err" id="foVErr">' + esc(FV.erreur || '') + '</div></div><div class="ap" id="foAp">' + (FV.attente ? '<div class="meta">Chargement du visuel…</div>' : '') + '</div></div>';
     if (!FV.attente) foApercu(true);
   }
@@ -2407,10 +2409,14 @@ function reduirePhotoBrute(file) {
     }
     d.destroy(); return out;
   }
+  // Texte du PDF : sert à prévenir si le nom du fournisseur y figure
+  async function foPdfTexte(b64) {
+    try { const d = await (await foPdfLib()).getDocument({ data: Uint8Array.from(atob(b64), c => c.charCodeAt(0)), isEvalSupported: false }).promise; let t = ''; for (let n = 1; n <= Math.min(d.numPages, 6); n++) t += ' ' + (await (await d.getPage(n)).getTextContent()).items.map(i => i.str).join(' '); d.destroy(); return t; } catch (e) { return ''; }
+  }
   async function foFichier(fichiers) {
     const fs = [...fichiers], v = FV; if (!fs.length || !v) return;
     const dire = (t, ko) => { const e = document.getElementById('foVErr'); if (e) { e.textContent = t; e.style.color = ko ? '' : 'var(--muted)'; } };
-    const docs = []; let original = null; saisie = true;
+    const docs = []; let original = null, texte = ''; saisie = true;
     try {
       for (const f of fs) {
         if (f.size > 20e6) throw new Error('« ' + f.name + ' » est trop lourd (20 Mo maximum).');
@@ -2419,7 +2425,7 @@ function reduirePhotoBrute(file) {
         if (pdf || bureau) {
           let b64 = await foB64(f);
           if (bureau) { dire('Conversion de « ' + f.name + ' »…'); const r = await api('form_convertir', { nom: f.name, mime: f.type, base64: b64 }); if (!r || !r.ok) throw new Error((r && r.message) || 'Conversion impossible.'); b64 = r.base64; }
-          docs.push(...await foPdfPages(b64)); if (!original) original = { nom: f.name, base64: b64 };
+          docs.push(...await foPdfPages(b64)); texte += ' ' + await foPdfTexte(b64); if (!original) original = { nom: f.name, base64: b64 };
         } else {
           let img, url = URL.createObjectURL(f);
           try { img = await foImage(url); }
@@ -2430,7 +2436,7 @@ function reduirePhotoBrute(file) {
     } catch (e) { dire(e.message || 'Fichier illisible.', true); return; }
     if (FV !== v) return;
     // Un PDF est en général un flyer déjà prêt ; une photo sert de fond au visuel
-    Object.assign(v, { docs: docs.slice(0, 6), original, mode: original ? 'doc' : 'ad', actif: true, modif: true, erreur: '' }); foPanneau();
+    Object.assign(v, { docs: docs.slice(0, 6), original, texte, mode: original ? 'doc' : 'ad', actif: true, modif: true, erreur: '' }); foPanneau();
   }
   // ----- Visuel Alternative Dentaire (1080 × 1350, prêt pour Instagram) -----
   const foJourLong = s => { const p = s.split('-'), t = new Date(+p[0], +p[1] - 1, +p[2]).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }); return t.charAt(0).toUpperCase() + t.slice(1); };
@@ -2471,7 +2477,7 @@ function reduirePhotoBrute(file) {
     const pages = await foPages(v, titre, dates); if (!pages.length) return { ok: true };
     const i = await foImage(pages[0]); let q = .72, mini; do { mini = foJpeg(i, 600, 400, q); q -= .08; } while (mini.length > 45000 && q > .2);
     return api('form_visuel_enregistrer', { titre, mode: v.mode, dates: foSignature(dates), mini, pages, source: v.mode === 'ad' && !v.original ? v.docs[0] || '' : '',
-      pdf: !v.original ? '' : v.original.garde ? 'garder' : v.original.base64, nom: v.original ? v.original.nom : '' });
+      pdf: !v.original ? '' : v.original.garde ? 'garder' : v.original.base64, nom: v.original ? foCle(titre) + '.pdf' : '' });
   }
   async function foEnregistrer(b) {
     const id = document.querySelector('.fo-edit').dataset.id || '', L = foSaisie(), etat = document.getElementById('foEtat'), v = FV;
@@ -2479,7 +2485,10 @@ function reduirePhotoBrute(file) {
     if (!L[0].titre) { alert('Indiquez le nom de la formation.'); return; }
     if (L.some(d => d.fin && d.fin < d.date)) { alert('La date de fin est avant la date de début.'); return; }
     if (new Set(L.map(d => d.date)).size < L.length) { alert('La même date est indiquée deux fois.'); return; }
-    const commun = { description: foVal('fo-desc'), places: foVal('fo-places'), prix: foVal('fo-prix'), acompte: foVal('fo-acompte'), organisme: foVal('fo-orga') }, titre = L[0].titre, dates = foDatesVisuel();
+    const commun = { description: foVal('fo-desc'), places: foVal('fo-places'), prix: foVal('fo-prix'), acompte: foVal('fo-acompte'), organisme: foVal('fo-orga'), documents: foVal('fo-docs') }, titre = L[0].titre, dates = foDatesVisuel();
+    // Le nom du fournisseur ne doit apparaître nulle part côté praticien
+    const four = foCle(commun.organisme), vu = !four ? [] : [['le nom de la formation', titre], ['la description', commun.description], ['le lieu', L[0].lieu], ['les documents et formalités', commun.documents], ['le fichier joint', (v && v.texte) || '']].filter(x => ('-' + foCle(x[1]) + '-').includes('-' + four + '-')).map(x => x[0]);
+    if (vu.length && !confirm('Les praticiens verront le nom « ' + commun.organisme + ' » dans ' + vu.join(', ') + '.\nEnregistrer quand même ?')) return;
     b.disabled = true; saisie = true;
     let r = { ok: true }, faites = 0;
     // La fiche d'abord : dès la première inscription, l'e-mail part à la bonne adresse
@@ -2538,7 +2547,7 @@ function reduirePhotoBrute(file) {
     b.disabled = false; b.textContent = t;
   }
   // ----- Suivi : inscrits (qui, comment, règlements) et organismes -----
-  const foOnglets = ok => ok ? '<div class="chips" style="margin:6px 0 12px">' + [['dates', '📅 Dates et visuels'], ['inscrits', '👥 Inscrits et règlements'], ['orga', '🏢 Organismes']].map(o => '<button class="' + (FO_VUE === o[0] ? 'btn' : 'btn-light') + '" onclick="FO_VUE=\'' + o[0] + '\';FI_FILTRE=\'\';FI_NOUV=false;vueFormations()">' + o[1] + '</button>').join('') + '<button class="btn-light" onclick="perime();vueFormations()">↻ Actualiser</button></div>' : '';
+  const foOnglets = ok => ok ? '<div class="chips" style="margin:6px 0 12px">' + [['dates', '📅 Dates et visuels'], ['inscrits', '👥 Inscrits et règlements'], ['orga', '🏢 Organismes']].concat(FO_CABS ? [['cabs', '🏥 Nouveaux cabinets (' + FO_CABS + ')']] : []).map(o => '<button class="' + (FO_VUE === o[0] ? 'btn' : 'btn-light') + '" onclick="FO_VUE=\'' + o[0] + '\';FI_FILTRE=\'\';FI_NOUV=false;vueFormations()">' + o[1] + '</button>').join('') + '<button class="btn-light" onclick="perime();vueFormations()">↻ Actualiser</button></div>' : '';
   const foEuros = n => (Math.round(n * 100) / 100).toLocaleString('fr-FR', { minimumFractionDigits: n % 1 ? 2 : 0 }) + ' €';
   const foReste = p => p.attente || p.regle ? 0 : Math.max(0, (Number(p.prix) || 0) - (p.acompteRecu ? Number(p.acompte) || 0 : 0));
   function foBilan(l) {
@@ -2549,7 +2558,7 @@ function reduirePhotoBrute(file) {
     let r; try { r = await api('form_suivi'); } catch (e) { r = null; }
     if (onglet !== 'formations' || FO_VUE === 'dates') return;
     if (!r || !r.ok) { main.innerHTML = '<h2>Formations</h2>' + ongl + '<div class="vide">' + esc((r && r.message) || 'Connexion impossible.') + '</div>'; return; }
-    FI = r; main.innerHTML = '<h2>Formations</h2>' + ongl + (FO_VUE === 'orga' ? foHtmlOrga() : foHtmlInscrits()) +
+    FI = r; main.innerHTML = '<h2>Formations</h2>' + ongl + (FO_VUE === 'orga' ? foHtmlOrga() : FO_VUE === 'cabs' ? foHtmlCabs() : foHtmlInscrits()) +
       '<style>.fi-t td{vertical-align:middle}.fi-t td input[type=checkbox]{width:20px;height:20px;accent-color:var(--navy);cursor:pointer}.fi-t .c{text-align:center}.fi-t .c small{display:block;color:var(--muted)}.fi-msg{border-radius:10px;padding:8px 11px;margin:6px 0;background:#EAF0FA;max-width:80%;white-space:pre-wrap}.fi-msg.eux{background:#FFF4DC;margin-left:auto}.fi-msg small{display:block;color:var(--muted)}</style>';
   }
   function foHtmlInscrits() {
@@ -2606,6 +2615,24 @@ function reduirePhotoBrute(file) {
     };
     return '<p class="sub">Chaque inscription part toute seule à l\'organisme indiqué sur la formation, avec la liste à jour et les règlements. Sur sa page, il voit ses inscrits et coche ce qui est confirmé ou payé.</p>' + noms.map(fiche).join('') +
       '<div class="card"><b style="color:var(--navy)">+ Nouveau formateur, organisme ou fournisseur</b><div class="g3" style="margin-bottom:8px"><div><label>Nom</label><input class="oN"></div></div>' + foChampsOrga({}) + '<button class="btn" style="margin-top:10px" onclick="foOrgaEnr(this)">Ajouter</button></div>';
+  }
+  // ----- Cabinets créés par les praticiens en s'inscrivant : vérifiés ici, puis envoyés dans Extrabat -----
+  function foHtmlCabs() {
+    const ch = (c, k, l) => '<div><label>' + l + '</label><input data-k="' + k + '" value="' + esc(c[k] || '') + '"></div>';
+    return '<p class="sub">Ces cabinets ont été créés par des praticiens en s\'inscrivant. Vérifiez, puis « Créer dans Extrabat » : la fiche est faite dans MATÉRIEL et CONSOMMABLE, et le cabinet rejoint votre liste. Les doublons sont recherchés avant.</p>' + ((FI.cabinets || []).map(c =>
+      '<div class="card" data-c="' + esc(c.id) + '"><b style="color:var(--navy);font-size:15.5px">🏥 ' + esc(c.nom) + '</b><div class="meta">Demandé par ' + esc(c.par) + ' le ' + esc(c.le) + (c.materiel ? ' · Fiche MATÉRIEL n° ' + esc(c.materiel) + ' faite, il reste CONSOMMABLE' : '') + '</div>' +
+      (c.proches.length ? '<div class="fi-msg eux" style="margin:8px 0;max-width:none"><b>Déjà dans votre liste ?</b><br>' + c.proches.map(x => '<button class="btn-light" style="margin:5px 5px 0 0" onclick="foCab(this,{cabinet:\'' + esc(x.id) + '\'})">C\'est ' + esc([x.nom, x.ville].filter(Boolean).join(', ')) + '</button>').join('') + '</div>' : '') +
+      '<div class="g3" style="margin-top:8px">' + ch(c, 'nom', 'Nom du cabinet') + ch(c, 'tel', 'Téléphone') + ch(c, 'email', 'E-mail') + '</div><div class="g3" style="margin-top:8px">' + ch(c, 'adresse', 'Adresse') + ch(c, 'cp', 'Code postal') + ch(c, 'ville', 'Ville') + '</div>' +
+      '<div class="toolbar" style="margin-top:10px"><button class="btn" onclick="foCab(this,{})">' + (c.materiel ? '✓ Finir la création' : '✓ Créer dans Extrabat') + '</button><button class="btn-light" onclick="if(confirm(\'Retirer cette demande ? Rien ne sera créé.\'))foCab(this,{ignorer:true})">Retirer</button></div><div class="foCabR"></div></div>').join('') || '<div class="vide">Aucun cabinet à valider.</div>');
+  }
+  async function foCab(b, q) {
+    const c = b.closest('[data-c]'), z = c.querySelector('.foCabR'), v = {}, bt = [...c.querySelectorAll('button')]; c.querySelectorAll('[data-k]').forEach(i => { v[i.dataset.k] = i.value.trim(); });
+    bt.forEach(x => { x.disabled = true; }); z.innerHTML = '<p class="meta">Vérification dans Extrabat, puis création…</p>';
+    let r; try { r = await api('form_cabinet', Object.assign({ id: c.dataset.c }, v, q)); } catch (e) { r = null; }
+    if (r && r.ok) { c.innerHTML = '<b style="color:var(--ok)">✓ ' + esc(v.nom) + '</b><div class="meta">' + esc(r.message) + '</div>'; if (FO_CABS) FO_CABS--; perime(); return; }
+    bt.forEach(x => { x.disabled = false; });
+    z.innerHTML = '<p class="err">' + esc((r && r.message) || 'Connexion coupée. Actualisez avant de réessayer.') + '</p>' + ((r && r.doublons) || []).map(d => '<div class="card" style="margin:6px 0"><b>' + esc(d.nom) + '</b> <span class="meta">n° ' + esc(d.id) + (d.adresse ? ' · ' + esc(d.adresse) : '') + ' · ' + esc(d.criteres) + '</span><br><button class="btn-light" style="margin-top:6px" onclick="foCab(this,{extrabat:\'' + esc(d.id) + '\'})">C\'est lui : relier</button></div>').join('') +
+      (r && r.doublons ? '<button class="btn-light" onclick="if(confirm(\'Créer une nouvelle fiche alors que celles-ci se ressemblent ?\'))foCab(this,{nouveau:true})">Aucun de ceux-là : créer une nouvelle fiche</button>' : '');
   }
   async function foOrgaEnr(b) {
     const c = b.closest('.card'), nom = c.dataset.o || c.querySelector('.oN').value.trim(); if (!nom) { alert('Indiquez le nom de l\'organisme.'); return; }
