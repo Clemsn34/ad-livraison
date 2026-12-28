@@ -136,7 +136,7 @@
   const LECT_OPS = { souscr: ['souscriptions'], clients: ['clients'], installs: ['chantiers'], prets: ['prets'], atelier: ['atelier'], revs: ['revisions', 'ctr_liste'], financement: ['proj_catalogue'], conso: ['conso'], demandes: ['demandes', 'projets', 'resultats'], docs: ['docs_societe'], devis: ['devis_init'], conges: ['conges'], formations: ['form_liste'], instr: ['instr_liste'], pieces: ['piece_liste'], publier: ['publications'], prospects: ['prospects'] };
   const LECT = { factures: 1 }; Object.keys(LECT_OPS).forEach(k => LECT_OPS[k].forEach(o => { LECT[o] = 1; }));
   // Appels qui ne modifient rien : ils ne périment pas la mémoire
-  const SANS_EFFET = /^(init|login|form_liste|rch_prep|pret_photo_ouvrir|cab_docs|client_dossiers|fiche_client|parc_cabinet|doc_recherche|doc_dossier|resultats|projets|postes|doublons|devis_liste|exb_fiche|modele_textes|modele_apercu|doc_fichier|cab_doc_ouvrir|doc_ouvrir|facture_pdf|factures_envoyees|traduire|tache_infos|install_exb_chercher|tache_photo_ouvrir|notif_etat|install_exb_etat|souscriptions|sous_test_pdf|cabInfo|accesLire|parcRenouveler)$/;
+  const SANS_EFFET = /^(init|login|form_liste|form_visuel|form_inscrits|form_convertir|rch_prep|pret_photo_ouvrir|cab_docs|client_dossiers|fiche_client|parc_cabinet|doc_recherche|doc_dossier|resultats|projets|postes|doublons|devis_liste|exb_fiche|modele_textes|modele_apercu|doc_fichier|cab_doc_ouvrir|doc_ouvrir|facture_pdf|factures_envoyees|traduire|tache_infos|install_exb_chercher|tache_photo_ouvrir|notif_etat|install_exb_etat|souscriptions|sous_test_pdf|cabInfo|accesLire|parcRenouveler)$/;
   const MEM = {}, EN_COURS = {}, ATTENTE = {}; let GEN = 0, saisie = false, TABS = [];
   const cleMem = op => cleCache() + '|' + op;
   const bdd = new Promise(res => { try { const q = indexedDB.open('agence_lect', 1); q.onupgradeneeded = () => q.result.createObjectStore('l'); q.onsuccess = () => res(q.result); q.onerror = () => res(null); q.onblocked = () => res(null); } catch (e) { res(null); } });
@@ -2261,53 +2261,264 @@ function reduirePhotoBrute(file) {
     ['cab', '👥 Cabinets', ['clients', 'installs']], ['com', '💶 Commercial', ['prospects', 'souscr', 'devis', 'financement', 'formations']], ['conso', '📦 Consommables', ['conso']], ['docs', '📁 Documents', ['docs', 'publier', 'aide']]];
   let RQ = '';
   function rechercher(v) { RQ = v; clearTimeout(window.__rq); window.__rq = setTimeout(() => { if (RQ.trim().length >= 2) { onglet = 'recherche'; afficher(); } else if (onglet === 'recherche') { onglet = 'taches'; afficher(); } }, 250); }
-  // ---------------- Formations (AFGSU, présentations…) : petit tableau facile à remplir ----------------
-  let FO_EDIT = '', FO_PASSEES = false;
+  // ---------------- Formations (AFGSU, présentations…) : tableau, visuel (photo, flyer) et page d'inscription ----------------
+  // Le visuel est rattaché au NOM de la formation : toutes ses dates, et les suivantes, le partagent.
+  let FO_EDIT = '', FO_PASSEES = false, FO_MODELE = null, FO = [], FO_VIS = {}, FO_SERVEUR = true, FO_INSCRITS = {}, FV = null;
   const FO_TITRES = ['AFGSU niveau 1 (initiale)', 'AFGSU niveau 2 (initiale)', 'AFGSU recyclage', 'Soirée de présentation des nouveautés', 'Formation matériel'];
   const FO_LIEU = 'Showroom Alternative Dentaire, 10 rue de la Prade, 34880 Lavérune';
+  const FO_PAGE = 'https://clemsn34.github.io/ad-livraison/inscription/?f=';
   const foDate = s => { if (!s) return ''; const p = String(s).split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : s; };
+  const foAuj = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  // Même calcul que cleTitre dans inscription/index.html et foCle_ sur le serveur
+  const foCle = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  const foAvenir = cle => FO.filter(f => foCle(f.titre) === cle && (f.fin || f.date) >= foAuj()).sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  const foSignature = l => l.map(f => [f.date, f.fin || '', f.heure || '', f.lieu || '', f.titre].join('|')).join(' ; ');
+  const foImg = s => /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(String(s || '')) ? s : '';
+  const foLigneDate = (d, f) => '<div class="fo-jour"><input type="date" class="fo-date" value="' + esc(d || '') + '" oninput="foApercu()"><small>au (si plusieurs jours)</small><input type="date" class="fo-fin" value="' + esc(f || '') + '" title="Dernier jour, si la formation dure plusieurs jours" oninput="foApercu()"></div>';
   function foLigneEdit(f) {
     f = f || {}; const id = f.id || '';
-    return '<tr class="fo-edit" data-id="' + esc(id) + '"><td><input type="date" class="fo-date" value="' + esc(f.date || '') + '"><br><input type="date" class="fo-fin" value="' + esc(f.fin || '') + '" title="Fin (si plusieurs jours)"></td>' +
-      '<td><input class="fo-heure" placeholder="9h-17h" value="' + esc(f.heure || '') + '" style="width:80px"></td>' +
-      '<td><input class="fo-titre" list="foTitres" placeholder="Formation" value="' + esc(f.titre || '') + '"></td>' +
-      '<td><textarea class="fo-desc" rows="2" placeholder="Description, programme, public…">' + esc(f.description || '') + '</textarea></td>' +
-      '<td><input class="fo-lieu" value="' + esc(id ? (f.lieu || '') : FO_LIEU) + '"></td>' +
-      '<td><input class="fo-places" type="number" min="0" value="' + esc(f.places || '') + '" style="width:60px"><br><input class="fo-inscrits" type="number" min="0" placeholder="inscrits" value="' + esc(f.inscrits || '') + '" style="width:60px"></td>' +
-      '<td style="white-space:nowrap"><button class="btn" onclick="foEnregistrer(this)">✓ Enregistrer</button>' + (id ? ' <button class="btn-light" onclick="FO_EDIT=\'\';vueFormations()">Annuler</button>' : '') + '</td></tr>';
+    return '<tr class="fo-edit" data-id="' + esc(id) + '"><td>' + foLigneDate(f.date, f.fin) + (id ? '' : '<button type="button" class="btn-light fo-pt" onclick="this.insertAdjacentHTML(\'beforebegin\',foLigneDate())">+ Autre date</button>') + '</td>' +
+      '<td><input class="fo-heure" placeholder="9h-17h" value="' + esc(f.heure || '') + '" style="width:80px" oninput="foApercu()"></td>' +
+      '<td><input class="fo-titre" list="foTitres" placeholder="Formation" value="' + esc(f.titre || '') + '" oninput="foApercu()" onchange="foTitreChange()"></td>' +
+      '<td><textarea class="fo-desc" rows="3" placeholder="Description, programme, public…">' + esc(f.description || '') + '</textarea></td>' +
+      '<td><textarea class="fo-lieu" rows="3" oninput="foApercu()">' + esc(f.titre ? (f.lieu || '') : FO_LIEU) + '</textarea></td>' +
+      '<td><input class="fo-places" type="number" min="0" placeholder="places" value="' + esc(f.places || '') + '" style="width:74px">' + (id ? '<br><input class="fo-inscrits" type="number" min="0" placeholder="inscrits" title="Inscrits" value="' + esc(f.inscrits || '') + '" style="width:74px;margin-top:3px">' : '') + '</td></tr>' +
+      '<tr class="fo-edit"><td colspan="6"><div id="foVis"></div><div class="toolbar" style="margin:10px 0 0"><button class="btn" id="foOk" onclick="foEnregistrer(this)">✓ Enregistrer</button>' + (id || f.titre ? '<button class="btn-light" onclick="foFermer()">Annuler</button>' : '') + '<span class="meta" id="foEtat"></span></div></td></tr>';
   }
+  function foFermer() { FO_EDIT = ''; FO_MODELE = null; FV = null; saisie = false; vueFormations(); }
+  function foModifier(id) { FO_EDIT = id; FO_MODELE = null; FV = null; vueFormations(); }
+  // « Autres dates » : tout est repris, il ne reste que les dates à choisir ; le visuel est refait avec les nouvelles dates
+  function foRefaireDates(id) { const f = FO.find(x => x.id === id); FO_EDIT = ''; FV = null; FO_MODELE = Object.assign({}, f, { id: '', date: '', fin: '', inscrits: '' }); vueFormations().then(() => { const l = document.querySelector('.fo-edit'); if (l) { l.scrollIntoView({ behavior: 'smooth', block: 'center' }); l.querySelector('.fo-date').focus(); } }); }
   async function vueFormations() {
     const main = document.getElementById('main');
     let r; try { r = await api('form_liste'); } catch (e) { r = { ok: false, message: 'Connexion impossible.' }; }
+    if (onglet !== 'formations') return;
     if (!r || !r.ok) { main.innerHTML = '<h2>Formations</h2><div class="vide">' + esc((r && r.message) || 'Erreur') + '</div>'; return; }
-    const auj = new Date().toISOString().slice(0, 10);
-    const L = (r.formations || []).slice().sort((a, b) => String(a.date).localeCompare(String(b.date)));
+    const auj = foAuj();
+    FO = r.formations || []; FO_SERVEUR = Array.isArray(r.visuels); FO_VIS = {}; (r.visuels || []).forEach(v => { FO_VIS[foCle(v.titre)] = v; });
+    const L = FO.slice().sort((a, b) => String(a.date).localeCompare(String(b.date)));
     const avenir = L.filter(f => (f.fin || f.date) >= auj), passees = L.filter(f => (f.fin || f.date) < auj).reverse();
-    const ligne = f => FO_EDIT === f.id ? foLigneEdit(f) : '<tr><td><b>' + esc(foDate(f.date)) + '</b>' + (f.fin && f.fin !== f.date ? '<br><small>au ' + esc(foDate(f.fin)) + '</small>' : '') + '</td><td>' + esc(f.heure || '') + '</td><td><b style="color:var(--navy)">' + esc(f.titre || '') + '</b></td><td style="white-space:pre-wrap">' + esc(f.description || '') + '</td><td><small>' + esc(f.lieu || '') + '</small></td><td>' + (f.places ? esc((f.inscrits || 0) + ' / ' + f.places) : esc(f.inscrits || '')) + '</td>' +
-      '<td style="white-space:nowrap"><button class="btn-light" title="Modifier" onclick="FO_EDIT=\'' + esc(f.id) + '\';vueFormations()">✎</button> <button class="btn-light" title="Supprimer" onclick="foSupprimer(\'' + esc(f.id) + '\')">🗑</button></td></tr>';
-    const tete = '<tr><th>Date</th><th>Horaires</th><th>Formation</th><th>Description</th><th>Lieu</th><th>Places</th><th></th></tr>';
-    main.innerHTML = '<h2>Formations</h2><p class="sub">Dates et description des formations (AFGSU initiale et recyclage, soirées…). Remplissez la première ligne puis « Enregistrer ».</p>' +
-      '<datalist id="foTitres">' + FO_TITRES.map(t => '<option value="' + esc(t) + '">').join('') + '</datalist>' +
-      '<div class="card" style="overflow-x:auto"><table class="fo-tab">' + tete + (FO_EDIT ? '' : foLigneEdit(null)) + (avenir.length ? avenir.map(ligne).join('') : '<tr><td colspan="7" class="vide">Aucune formation à venir.</td></tr>') + '</table></div>' +
-      (passees.length ? '<p><button class="btn-light" onclick="FO_PASSEES=!FO_PASSEES;vueFormations()">' + (FO_PASSEES ? '▾' : '▸') + ' Formations passées (' + passees.length + ')</button></p>' + (FO_PASSEES ? '<div class="card" style="overflow-x:auto;opacity:.75"><table class="fo-tab">' + tete + passees.map(ligne).join('') + '</table></div>' : '') : '') +
-      '<style>.fo-tab{width:100%;border-collapse:collapse;font-size:13.5px}.fo-tab th{background:#EEF2F8;color:var(--navy);text-align:left;padding:6px 8px;font-size:12.5px}.fo-tab td{padding:6px 8px;border-top:1px solid var(--line);vertical-align:top}.fo-tab input,.fo-tab textarea{font:inherit;border:1.5px solid var(--line);border-radius:8px;padding:5px 7px;width:100%;box-sizing:border-box}.fo-tab input[type=date]{min-width:130px;margin-bottom:3px}.fo-edit td{background:#FFFBEF}</style>';
+    const ligne = f => {
+      if (FO_EDIT === f.id) return foLigneEdit(f);
+      const v = FO_VIS[foCle(f.titre)], id = esc(f.id), passee = (f.fin || f.date) < auj;
+      return '<tr><td><b>' + esc(foDate(f.date)) + '</b>' + (f.fin && f.fin !== f.date ? '<br><small>au ' + esc(foDate(f.fin)) + '</small>' : '') + '</td><td>' + esc(f.heure || '') + '</td><td>' + (v && foImg(v.mini) ? '<img class="fo-mini" src="' + foImg(v.mini) + '" alt="">' : '') + '<b style="color:var(--navy)">' + esc(f.titre || '') + '</b></td><td style="white-space:pre-wrap">' + esc(f.description || '') + '</td><td><small>' + esc(f.lieu || '') + '</small></td><td>' + (f.places ? esc((f.inscrits || 0) + ' / ' + f.places) : esc(f.inscrits || '')) + '</td></tr>' +
+        '<tr class="fo-act"><td colspan="6"><button class="btn-light" onclick="foModifier(\'' + id + '\')">✎ Modifier</button><button class="btn-light" onclick="foRefaireDates(\'' + id + '\')">📅 Autres dates</button>' +
+        (FO_SERVEUR ? '<button class="btn-light" onclick="foInscrits(\'' + id + '\')">👥 Inscrits</button>' + (passee ? '' : '<a class="btn-light" target="_blank" rel="noopener" href="' + FO_PAGE + encodeURIComponent(foCle(f.titre)) + '">👁 Page d\'inscription</a><button class="btn-light" onclick="foCopier(this,\'' + id + '\')">🔗 Copier le lien</button>') + (v ? '<button class="btn-light" onclick="foTelecharger(this,\'' + id + '\')">⬇ Visuel</button>' : '') : '') +
+        '<button class="btn-light" onclick="foSupprimer(\'' + id + '\')">🗑 Supprimer</button>' + foListeInscrits(f.id) + '</td></tr>';
+    };
+    const tete = '<tr><th>Date</th><th>Horaires</th><th>Formation</th><th>Description</th><th>Lieu</th><th>Places</th></tr>';
+    main.innerHTML = '<h2>Formations</h2><p class="sub">Remplissez la première ligne, ajoutez une photo ou le flyer, puis « Enregistrer ». Chaque formation a sa page d\'inscription, avec toutes ses dates à venir.</p>' +
+      '<datalist id="foTitres">' + [...new Set(FO.map(f => f.titre).concat(FO_TITRES))].filter(Boolean).map(t => '<option value="' + esc(t) + '">').join('') + '</datalist>' +
+      '<div class="card" style="overflow-x:auto"><table class="fo-tab">' + tete + (FO_EDIT ? '' : foLigneEdit(FO_MODELE)) + (avenir.length ? avenir.map(ligne).join('') : '<tr><td colspan="6" class="vide">Aucune formation à venir.</td></tr>') + '</table></div>' +
+      (passees.length ? '<p><button class="btn-light" onclick="FO_PASSEES=!FO_PASSEES;vueFormations()">' + (FO_PASSEES ? '▾' : '▸') + ' Formations passées (' + passees.length + ')</button></p>' + (FO_PASSEES ? '<div class="card" style="overflow-x:auto"><table class="fo-tab">' + tete + passees.map(ligne).join('') + '</table></div>' : '') : '') +
+      '<style>.fo-tab{width:100%;border-collapse:collapse;font-size:13.5px}.fo-tab th{background:#EEF2F8;color:var(--navy);text-align:left;padding:6px 8px;font-size:12.5px}.fo-tab td{padding:6px 8px;border-top:1px solid var(--line);vertical-align:top}.fo-tab input,.fo-tab textarea{font:inherit;border:1.5px solid var(--line);border-radius:8px;padding:5px 7px;width:100%;box-sizing:border-box}.fo-tab input[type=date]{min-width:130px;margin-bottom:3px}.fo-edit td{background:#FFFBEF}.fo-edit+.fo-edit td{border-top:0}' +
+      '.fo-jour+.fo-jour{border-top:1px dashed var(--line);padding-top:4px}.fo-jour small{color:var(--muted)}.fo-pt{padding:4px 9px;font-size:12.5px}.fo-act td{border-top:0;padding-top:0}.fo-act .btn-light{display:inline-block;padding:4px 9px;font-size:12.5px;margin:0 5px 5px 0;text-decoration:none}.fo-mini{display:block;width:120px;height:80px;object-fit:cover;border-radius:8px;margin-bottom:5px}' +
+      '.fo-v{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start;border:2px dashed var(--line);border-radius:12px;background:#fff;padding:12px}.fo-v.sur{border-color:var(--gold);background:#FFF8E8}.fo-v>div:first-child{flex:1 1 300px}.fo-v .ap{display:flex;gap:8px;flex-wrap:wrap}.fo-v .ap img{height:230px;border-radius:8px;border:1px solid var(--line)}.fo-v .ap img+img{height:110px}.fo-v .ch{display:flex;gap:8px;align-items:center;font-weight:600;font-size:13.5px;color:var(--text);margin:8px 0 0;cursor:pointer}.fo-v .ch input{width:18px;height:18px}</style>';
+    if (!FV) foTitreChange(); else foPanneau();
+    foRafraichirVisuels();
+  }
+  const foVal = c => ((document.querySelector('.fo-edit .' + c) || {}).value || '').trim();
+  function foSaisie() {
+    return [...document.querySelectorAll('.fo-jour')].map(j => ({ date: j.querySelector('.fo-date').value, fin: j.querySelector('.fo-fin').value })).filter(d => d.date)
+      .map(d => Object.assign(d, { heure: foVal('fo-heure'), titre: foVal('fo-titre'), lieu: foVal('fo-lieu') }));
+  }
+  // Dates à écrire sur le visuel : celles déjà enregistrées + celles en cours de saisie
+  function foDatesVisuel() {
+    const id = (document.querySelector('.fo-edit') || { dataset: {} }).dataset.id, cle = foCle(foVal('fo-titre'));
+    return foAvenir(cle).filter(f => f.id !== id).concat(foSaisie()).sort((a, b) => a.date.localeCompare(b.date));
+  }
+  // ----- Panneau « photo ou document » -----
+  function foTitreChange() {
+    if (!document.getElementById('foVis')) return;
+    const cle = foCle(foVal('fo-titre')), v = FO_VIS[cle];
+    if (FV && FV.modif) { foPanneau(); return; }
+    FV = { cle, docs: [], original: null, mode: 'ad', actif: !!v, modif: false, attente: null };
+    if (v) { const moi = FV; moi.attente = foCharger(v.titre).then(x => { Object.assign(moi, x); }).catch(() => { moi.erreur = 'Le visuel actuel n\'a pas pu être chargé.'; }).then(() => { moi.attente = null; if (FV === moi) foPanneau(); }); }
+    foPanneau();
+  }
+  async function foCharger(titre) {
+    const r = await api('form_visuel', { titre }); if (!r || !r.ok) throw new Error((r && r.message) || 'Visuel illisible');
+    const pages = (r.pages || []).filter(foImg);
+    return { mode: r.mode === 'ad' ? 'ad' : 'doc', actif: true, original: r.pdf ? { garde: true, nom: r.nom || '' } : null, docs: r.mode === 'ad' ? (r.pdf ? pages.slice(1) : foImg(r.source) ? [r.source] : []) : pages, pages };
+  }
+  function foPanneau() {
+    const el = document.getElementById('foVis'); if (!el || !FV) return;
+    if (!FO_SERVEUR) { el.innerHTML = '<div class="vide">Photo et flyer : disponibles dès que le serveur sera à jour.</div>'; return; }
+    el.innerHTML = '<div class="fo-v" ondragover="event.preventDefault();this.classList.add(\'sur\')" ondragleave="this.classList.remove(\'sur\')" ondrop="event.preventDefault();this.classList.remove(\'sur\');foFichier(event.dataTransfer.files)"><div>' +
+      '<b style="color:var(--navy)">📎 Photo, flyer ou document</b><div class="meta">Photo, PDF, Word, PowerPoint… Choisissez le fichier ou glissez-le ici.</div>' +
+      '<label class="btn-light" style="display:inline-block;margin:8px 6px 0 0;cursor:pointer">' + (FV.docs.length ? 'Changer le fichier' : 'Choisir un fichier') + '<input type="file" style="display:none" multiple accept="image/*,.heic,.heif,.pdf,.doc,.docx,.ppt,.pptx,.odt,.odp,.tif,.tiff" onchange="foFichier(this.files);this.value=\'\'"></label>' +
+      (FV.docs.length ? '<button type="button" class="btn-light" onclick="FV.docs=[];FV.original=null;FV.modif=true;foPanneau()">Retirer</button>' : '') +
+      '<label class="ch"><input type="radio" name="foMode" ' + (FV.mode === 'ad' ? 'checked' : '') + ' onchange="FV.mode=\'ad\';FV.actif=true;FV.modif=true;foPanneau()"> Créer le visuel Alternative Dentaire (titre et dates écrits tout seuls)</label>' +
+      '<label class="ch"><input type="radio" name="foMode" ' + (FV.mode === 'doc' ? 'checked' : '') + (FV.docs.length ? '' : ' disabled') + ' onchange="FV.mode=\'doc\';FV.actif=true;FV.modif=true;foPanneau()"> Afficher mon document tel quel</label>' +
+      (FV.mode === 'doc' ? '<div class="meta" style="margin-top:6px">⚠ Les dates imprimées sur ton document ne changent pas toutes seules.</div>' : '') +
+      '<div class="err" id="foVErr">' + esc(FV.erreur || '') + '</div></div><div class="ap" id="foAp">' + (FV.attente ? '<div class="meta">Chargement du visuel…</div>' : '') + '</div></div>';
+    if (!FV.attente) foApercu(true);
+  }
+  let foApT = 0;
+  function foApercu(vite) {
+    clearTimeout(foApT);
+    foApT = setTimeout(async () => {
+      const el = document.getElementById('foAp'), v = FV; if (!el || !v || v.attente || !FO_SERVEUR) return;
+      const pages = await foPages(v, foVal('fo-titre'), foDatesVisuel()); if (FV !== v || !document.getElementById('foAp')) return;
+      document.getElementById('foAp').innerHTML = pages.slice(0, 5).map(p => '<img src="' + p + '" alt="Aperçu">').join('');
+    }, vite === true ? 0 : 400);
+  }
+  async function foPages(v, titre, dates) {
+    if (v.mode === 'doc') return v.docs;
+    if (!titre) return v.docs.slice(0, 1);
+    return [await foDessiner(titre, dates, v.docs[0])].concat(v.original ? v.docs : []);
+  }
+  // ----- Lecture des fichiers : tout devient des images, affichables partout -----
+  const foB64 = blob => new Promise((ok, ko) => { const rd = new FileReader(); rd.onload = () => ok(String(rd.result).split(',')[1]); rd.onerror = ko; rd.readAsDataURL(blob); });
+  const foImage = src => new Promise((ok, ko) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => ok(i); i.onerror = () => ko(new Error('Image illisible')); i.src = src; });
+  function foJpeg(img, l, h, q) {
+    const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height, c = document.createElement('canvas'), x = c.getContext('2d');
+    if (h) { c.width = l; c.height = h; const k = Math.max(l / iw, h / ih); x.fillStyle = '#fff'; x.fillRect(0, 0, l, h); x.drawImage(img, (l - iw * k) / 2, 0, iw * k, ih * k); }  // cadrage en haut
+    else { const k = Math.min(1, l / Math.max(iw, ih)); c.width = Math.round(iw * k); c.height = Math.round(ih * k); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height); }
+    return c.toDataURL('image/jpeg', q || .82);
+  }
+  let FO_PDF = null;
+  function foPdfLib() {
+    const base = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/';
+    if (!FO_PDF) FO_PDF = new Promise((ok, ko) => { const s = document.createElement('script'); s.src = base + 'pdf.min.js'; s.onload = () => { window.pdfjsLib.GlobalWorkerOptions.workerSrc = base + 'pdf.worker.min.js'; ok(window.pdfjsLib); }; s.onerror = () => { FO_PDF = null; ko(new Error('Lecture des PDF indisponible : vérifiez la connexion.')); }; document.head.appendChild(s); });
+    return FO_PDF;
+  }
+  async function foPdfPages(b64) {
+    const lib = await foPdfLib(), d = await lib.getDocument({ data: Uint8Array.from(atob(b64), c => c.charCodeAt(0)), isEvalSupported: false }).promise, out = [];
+    for (let n = 1; n <= Math.min(d.numPages, 6); n++) {
+      const p = await d.getPage(n), v0 = p.getViewport({ scale: 1 }), v = p.getViewport({ scale: 1600 / Math.max(v0.width, v0.height) }), c = document.createElement('canvas');
+      c.width = Math.round(v.width); c.height = Math.round(v.height); await p.render({ canvasContext: c.getContext('2d'), viewport: v, background: '#fff' }).promise; out.push(c.toDataURL('image/jpeg', .85));
+    }
+    d.destroy(); return out;
+  }
+  async function foFichier(fichiers) {
+    const fs = [...fichiers], v = FV; if (!fs.length || !v) return;
+    const dire = (t, ko) => { const e = document.getElementById('foVErr'); if (e) { e.textContent = t; e.style.color = ko ? '' : 'var(--muted)'; } };
+    const docs = []; let original = null; saisie = true;
+    try {
+      for (const f of fs) {
+        if (f.size > 20e6) throw new Error('« ' + f.name + ' » est trop lourd (20 Mo maximum).');
+        dire('Lecture de « ' + f.name + ' »…');
+        const pdf = f.type === 'application/pdf' || /\.pdf$/i.test(f.name), bureau = /\.(docx?|pptx?|odt|odp|tiff?)$/i.test(f.name);
+        if (pdf || bureau) {
+          let b64 = await foB64(f);
+          if (bureau) { dire('Conversion de « ' + f.name + ' »…'); const r = await api('form_convertir', { nom: f.name, mime: f.type, base64: b64 }); if (!r || !r.ok) throw new Error((r && r.message) || 'Conversion impossible.'); b64 = r.base64; }
+          docs.push(...await foPdfPages(b64)); if (!original) original = { nom: f.name, base64: b64 };
+        } else {
+          let img, url = URL.createObjectURL(f);
+          try { img = await foImage(url); }
+          catch (e) { if (!/\.hei[cf]$/i.test(f.name) && !/hei[cf]/i.test(f.type)) throw new Error('Format non reconnu : « ' + f.name + ' ». Enregistrez-le en PDF ou en photo.'); let b = await (await chargerHeic())({ blob: f, toType: 'image/jpeg', quality: .85 }); if (Array.isArray(b)) b = b[0]; URL.revokeObjectURL(url); url = URL.createObjectURL(b); img = await foImage(url); }
+          docs.push(foJpeg(img, 1600)); URL.revokeObjectURL(url);
+        }
+      }
+    } catch (e) { dire(e.message || 'Fichier illisible.', true); return; }
+    if (FV !== v) return;
+    // Un PDF est en général un flyer déjà prêt ; une photo sert de fond au visuel
+    Object.assign(v, { docs: docs.slice(0, 6), original, mode: original ? 'doc' : 'ad', actif: true, modif: true, erreur: '' }); foPanneau();
+  }
+  // ----- Visuel Alternative Dentaire (1080 × 1350, prêt pour Instagram) -----
+  const foJourLong = s => { const p = s.split('-'), t = new Date(+p[0], +p[1] - 1, +p[2]).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }); return t.charAt(0).toUpperCase() + t.slice(1); };
+  const foJourCourt = s => { const p = s.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' }); };
+  async function foDessiner(titre, dates, photo) {
+    try { await Promise.all(['500 40px Poppins', '600 40px Poppins'].map(f => document.fonts.load(f))); } catch (e) {}
+    const W = 1080, H = 1350, P = 70, c = document.createElement('canvas'), x = c.getContext('2d'), OR = '#E3A72F', po = (g, t) => { x.font = g + ' ' + t + 'px Poppins, "Segoe UI", sans-serif'; }; c.width = W; c.height = H;
+    const g = x.createRadialGradient(W * .85, 0, 0, W * .85, 0, 1300); g.addColorStop(0, '#24427A'); g.addColorStop(.55, '#0F2347'); g.addColorStop(1, '#0A1830'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+    const bas = 660;
+    if (photo) { try { const i = await foImage(photo), k = Math.max(W / i.width, bas / i.height); x.save(); x.beginPath(); x.rect(0, 0, W, bas); x.clip(); x.drawImage(i, (W - i.width * k) / 2, Math.min(0, (bas - i.height * k) * .3), i.width * k, i.height * k); x.restore(); } catch (e) { photo = ''; } }
+    if (!photo) { x.lineWidth = 60; x.strokeStyle = 'rgba(227,167,47,.16)'; x.beginPath(); x.arc(W - 120, 130, 300, 0, 7); x.stroke(); }
+    // Logo
+    x.fillStyle = 'rgba(15,35,71,.92)'; x.beginPath(); x.roundRect(P, 50, 560, 108, 54); x.fill(); x.fillStyle = '#fff'; x.beginPath(); x.arc(P + 54, 104, 44, 0, 7); x.fill();
+    try { x.drawImage(await foImage(/github\.io$|^localhost$|^127\./.test(location.hostname) ? '../logo-bleu.png' : 'https://clemsn34.github.io/ad-livraison/logo-bleu.png'), P + 14, 64, 80, 80); } catch (e) {}
+    x.fillStyle = OR; x.textBaseline = 'middle'; po(600, 32); x.fillText('ALTERNATIVE DENTAIRE', P + 114, 106); x.textBaseline = 'alphabetic';
+    const couper = (t, l) => { const o = []; let li = ''; t.replace(/(\d{5}) /g, '$1\u00a0').split(/[ \n]+/).forEach(m => { const e = li ? li + ' ' + m : m; if (x.measureText(e).width > l && li) { o.push(li); li = m; } else li = e; }); if (li) o.push(li); return o; };
+    // Titre : en bas de la photo, ou au milieu sans photo
+    let y = photo ? bas : 300; if (photo) { x.fillStyle = OR; x.fillRect(0, bas, W, 8); }
+    let t = photo ? 66 : 84, li; do { po(600, t); li = couper(titre, W - 2 * P); t -= 4; } while ((li.length > (photo ? 2 : 3) || li.some(l => x.measureText(l).width > W - 2 * P)) && t > 34);
+    t += 4; y += photo ? 44 : 0; x.fillStyle = '#fff'; li.slice(0, 4).forEach(l => { y += t * 1.12; x.fillText(l, P, y); });
+    // Dates : une seule en grand, plusieurs en liste
+    const heures = [...new Set(dates.map(d => d.heure).filter(Boolean))], fin = d => d.fin && d.fin !== d.date ? ' au ' + foJourCourt(d.fin).replace(/^\S+\s/, '') : ''; y += 26;
+    if (dates.length === 1) { let s = 50; const tx = fin(dates[0]) ? 'Du ' + foJourCourt(dates[0].date).replace(/^\S+\s/, '') + fin(dates[0]) : foJourLong(dates[0].date); do { po(600, s); s -= 2; } while (x.measureText(tx).width > W - 2 * P && s > 26); y += 54; x.fillStyle = OR; x.fillText(tx, P, y); }
+    else if (dates.length) {
+      po(500, 30); y += 34; x.fillStyle = '#D5DDEB'; x.fillText(dates.length + ' dates au choix', P, y); y += 18;
+      const vis = dates.slice(0, dates.length > 6 ? 5 : 6), w = (W - 2 * P - 20) / 2;
+      vis.map(d => foJourCourt(d.date) + (d.fin && d.fin !== d.date ? ' →' : '')).concat(dates.length > 6 ? ['+ ' + (dates.length - 5) + ' autres dates'] : []).forEach((s, i) => { const px = P + (i % 2) * (w + 20), py = y + Math.floor(i / 2) * 74; x.fillStyle = OR; x.beginPath(); x.roundRect(px, py, w, 60, 14); x.fill(); x.fillStyle = '#0F2347'; let z = 29; do { po(600, z); z--; } while (x.measureText(s).width > w - 36 && z > 18); x.fillText(s, px + 18, py + 40); });
+      y += Math.ceil(Math.min(dates.length, 6) / 2) * 74 - 8;
+    }
+    // Horaires, lieu, prise en charge
+    const lieux = [...new Set(dates.map(d => d.lieu).filter(Boolean))], infos = [heures.length === 1 ? heures[0] : '', lieux.length === 1 ? lieux[0] : '', /^AFGSU/i.test(titre) ? 'Finançable FIF-PL / OPCO' : ''].filter(Boolean); y += 12;
+    x.fillStyle = '#fff'; infos.forEach(s => { let z = 31; po(500, z); couper(s, W - 2 * P).slice(0, 2).forEach(l => { if (y + 44 < H - 118) { y += 44; x.fillText(l, P, y); } }); });
+    x.fillStyle = OR; x.fillRect(0, H - 100, W, 100); x.fillStyle = '#0F2347'; po(600, 32); x.textAlign = 'center'; x.fillText('Inscription : 04 69 96 03 60 · alternativedentaire.fr', W / 2, H - 39); x.textAlign = 'left';
+    return c.toDataURL('image/jpeg', .88);
+  }
+  // ----- Enregistrement -----
+  async function foEnvoyerVisuel(v, titre, dates) {
+    const pages = await foPages(v, titre, dates); if (!pages.length) return { ok: true };
+    const i = await foImage(pages[0]); let q = .72, mini; do { mini = foJpeg(i, 600, 400, q); q -= .08; } while (mini.length > 45000 && q > .2);
+    return api('form_visuel_enregistrer', { titre, mode: v.mode, dates: foSignature(dates), mini, pages, source: v.mode === 'ad' && !v.original ? v.docs[0] || '' : '',
+      pdf: !v.original ? '' : v.original.garde ? 'garder' : v.original.base64, nom: v.original ? v.original.nom : '' });
   }
   async function foEnregistrer(b) {
-    const tr = b.closest('tr'), v = c => (tr.querySelector('.' + c) || {}).value || '';
-    const f = { id: tr.dataset.id || '', date: v('fo-date'), fin: v('fo-fin'), heure: v('fo-heure').trim(), titre: v('fo-titre').trim(), description: v('fo-desc').trim(), lieu: v('fo-lieu').trim(), places: v('fo-places'), inscrits: v('fo-inscrits') };
-    if (!f.date) { alert('Indiquez la date de la formation.'); return; }
-    if (!f.titre) { alert('Indiquez le nom de la formation.'); return; }
-    if (f.fin && f.fin < f.date) { alert('La date de fin est avant la date de début.'); return; }
-    b.disabled = true; b.textContent = 'Enregistrement…';
-    let r; try { r = await api(f.id ? 'form_maj' : 'form_ajouter', f); } catch (e) { r = { ok: false, message: 'Connexion impossible.' }; }
-    if (!r || !r.ok) { alert((r && r.message) || 'Erreur'); b.disabled = false; b.textContent = '✓ Enregistrer'; return; }
-    FO_EDIT = ''; saisie = false; vueFormations();
+    const id = document.querySelector('.fo-edit').dataset.id || '', L = foSaisie(), etat = document.getElementById('foEtat'), v = FV;
+    if (!L.length) { alert('Indiquez la date de la formation.'); return; }
+    if (!L[0].titre) { alert('Indiquez le nom de la formation.'); return; }
+    if (L.some(d => d.fin && d.fin < d.date)) { alert('La date de fin est avant la date de début.'); return; }
+    if (new Set(L.map(d => d.date)).size < L.length) { alert('La même date est indiquée deux fois.'); return; }
+    const commun = { description: foVal('fo-desc'), places: foVal('fo-places'), inscrits: foVal('fo-inscrits') }, titre = L[0].titre, dates = foDatesVisuel();
+    b.disabled = true; saisie = true;
+    let r = { ok: true }, faites = 0;
+    for (const d of L) {
+      etat.textContent = L.length > 1 ? 'Date ' + (faites + 1) + ' sur ' + L.length + '…' : 'Enregistrement…';
+      try { r = await api(id ? 'form_maj' : 'form_ajouter', Object.assign({ id }, d, commun)); } catch (e) { r = { ok: false, message: 'Connexion impossible.' }; }
+      if (!r || !r.ok) break; faites++;
+      if (!id) { const j = [...document.querySelectorAll('.fo-jour')].find(x => x.querySelector('.fo-date').value === d.date); if (j) { FO.push(Object.assign({ id: r.id || '' }, d, commun)); j.querySelector('.fo-date').value = ''; j.querySelector('.fo-fin').value = ''; } }  // date enregistrée : pas de doublon si on réessaie
+    }
+    if (!r || !r.ok) { alert((faites ? faites + ' date(s) enregistrée(s), puis : ' : '') + ((r && r.message) || 'Erreur')); b.disabled = false; etat.textContent = ''; return; }
+    if (FO_SERVEUR && v) {
+      if (v.attente) await v.attente;
+      const nouveau = !FO_VIS[foCle(titre)];
+      if (!v.erreur && (v.modif || nouveau || v.mode === 'ad')) {
+        etat.textContent = 'Enregistrement du visuel…';
+        let rv; try { rv = await foEnvoyerVisuel(v, titre, dates); } catch (e) { rv = { ok: false, message: e.message }; }
+        if (!rv || !rv.ok) alert('La formation est enregistrée, mais pas son visuel : ' + ((rv && rv.message) || 'erreur') + '\nOuvrez « Modifier » pour réessayer.');
+      }
+    }
+    foFermer();
+  }
+  // Une date passée ou supprimée disparaît aussi du visuel : il est refait tout seul
+  const FO_REFAITS = {};
+  async function foRafraichirVisuels() {
+    if (!FO_SERVEUR) return;
+    for (const cle of Object.keys(FO_VIS)) {
+      const v = FO_VIS[cle], l = foAvenir(cle), s = foSignature(l);
+      if (v.mode !== 'ad' || !l.length || v.dates === s || FO_REFAITS[cle] === s || FO_EDIT || (FV && FV.modif)) continue;
+      FO_REFAITS[cle] = s; try { await foEnvoyerVisuel(await foCharger(v.titre), l[0].titre, l); } catch (e) {}
+    }
   }
   async function foSupprimer(id) {
-    if (!confirm('Supprimer cette formation ?')) return;
+    const f = FO.find(x => x.id === id) || {};
+    if (!confirm('Supprimer « ' + (f.titre || 'cette formation') + ' » du ' + foDate(f.date) + ' ?' + (Number(f.inscrits) ? '\n⚠ ' + f.inscrits + ' inscrit(s) : pensez à les prévenir.' : ''))) return;
     let r; try { r = await api('form_suppr', { id }); } catch (e) { r = { ok: false, message: 'Connexion impossible.' }; }
     if (!r || !r.ok) { alert((r && r.message) || 'Erreur'); return; }
     vueFormations();
+  }
+  async function foCopier(b, id) {
+    const u = FO_PAGE + encodeURIComponent(foCle(FO.find(x => x.id === id).titre)), t = b.textContent;
+    try { await navigator.clipboard.writeText(u); b.textContent = '✓ Lien copié'; setTimeout(() => { b.textContent = t; }, 1800); } catch (e) { prompt('Copiez le lien :', u); }
+  }
+  async function foTelecharger(b, id) {
+    const f = FO.find(x => x.id === id), t = b.textContent; b.disabled = true; b.textContent = 'Préparation…';
+    try { const v = await foCharger(FO_VIS[foCle(f.titre)].titre), a = document.createElement('a'); a.href = v.pages[0]; a.download = foCle(f.titre) + '.jpg'; a.click(); } catch (e) { alert('Visuel indisponible pour le moment.'); }
+    b.disabled = false; b.textContent = t;
+  }
+  async function foInscrits(id) {
+    if (FO_INSCRITS[id]) { delete FO_INSCRITS[id]; vueFormations(); return; }
+    let r; try { r = await api('form_inscrits', { id }); } catch (e) { r = { ok: false, message: 'Connexion impossible.' }; }
+    if (!r || !r.ok) { alert((r && r.message) || 'Erreur'); return; }
+    FO_INSCRITS[id] = r.inscrits || []; vueFormations();
+  }
+  function foListeInscrits(id) {
+    const l = FO_INSCRITS[id]; if (!l) return '';
+    return l.length ? '<table style="margin:4px 0 8px"><tr><th>Inscrit</th><th>Cabinet</th><th>Portable</th><th>E-mail</th><th>Inscrit le</th></tr>' + l.map(p => '<tr><td><b>' + esc(p.prenom + ' ' + p.nom) + '</b>' + (p.attente ? ' <span class="bdg o">liste d\'attente</span>' : '') + '<br><small>' + esc(p.profil) + '</small></td><td>' + esc(p.cabinet) + '</td><td>' + esc(p.portable) + '</td><td>' + esc(p.email) + '</td><td>' + esc(p.le) + '</td></tr>').join('') + '</table>' : '<div class="meta" style="margin-bottom:8px">Aucun inscrit pour cette date.</div>';
   }
   // ---------------- Congés du personnel : demande → validation (Bruno) → agenda Extrabat (Séverine) ----------------
   let CG = null, cgDecal = 0, cgForm = false, cgEquipe = 'tous';

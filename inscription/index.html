@@ -82,6 +82,40 @@
   .profils button.on { border-color: var(--gold); background: #FFF8E8; box-shadow: 0 0 0 2px rgba(227,167,47,.25); }
   .profils .ic { font-size: 22px; }
   .masque { display: none !important; }
+  /* Visuel (photo ou flyer) des événements */
+  .ev { overflow: hidden; }
+  .ev .vis { margin: -16px -16px 4px; height: 190px; background: var(--navy); cursor: pointer; border: 0; padding: 0; display: block; width: calc(100% + 32px); position: relative; }
+  .ev .vis img { width: 100%; height: 100%; object-fit: cover; object-position: center top; display: block; }
+  .ev h3 a { text-decoration: none; }
+  .ev h3 a:hover { text-decoration: underline; }
+  .sansvis { width: 100%; height: 100%; background: radial-gradient(120% 90% at 85% 0%, #24427A 0%, var(--navy) 60%, #0A1830 100%); color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-align: center; padding: 12px; }
+  .sansvis b { font-size: 46px; line-height: 1; color: var(--gold); } .sansvis span { font-size: 15px; font-weight: 700; letter-spacing: 1px; }
+  /* Page d'une formation : inscription/?f=identifiant */
+  body.fiche .hero { padding-bottom: 20px; } body.fiche .hero-in, body.fiche main > section:not(#fiche) { display: none; }
+  body:not(.fiche) #fiche { display: none; }
+  #fiche { margin-top: 20px; }
+  .fi { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 26px; align-items: start; }
+  .fi-vis { position: sticky; top: 16px; }
+  .fi-vis .grand { display: block; width: 100%; border: 0; padding: 0; background: #fff; border-radius: 16px; overflow: hidden; cursor: zoom-in; box-shadow: 0 12px 34px rgba(15,35,71,.18); }
+  .fi-vis .grand img { width: 100%; display: block; }
+  .fi-vis .grand .sansvis { height: 340px; } .fi-vis .grand .sansvis b { font-size: 90px; } .fi-vis .grand .sansvis span { font-size: 20px; }
+  .fi-pages { display: flex; gap: 8px; margin-top: 10px; overflow-x: auto; }
+  .fi-pages button { border: 2px solid var(--line); border-radius: 8px; padding: 0; background: #fff; width: 58px; height: 74px; flex-shrink: 0; overflow: hidden; cursor: pointer; } .fi-pages button.on { border-color: var(--gold); }
+  .fi-pages img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .fi h1 { color: var(--navy); font-size: clamp(25px, 4vw, 36px); margin: 8px 0 14px; }
+  .fi-inf { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 8px; } .fi-inf li { display: flex; gap: 10px; font-size: 15.5px; line-height: 1.4; } .fi-inf b { color: var(--navy); }
+  .fi-desc { white-space: pre-wrap; line-height: 1.55; margin: 0 0 18px; }
+  .fi form h2 { margin-bottom: 0; }
+  .fi-dates { display: grid; gap: 8px; margin: 10px 0 4px; }
+  .fi-dates label { margin: 0; display: flex; align-items: center; gap: 12px; border: 1.5px solid var(--line); border-radius: 12px; padding: 10px 12px; cursor: pointer; font-weight: 500; color: var(--text); font-size: 14px; line-height: 1.35; }
+  .fi-dates label:has(input:checked) { border-color: var(--gold); background: #FFF8E8; } .fi-dates label:has(input:focus-visible) { outline: 2px solid var(--navy); }
+  .fi-dates input { width: 20px; height: 20px; margin: 0; flex-shrink: 0; accent-color: var(--navy); } .fi-dates b { display: block; color: var(--navy); font-size: 15.5px; } .fi-dates .places { margin-left: auto; text-align: right; white-space: nowrap; }
+  .dates { display: flex; flex-wrap: wrap; gap: 6px; } .dates span { font-size: 13px; font-weight: 700; color: var(--navy); background: #EAF0FA; border-radius: 8px; padding: 4px 9px; } .dates span.full { text-decoration: line-through; opacity: .6; }
+  .fi-retour { display: inline-block; margin-bottom: 14px; color: var(--navy); font-weight: 700; font-size: 14px; }
+  #zoom { position: fixed; inset: 0; background: rgba(10,24,48,.93); z-index: 50; overflow: auto; display: none; text-align: center; padding: 54px 12px 20px; } #zoom img { max-width: min(100%, 1000px); border-radius: 6px; } #zoom button { position: fixed; top: 10px; right: 12px; }
+  .fi-bas { display: none; }
+  @media (max-width: 760px) { .fi { grid-template-columns: minmax(0, 1fr); gap: 18px; } .fi-vis { position: static; }
+    .fi-bas { display: flex; position: fixed; left: 0; right: 0; bottom: 0; padding: 10px 14px; background: #fff; border-top: 1px solid var(--line); z-index: 5; } .fi-bas .btn { flex: 1; justify-content: center; } body.fiche footer { padding-bottom: 90px; } }
 </style>
 </head>
 <body>
@@ -102,6 +136,7 @@
 </div>
 
 <main>
+  <section id="fiche"><div class="vide">Chargement de la formation…</div></section>
   <section id="devis">
     <button type="button" class="btn btn-light" id="devisOnglet" style="width:100%;justify-content:space-between" onclick="ouvrirDevis()"><span>🛠 Un matériel à changer ou en panne ? Demandez un devis</span><em style="font-style:normal">▼</em></button>
     <div class="card" id="devisCorps" style="display:none;margin-top:8px">
@@ -250,6 +285,8 @@
 
 </main>
 
+<div id="zoom" onclick="this.style.display='none'"><button type="button" class="btn btn-light">✕ Fermer</button><div id="zoomIn"></div></div>
+
 <footer>
   <b style="color:var(--navy)">Alternative Dentaire</b> · 10 rue de la Prade, 34880 Lavérune (5 min de Montpellier)<br>
   04 69 96 03 60 · contact@alternativedentaire.fr · <a href="https://www.instagram.com/alternative_dentaire/" target="_blank" rel="noopener">Instagram</a>
@@ -277,6 +314,9 @@
       h1: 'Des formations <em>pour toute l\'équipe</em>.', p: 'AFGSU, stérilisation, hygiène, nouveautés : des formations pratiques au plus grand showroom dentaire de Montpellier, finançables FIF-PL / OPCO.',
       interets: ['Urgences (AFGSU)', 'Stérilisation et traçabilité', 'Hygiène et asepsie', 'Entretien du matériel', 'Ergonomie au fauteuil', 'Accueil et secrétariat', 'Soirées nouveautés'] }
   };
+  let FICHE = new URLSearchParams(location.search).get('f') || '', FICHE_VUE = '', FICHE_LU = false, FICHE_ERR = false, VIS = {}, DATE_LIEN = new URLSearchParams(location.search).get('d') || '';
+  // D'où vient la personne (?src=) : repris dans le récap de l'Agence
+  const ORIGINES = { pc: 'PC du cabinet', qr: 'QR code', insta: 'Instagram', mail: 'E-mail' }, ORIGINE = ORIGINES[new URLSearchParams(location.search).get('src')] || 'Page d\'inscription';
   let evs = [], tous = [], passes = [], choix = -1, profil = '';
   // Omnipratique, implantologie et orthodontie se cumulent (un praticien peut cocher les trois)
   const CUMUL = ['omni', 'implanto', 'ortho'];
@@ -406,7 +446,7 @@
     $('tPhoto').innerHTML = '<b>📸 ' + T('Je veux bien apparaître', 'J\'accepte d\'apparaître') + ' sur les photos et vidéos</b> des événements publiées sur Instagram et nos réseaux.';
     const coches = [...document.querySelectorAll('#interets input:checked')].map(i => i.value);
     $('interets').innerHTML = (P ? P.interets : []).map(t => '<label><input type="checkbox" value="' + esc(t) + '"' + (coches.includes(t) ? ' checked' : '') + '>' + esc(t) + '</label>').join('');
-    if (choix >= 0 && P && !P.publics.includes(evs[choix] && evs[choix].public)) choisir(-1);
+    if (choix >= 0) choisir(-1);
     afficherEvs(); majConfid();
     if (!sansDefiler && P) $('projet').scrollIntoView({ behavior: 'smooth' });
   }
@@ -451,13 +491,13 @@
   async function charger() {
     chargerSimu();
     let d = null;
-    try { const c = JSON.parse(localStorage.getItem('ad_evs') || 'null'); if (c && c.ok && !tous.length) { tous = c.evenements || []; passes = c.passes || []; afficherEvs(); } } catch (e) {}
-    try { d = await appel({ action: 'evenements' }); } catch (e) {}
-    if (d && d.ok) { try { localStorage.setItem('ad_evs', JSON.stringify(d)); } catch (e) {} }
-    if ((!d || !d.ok) && tous.length) return;
-    if (!d || !d.ok) { $('evs').innerHTML = '<div class="vide">Les événements n\'ont pas pu être chargés. Suivez-nous sur Instagram pour ne rien rater !</div>'; return; }
-    tous = d.evenements || []; passes = d.passes || [];
-    afficherEvs();
+    try { const c = JSON.parse(localStorage.getItem('ad_evs') || 'null'); if (c && c.ok && !tous.length) { lireVisuels(c); tous = c.evenements || []; passes = c.passes || []; afficherEvs(); afficherFiche(); } } catch (e) {}
+    try { d = await appel({ action: 'evenements', mini: true }); } catch (e) {}
+    if (d && d.ok) { FICHE_LU = true; try { localStorage.setItem('ad_evs', JSON.stringify(d)); } catch (e) { try { localStorage.removeItem('ad_evs'); } catch (x) {} } }
+    if ((!d || !d.ok) && tous.length) { FICHE_LU = true; afficherFiche(); return; }
+    if (!d || !d.ok) { FICHE_ERR = true; afficherFiche(); $('evs').innerHTML = '<div class="vide">Les événements n\'ont pas pu être chargés. Suivez-nous sur Instagram pour ne rien rater !</div>'; return; }
+    lireVisuels(d); tous = d.evenements || []; passes = d.passes || [];
+    afficherEvs(); afficherFiche();
   }
 
   // Public d'un événement : une valeur ou une liste (« Orthodontie, Étudiants »), anciens ou nouveaux noms
@@ -466,22 +506,122 @@
 
   function afficherEvs() {
     const box = $('evs'); if (!box) return;
-    evs = tous.filter(pourMoi).slice(0, 12);
+    evs = groupes(tous.filter(pourMoi)).slice(0, 12);
     $('titreEv').textContent = profilFusion() ? 'Prochains événements · ' + profilFusion().nom : 'Prochains événements';
     box.innerHTML = evs.length ? evs.map((e, i) => {
-      const dt = new Date(e.iso);
-      return '<div class="ev"><div class="date"><div class="cal"><b>' + dt.getDate() + '</b><small>' + MOIS[dt.getMonth()] + '</small></div>' +
+      const dt = new Date(e.iso), plein = e.dates.every(d => d.places === 0), libres = e.dates.length === 1 ? e.places : null;
+      return '<div class="ev"><button type="button" class="vis" aria-label="Voir ' + esc(e.intitule) + '" onclick="ouvrirFiche(evs[' + i + '].cle)">' + vignette(e) + '</button><div class="date"><div class="cal"><b>' + dt.getDate() + '</b><small>' + MOIS[dt.getMonth()] + '</small></div>' +
         '<div><span class="tag">' + esc(e.type || 'Événement') + '</span>' + (e.theme ? '<span class="tag b">' + esc(e.theme) + '</span>' : '') + (e.public && e.public !== 'Tous' ? String(e.public).split(/\s*,\s*/).map(x => '<span class="tag b">' + esc(x) + '</span>').join('') : '') + '</div></div>' +
-        '<h3>' + esc(e.intitule) + '</h3><div class="meta">' + esc(e.date.charAt(0).toUpperCase() + e.date.slice(1)) + (e.horaires ? ', ' + esc(e.horaires) : '') + '<br>' + esc(e.lieu) +
+        '<h3><a href="' + lienFiche(e.cle) + '" onclick="ouvrirFiche(evs[' + i + '].cle);return false">' + esc(e.intitule) + '</a></h3>' +
+        (e.dates.length > 1 ? '<div class="meta">' + e.dates.length + ' dates au choix :</div><div class="dates">' + e.dates.map(d => '<span class="' + (d.places === 0 ? 'full' : '') + '">' + esc(d.dateCourte) + '</span>').join('') + '</div><div class="meta">' : '<div class="meta">' + esc(majus(e.date)) + (e.horaires ? ', ' + esc(e.horaires) : '') + '<br>') + esc(e.lieu) +
         (e.prix ? ' · ' + fmtEur(e.prix) + ' TTC' : '') + (e.financement ? '<br>' + esc(e.financement) : '') + '</div>' +
-        '<div class="pied"><span class="places' + (e.places === 0 ? ' full' : '') + '">' + (e.places === null ? '' : e.places === 0 ? 'Complet' : e.places + ' place' + (e.places > 1 ? 's' : '')) + '</span>' +
+        '<div class="pied"><span class="places' + (plein ? ' full' : '') + '">' + (plein ? 'Complet' : libres == null ? '' : libres + ' place' + (libres > 1 ? 's' : '')) + '</span>' +
         '<span style="display:flex;gap:6px">' + (e.instagram ? '<a class="btn btn-light" style="padding:9px 12px" href="' + esc(e.instagram) + '" target="_blank" rel="noopener">📸</a>' : '') +
-        '<button class="btn btn-gold" style="padding:9px 14px" onclick="choisir(' + i + ')">' + (e.places === 0 ? 'Liste d\'attente' : T('Je participe', 'Je m\'inscris')) + '</button></span></div></div>';
+        '<button class="btn btn-gold" style="padding:9px 14px" onclick="ouvrirFiche(evs[' + i + '].cle)">' + (plein ? 'Liste d\'attente' : T('Je participe', 'Je m\'inscris')) + '</button></span></div></div>';
     }).join('') : '<div class="vide">Pas d\'événement programmé pour le moment. ' + T('Laisse tes coordonnées plus bas : tu seras prévenu(e) en premier.', 'Laissez vos coordonnées plus bas : vous serez prévenu(e) en premier.') + '</div>';
     const p = passes.filter(pourMoi).slice(0, 8);
     $('passes').style.display = p.length ? 'block' : 'none';
     $('pass').innerHTML = p.map(e => '<div class="past"><div><b>' + esc(e.intitule) + '</b><span>' + esc(e.dateCourte) + ' · ' + esc(e.lieu) + '</span></div>' +
       '<a class="btn btn-ig" style="padding:9px 14px;font-size:13.5px" href="' + esc(e.instagram) + '" target="_blank" rel="noopener">📸 Photos et vidéos</a></div>').join('');
+  }
+
+  // ----- Page d'une formation : visuel (photo ou flyer), informations, inscription -----
+  const image = s => /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(String(s || '')) ? s : '';
+  const lienFiche = cle => '?f=' + encodeURIComponent(cle);
+  // Une formation = un nom ; toutes ses dates à venir sont sur la même page. L'adresse ne change pas quand on ajoute des dates.
+  const cleTitre = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  let visuels = {};
+  function groupes(l) {
+    const G = {}, ordre = [];
+    l.slice().sort((a, b) => String(a.iso).localeCompare(String(b.iso))).forEach(e => { const k = cleTitre(e.intitule); if (!G[k]) { G[k] = Object.assign({}, e, { cle: k, dates: [], mini: visuels[k] || '' }); ordre.push(k); } G[k].dates.push(e); });
+    return ordre.map(k => G[k]);
+  }
+  function lireVisuels(d) { visuels = {}; (d.visuels || []).forEach(v => { visuels[cleTitre(v.titre)] = v.mini; }); }
+  const majus = s => String(s || '').charAt(0).toUpperCase() + String(s || '').slice(1);
+  function vignette(e) {
+    if (image(e.mini)) return '<img src="' + image(e.mini) + '" alt="">';
+    const d = new Date(e.iso); return '<div class="sansvis"><b>' + d.getDate() + '</b><span>' + MOIS[d.getMonth()] + ' ' + d.getFullYear() + '</span></div>';
+  }
+  function ouvrirFiche(id) { FICHE = id; FICHE_VUE = ''; DATE_LIEN = ''; history.pushState(null, '', lienFiche(id)); afficherFiche(); scrollTo(0, 0); }
+  function fermerFiche() { FICHE = ''; history.pushState(null, '', location.pathname); afficherFiche(); scrollTo(0, 0); }
+  window.addEventListener('popstate', () => { FICHE = new URLSearchParams(location.search).get('f') || ''; FICHE_VUE = ''; afficherFiche(); });
+  function afficherFiche() {
+    document.body.classList.toggle('fiche', !!FICHE);
+    if (!FICHE) { FICHE_VUE = ''; document.title = 'Alternative Dentaire · Formations et événements'; return; }
+    const G = groupes(tous), box = $('fiche'), parId = G.find(g => g.dates.some(d => String(d.id) === FICHE));
+    if (parId) { if (!DATE_LIEN) DATE_LIEN = FICHE; FICHE = parId.cle; }
+    const e = G.find(g => g.cle === FICHE);
+    if (!e) {
+      if (FICHE_LU || FICHE_ERR) box.innerHTML = '<div class="card ok"><div class="big">📅</div><h3>' + (FICHE_ERR ? 'La formation n\'a pas pu être chargée' : 'Cette formation n\'est plus ouverte aux inscriptions') + '</h3><p class="sub">' + (FICHE_ERR ? 'Vérifiez votre connexion et réessayez, ou appelez-nous au 04 69 96 03 60.' : 'Regardez nos prochaines dates, ou appelez-nous au 04 69 96 03 60.') + '</p><button type="button" class="btn btn-navy" onclick="fermerFiche()">Voir les prochaines formations</button></div>';
+      return;
+    }
+    if (FICHE_VUE === FICHE) { e.dates.forEach(d => { const el = document.querySelector('[data-pl="' + CSS.escape(String(d.id)) + '"]'); if (el) el.textContent = placesTxt(d); }); return; }  // ne pas effacer ce qui est en train d'être tapé
+    FICHE_VUE = FICHE; document.title = e.intitule + ' · Alternative Dentaire';
+    let p = {}; try { p = JSON.parse(localStorage.getItem('ad_etudiant') || 'null') || {}; } catch (x) {}
+    const pr = PROFILS[p.profil] ? p.profil : /^AFGSU/i.test(e.intitule) ? 'assistante' : 'omni', v = k => esc(p[k] || '');
+    box.innerHTML = '<a class="fi-retour" href="./" onclick="fermerFiche();return false">← Toutes les formations</a><div class="fi">' +
+      '<div class="fi-vis"><button type="button" class="grand" id="fiGrand" aria-label="Agrandir" onclick="zoomer()">' + vignette(e) + '</button><div class="fi-pages" id="fiPages"></div><div id="fiPdf"></div></div>' +
+      '<div><span class="tag">' + esc(e.type || 'Événement') + '</span>' + (e.theme ? '<span class="tag b">' + esc(e.theme) + '</span>' : '') + '<h1>' + esc(e.intitule) + '</h1>' +
+      '<ul class="fi-inf">' + (e.dates.length === 1 ? '<li>📅 <span><b>' + esc(majus(e.date)) + '</b>' + (e.horaires ? '<br>' + esc(e.horaires) : '') + '</span></li>' : '<li>📅 <b>' + e.dates.length + ' dates au choix</b></li>') + '<li>📍 <span>' + esc([...new Set(e.dates.map(d => d.lieu))].join(' ou ')) + '</span></li>' +
+      (e.prix ? '<li>💶 <span>' + fmtEur(e.prix) + ' TTC par personne</span></li>' : '') + (e.financement ? '<li>🤝 <span>' + esc(e.financement) + '</span></li>' : '') + '</ul>' +
+      (e.description ? '<p class="fi-desc">' + esc(e.description) + '</p>' : '') +
+      '<form id="ff" onsubmit="inscrireFiche(event)"><h2>' + (e.dates.length > 1 ? 'Choisissez votre date' : 'Je m\'inscris') + '</h2>' +
+      '<div class="fi-dates">' + e.dates.map(d => '<label><input type="radio" name="iDate" required value="' + esc(d.id) + '"' + (e.dates.length === 1 || String(d.id) === DATE_LIEN ? ' checked' : '') + ' onchange="majBouton()"><span><b>' + esc(majus(d.date)) + '</b>' + esc(d.horaires || '') + '</span><span class="places' + (d.places === 0 ? ' full' : '') + '" data-pl="' + esc(d.id) + '">' + placesTxt(d) + '</span></label>').join('') + '</div>' +
+      '<div class="row"><div><label for="iPrenom">Prénom</label><input id="iPrenom" autocomplete="given-name" required value="' + v('prenom') + '"></div><div><label for="iNom">Nom</label><input id="iNom" autocomplete="family-name" required value="' + v('nom') + '"></div></div>' +
+      '<div class="row"><div><label for="iTel">Portable</label><input id="iTel" type="tel" autocomplete="tel" required placeholder="06 12 34 56 78" value="' + v('portable') + '"></div><div><label for="iMail">E-mail</label><input id="iMail" type="email" autocomplete="email" required value="' + v('email') + '"></div></div>' +
+      '<div class="row"><div><label for="iPro">Vous êtes</label><select id="iPro" onchange="majFicheProfil()">' + Object.keys(PROFILS).map(k => '<option value="' + k + '"' + (k === pr ? ' selected' : '') + '>' + PROFILS[k].nom + '</option>').join('') + '</select></div>' +
+      '<div><label for="iCab" id="iLCab">Cabinet et ville</label><input id="iCab" autocomplete="organization" value="' + esc(p.profil === 'etudiant' ? p.fac || '' : [p.cabinet, p.ville].filter(Boolean).join(', ')) + '"></div></div>' +
+      '<label class="check"><input type="checkbox" id="iAccord"' + (p.portable && p.email ? ' checked' : '') + '> <span>J\'accepte qu\'Alternative Dentaire garde mes coordonnées pour gérer mon inscription, les transmette à l\'organisme qui assure la formation' + (e.organisme ? ' (' + esc(e.organisme) + ')' : '') + ', et m\'informe de ses formations. Je peux demander leur suppression à tout moment (contact@alternativedentaire.fr).</span></label>' +
+      '<label class="check"><input type="checkbox" id="iPhoto"' + (p.photo ? ' checked' : '') + '> <span>J\'accepte d\'apparaître sur les photos et vidéos publiées sur nos réseaux (facultatif).</span></label>' +
+      '<p class="err" id="iErr"></p><button class="btn btn-gold" id="iSend" style="width:100%;justify-content:center">' + 'Je m\'inscris</button>' +
+      '<p class="sub" style="font-size:13px;margin:10px 0 0;text-align:center">Une question ? 04 69 96 03 60</p></form></div></div>' +
+      '<div class="fi-bas" id="fiBas"><button type="button" class="btn btn-gold" onclick="document.getElementById(\'ff\').scrollIntoView({behavior:\'smooth\'})">' + (e.dates.length > 1 ? 'Choisir ma date' : 'Je m\'inscris') + '</button></div>';
+    majFicheProfil(); majBouton(); chargerVisuel(e);
+  }
+  const placesTxt = e => e.places === 0 ? 'Complet · liste d\'attente' : e.places === null || e.places === undefined ? '' : e.places + ' place' + (e.places > 1 ? 's' : '');
+  const dateChoisie = () => { const r = document.querySelector('input[name=iDate]:checked'); return r && tous.find(d => String(d.id) === r.value); };
+  function majBouton() { const d = dateChoisie(); $('iSend').textContent = d && d.places === 0 ? 'M\'inscrire sur la liste d\'attente' : 'Je m\'inscris'; }
+  function majFicheProfil() { $('iLCab').textContent = $('iPro').value === 'etudiant' ? 'Faculté' : 'Cabinet et ville'; $('iCab').placeholder = $('iPro').value === 'etudiant' ? 'Ex. : Montpellier' : 'Ex. : Cabinet du Dr Martin, Montpellier'; }
+  async function chargerVisuel(e) {
+    if (!image(e.mini)) return;
+    let r = VIS[e.cle];
+    if (!r) { try { r = await appel({ action: 'evenement_visuel', id: e.dates[0].id }); } catch (x) {} if (r && r.ok) VIS[e.cle] = r; }
+    if (FICHE !== e.cle || !r || !r.ok) return;
+    r.pages = (r.pages || []).filter(image); if (!r.pages.length) return;
+    pageVisuel(0);
+    if (r.pages.length > 1) $('fiPages').innerHTML = r.pages.map((x, i) => '<button type="button" aria-label="Page ' + (i + 1) + '" onclick="pageVisuel(' + i + ')"><img src="' + x + '" alt=""></button>').join('');
+    if (r.pdf) $('fiPdf').innerHTML = '<button type="button" class="btn btn-light" style="margin-top:10px;width:100%;justify-content:center" onclick="telechargerPdf(this)">⬇ Télécharger le programme (PDF)</button>';
+    pageVisuel(0);
+  }
+  function pageVisuel(i) { const r = VIS[FICHE]; r.vue = i; $('fiGrand').innerHTML = '<img src="' + r.pages[i] + '" alt="Visuel de la formation">'; document.querySelectorAll('#fiPages button').forEach((b, k) => b.classList.toggle('on', k === i)); }
+  function zoomer() { const r = VIS[FICHE]; if (!r || !r.pages) return; $('zoomIn').innerHTML = '<img src="' + r.pages[r.vue || 0] + '" alt="">'; $('zoom').style.display = 'block'; }
+  async function telechargerPdf(b) {
+    const t = b.textContent; b.disabled = true; b.textContent = 'Téléchargement…'; let r = null;
+    try { r = await appel({ action: 'evenement_visuel', id: groupes(tous).find(g => g.cle === FICHE).dates[0].id, original: true }); } catch (e) {}
+    b.disabled = false; b.textContent = t;
+    if (!r || !r.ok || !r.base64) { alert('Téléchargement impossible pour le moment.'); return; }
+    const o = Uint8Array.from(atob(r.base64), c => c.charCodeAt(0)), a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([o], { type: 'application/pdf' })); a.download = String(r.nom || 'formation').replace(/\.[a-z0-9]+$/i, '') + '.pdf'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  }
+  async function inscrireFiche(ev) {
+    ev.preventDefault();
+    const e = dateChoisie(), v = k => $(k).value.trim(), err = $('iErr'), prof = v('iPro'), cab = v('iCab').split(/\s*,\s*/);
+    if (!e) { err.textContent = 'Choisissez une date.'; return; }
+    DATE_LIEN = String(e.id);
+    const p = { profil: prof, profils: [prof], prenom: v('iPrenom'), nom: v('iNom'), portable: v('iTel'), email: v('iMail'), insta: '', interets: [], photo: $('iPhoto').checked };
+    if (prof === 'etudiant') Object.assign(p, { fac: v('iCab'), annee: '', quand: '', type: '', dep: '' }); else Object.assign(p, { cabinet: cab[0] || '', ville: cab.slice(1).join(', '), situation: '' });
+    if (p.portable.replace(/\D/g, '').length < 9) { err.textContent = 'Indiquez votre numéro de portable.'; return; }
+    if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(p.email)) { err.textContent = 'Vérifiez votre adresse e-mail.'; return; }
+    if (!$('iAccord').checked) { err.textContent = 'Cochez la case d\'accord pour que nous puissions gérer votre inscription.'; return; }
+    err.textContent = ''; const b = $('iSend'), t = b.textContent; b.disabled = true; b.textContent = 'Envoi…';
+    let r = null; try { r = await appel(Object.assign({ action: 'etudiant', accord: true, origine: ORIGINE, evenement: e.id }, p)); } catch (x) {}
+    if (!r || !r.ok) { b.disabled = false; b.textContent = t; err.textContent = (r && r.message) || 'Envoi impossible pour le moment. Réessayez dans un instant ou appelez-nous au 04 69 96 03 60.'; return; }
+    try { const av = JSON.parse(localStorage.getItem('ad_etudiant') || 'null') || {}; if (!av.email) localStorage.setItem('ad_etudiant', JSON.stringify(p)); } catch (x) {}
+    $('fiBas').remove();
+    $('ff').innerHTML = '<div class="ok"><div class="big">🎉</div><h3>' + (r.attente ? 'Vous êtes sur la liste d\'attente' : 'C\'est noté, à très bientôt !') + '</h3><p class="sub"><b>' + esc(p.prenom + ' ' + p.nom) + '</b><br>' + esc(e.intitule) + '<br>' + esc(majus(e.date)) + (e.horaires ? ', ' + esc(e.horaires) : '') + '</p>' +
+      '<button type="button" class="btn btn-light" id="iAutre">+ Inscrire une autre personne du cabinet</button></div>';
+    $('iAutre').onclick = () => { FICHE_VUE = ''; afficherFiche(); ['iPrenom', 'iNom', 'iTel', 'iMail'].forEach(k => $(k).value = ''); $('iCab').value = [p.cabinet || p.fac, p.ville].filter(Boolean).join(', '); $('iAccord').checked = false; $('iPhoto').checked = false; $('iPrenom').focus(); };
+    $('ff').scrollIntoView({ behavior: 'smooth', block: 'center' }); charger();
   }
 
   function choisir(i) {
