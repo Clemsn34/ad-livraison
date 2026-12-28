@@ -130,10 +130,10 @@
   }
   // ---------------- Vitesse : les lectures sont gardées en mémoire ET sur l'appareil ----------------
   // Un onglet s'affiche tout de suite avec les dernières données connues, puis se met à jour tout seul en arrière-plan.
-  const LECT_OPS = { souscr: ['souscriptions'], clients: ['clients'], installs: ['chantiers'], prets: ['prets'], atelier: ['atelier'], revs: ['revisions', 'ctr_liste'], financement: ['proj_catalogue'], conso: ['conso'], demandes: ['demandes', 'projets', 'resultats'], docs: ['docs_societe'], devis: ['devis_init'], conges: ['conges'], instr: ['instr_liste'], pieces: ['piece_liste'], publier: ['publications'], prospects: ['prospects'] };
+  const LECT_OPS = { souscr: ['souscriptions'], clients: ['clients'], installs: ['chantiers'], prets: ['prets'], atelier: ['atelier'], revs: ['revisions', 'ctr_liste'], financement: ['proj_catalogue'], conso: ['conso'], demandes: ['demandes', 'projets', 'resultats'], docs: ['docs_societe'], devis: ['devis_init'], conges: ['conges'], formations: ['form_liste'], instr: ['instr_liste'], pieces: ['piece_liste'], publier: ['publications'], prospects: ['prospects'] };
   const LECT = { factures: 1 }; Object.keys(LECT_OPS).forEach(k => LECT_OPS[k].forEach(o => { LECT[o] = 1; }));
   // Appels qui ne modifient rien : ils ne périment pas la mémoire
-  const SANS_EFFET = /^(init|login|rch_prep|pret_photo_ouvrir|cab_docs|client_dossiers|fiche_client|parc_cabinet|doc_recherche|doc_dossier|resultats|projets|postes|doublons|devis_liste|exb_fiche|modele_textes|modele_apercu|doc_fichier|cab_doc_ouvrir|doc_ouvrir|facture_pdf|factures_envoyees|traduire|tache_infos|install_exb_chercher|tache_photo_ouvrir|notif_etat|install_exb_etat|souscriptions|sous_test_pdf|cabInfo|accesLire|parcRenouveler)$/;
+  const SANS_EFFET = /^(init|login|form_liste|rch_prep|pret_photo_ouvrir|cab_docs|client_dossiers|fiche_client|parc_cabinet|doc_recherche|doc_dossier|resultats|projets|postes|doublons|devis_liste|exb_fiche|modele_textes|modele_apercu|doc_fichier|cab_doc_ouvrir|doc_ouvrir|facture_pdf|factures_envoyees|traduire|tache_infos|install_exb_chercher|tache_photo_ouvrir|notif_etat|install_exb_etat|souscriptions|sous_test_pdf|cabInfo|accesLire|parcRenouveler)$/;
   const MEM = {}, EN_COURS = {}, ATTENTE = {}; let GEN = 0, saisie = false, TABS = [];
   const cleMem = op => cleCache() + '|' + op;
   const bdd = new Promise(res => { try { const q = indexedDB.open('agence_lect', 1); q.onupgradeneeded = () => q.result.createObjectStore('l'); q.onsuccess = () => res(q.result); q.onerror = () => res(null); q.onblocked = () => res(null); } catch (e) { res(null); } });
@@ -284,10 +284,10 @@
       (D.partage ? ' · <a href="#" onclick="changerQui();return false" style="color:inherit">changer</a>' : '') + '</small>';
     const retard = mesTaches().filter(t => t.statut !== 'Fait' && jour(t.echeance) && jour(t.echeance) <= auj).length;
     let tabs = [['taches', 'Mes tâches', retard]].concat(D.estAD ? [['clients', 'Clients'], ['installs', 'Installations']] : [], D.prets ? [['prets', 'Prêts']].concat(D.estAD ? [['atelier', 'Atelier']] : []) : [], D.estAD || estConsoSoc(D.moi && D.moi.societe) ? [['instr', 'Réparations instruments']] : [], D.estAD ? [['pieces', 'Retours pièces']] : [], D.devis ? [['devis', 'Devis entretien']] : [], D.publier !== false ? [['publier', 'Publier']] : [], D.revisions ? [['revs', 'Révisions']] : [], D.conso ? [['conso', 'Consommables']] : [],
-      D.estAD ? [['demandes', 'Demandes des cabinets'], ['doctech', 'Doc technique'], ['financement', 'Financement']] : [], D.prospects ? [['prospects', 'Prospects']] : [], D.voitTout ? [['souscr', 'Souscriptions']] : [], [['conges', 'Congés'], ['docs', 'Documents'], ['aide', 'Mode d\'emploi']]);
+      D.estAD ? [['demandes', 'Demandes des cabinets'], ['doctech', 'Doc technique'], ['financement', 'Financement']] : [], D.prospects ? [['prospects', 'Prospects']] : [], D.voitTout ? [['souscr', 'Souscriptions']] : [], [['formations', 'Formations'], ['conges', 'Congés'], ['docs', 'Documents'], ['aide', 'Mode d\'emploi']]);
     // Le gérant voit tout, dans les deux applis
     if (D.voitTout) { /* tous les onglets */ }
-    else if (APP === 'conso') tabs = [['taches', 'Mes tâches', retard], ['clients', 'Clients']].concat(D.publier !== false ? [['publier', 'Publier']] : [], [['conso', 'Consommables'], ['demandes', 'Demandes des cabinets']], D.prospects ? [['prospects', 'Prospects']] : [], [['conges', 'Congés'], ['docs', 'Documents'], ['aide', 'Mode d\'emploi']]);
+    else if (APP === 'conso') tabs = [['taches', 'Mes tâches', retard], ['clients', 'Clients']].concat(D.publier !== false ? [['publier', 'Publier']] : [], [['conso', 'Consommables'], ['demandes', 'Demandes des cabinets']], D.prospects ? [['prospects', 'Prospects']] : [], [['formations', 'Formations'], ['conges', 'Congés'], ['docs', 'Documents'], ['aide', 'Mode d\'emploi']]);
     else if (D.estAD) tabs = tabs.filter(t => t[0] !== 'conso');
     TABS = tabs.map(t => t[0]);
     if (onglet !== 'recherche' && !tabs.some(t => t[0] === onglet)) onglet = 'taches';
@@ -298,7 +298,7 @@
     const sous = (dispo.find(r => r[0] === rubOn) || ['', '', []])[2];
     document.getElementById('sousnav').innerHTML = sous.length > 1 ? sous.map(t => '<button class="' + (onglet === t[0] ? 'on' : '') + '" onclick="aller(\'' + t[0] + '\')">' + t[1] + (t[2] ? '<span class="nb">' + t[2] + '</span>' : '') + '</button>').join('') : '';
     const rq = document.getElementById('rechQ'); if (rq && document.activeElement !== rq) rq.value = RQ;
-    ({ recherche: vueRecherche, taches: vueTaches, clients: vueClients, installs: vueInstalls, conso: vueConso, demandes: vueDemandes, orga: vueOrga, docs: vueDocs, revs: vueRevs, chantiers: vueChantiers, devis: vueDevis, prets: vuePrets, atelier: vueAtelier, instr: vueInstr, pieces: vuePieces, publier: vuePublier, aide: vueAide, doctech: vueDocTech, prospects: vueProspects, souscr: vueSouscr, financement: vueFinancement, conges: vueConges })[onglet]();
+    ({ recherche: vueRecherche, taches: vueTaches, clients: vueClients, installs: vueInstalls, conso: vueConso, demandes: vueDemandes, orga: vueOrga, docs: vueDocs, revs: vueRevs, chantiers: vueChantiers, devis: vueDevis, prets: vuePrets, atelier: vueAtelier, instr: vueInstr, pieces: vuePieces, publier: vuePublier, aide: vueAide, doctech: vueDocTech, prospects: vueProspects, souscr: vueSouscr, financement: vueFinancement, conges: vueConges, formations: vueFormations })[onglet]();
   }
   function aller(o) {
     onglet = o; PD = []; facVue = false; saisie = false;
@@ -2255,9 +2255,57 @@ function reduirePhotoBrute(file) {
 
   // ---------------- Rubriques, recherche globale, liens entre onglets ----------------
   const RUBRIQUES = [['jour', '🗂️ Administratif', ['taches', 'demandes', 'conges']], ['sav', '🔧 SAV', ['pieces', 'instr', 'prets', 'atelier', 'revs', 'doctech']],
-    ['cab', '👥 Cabinets', ['clients', 'installs']], ['com', '💶 Commercial', ['prospects', 'souscr', 'devis', 'financement']], ['conso', '📦 Consommables', ['conso']], ['docs', '📁 Documents', ['docs', 'publier', 'aide']]];
+    ['cab', '👥 Cabinets', ['clients', 'installs']], ['com', '💶 Commercial', ['prospects', 'souscr', 'devis', 'financement', 'formations']], ['conso', '📦 Consommables', ['conso']], ['docs', '📁 Documents', ['docs', 'publier', 'aide']]];
   let RQ = '';
   function rechercher(v) { RQ = v; clearTimeout(window.__rq); window.__rq = setTimeout(() => { if (RQ.trim().length >= 2) { onglet = 'recherche'; afficher(); } else if (onglet === 'recherche') { onglet = 'taches'; afficher(); } }, 250); }
+  // ---------------- Formations (AFGSU, présentations…) : petit tableau facile à remplir ----------------
+  let FO_EDIT = '', FO_PASSEES = false;
+  const FO_TITRES = ['AFGSU niveau 1 (initiale)', 'AFGSU niveau 2 (initiale)', 'AFGSU recyclage', 'Soirée de présentation des nouveautés', 'Formation matériel'];
+  const FO_LIEU = 'Showroom Alternative Dentaire, 10 rue de la Prade, 34880 Lavérune';
+  const foDate = s => { if (!s) return ''; const p = String(s).split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : s; };
+  function foLigneEdit(f) {
+    f = f || {}; const id = f.id || '';
+    return '<tr class="fo-edit" data-id="' + esc(id) + '"><td><input type="date" class="fo-date" value="' + esc(f.date || '') + '"><br><input type="date" class="fo-fin" value="' + esc(f.fin || '') + '" title="Fin (si plusieurs jours)"></td>' +
+      '<td><input class="fo-heure" placeholder="9h-17h" value="' + esc(f.heure || '') + '" style="width:80px"></td>' +
+      '<td><input class="fo-titre" list="foTitres" placeholder="Formation" value="' + esc(f.titre || '') + '"></td>' +
+      '<td><textarea class="fo-desc" rows="2" placeholder="Description, programme, public…">' + esc(f.description || '') + '</textarea></td>' +
+      '<td><input class="fo-lieu" value="' + esc(id ? (f.lieu || '') : FO_LIEU) + '"></td>' +
+      '<td><input class="fo-places" type="number" min="0" value="' + esc(f.places || '') + '" style="width:60px"><br><input class="fo-inscrits" type="number" min="0" placeholder="inscrits" value="' + esc(f.inscrits || '') + '" style="width:60px"></td>' +
+      '<td style="white-space:nowrap"><button class="btn" onclick="foEnregistrer(this)">✓ Enregistrer</button>' + (id ? ' <button class="btn-light" onclick="FO_EDIT=\'\';vueFormations()">Annuler</button>' : '') + '</td></tr>';
+  }
+  async function vueFormations() {
+    const main = document.getElementById('main');
+    let r; try { r = await api('form_liste'); } catch (e) { r = { ok: false, message: 'Connexion impossible.' }; }
+    if (!r || !r.ok) { main.innerHTML = '<h2>Formations</h2><div class="vide">' + esc((r && r.message) || 'Erreur') + '</div>'; return; }
+    const auj = new Date().toISOString().slice(0, 10);
+    const L = (r.formations || []).slice().sort((a, b) => String(a.date).localeCompare(String(b.date)));
+    const avenir = L.filter(f => (f.fin || f.date) >= auj), passees = L.filter(f => (f.fin || f.date) < auj).reverse();
+    const ligne = f => FO_EDIT === f.id ? foLigneEdit(f) : '<tr><td><b>' + esc(foDate(f.date)) + '</b>' + (f.fin && f.fin !== f.date ? '<br><small>au ' + esc(foDate(f.fin)) + '</small>' : '') + '</td><td>' + esc(f.heure || '') + '</td><td><b style="color:var(--navy)">' + esc(f.titre || '') + '</b></td><td style="white-space:pre-wrap">' + esc(f.description || '') + '</td><td><small>' + esc(f.lieu || '') + '</small></td><td>' + (f.places ? esc((f.inscrits || 0) + ' / ' + f.places) : esc(f.inscrits || '')) + '</td>' +
+      '<td style="white-space:nowrap"><button class="btn-light" title="Modifier" onclick="FO_EDIT=\'' + esc(f.id) + '\';vueFormations()">✎</button> <button class="btn-light" title="Supprimer" onclick="foSupprimer(\'' + esc(f.id) + '\')">🗑</button></td></tr>';
+    const tete = '<tr><th>Date</th><th>Horaires</th><th>Formation</th><th>Description</th><th>Lieu</th><th>Places</th><th></th></tr>';
+    main.innerHTML = '<h2>Formations</h2><p class="sub">Dates et description des formations (AFGSU initiale et recyclage, soirées…). Remplissez la première ligne puis « Enregistrer ».</p>' +
+      '<datalist id="foTitres">' + FO_TITRES.map(t => '<option value="' + esc(t) + '">').join('') + '</datalist>' +
+      '<div class="card" style="overflow-x:auto"><table class="fo-tab">' + tete + (FO_EDIT ? '' : foLigneEdit(null)) + (avenir.length ? avenir.map(ligne).join('') : '<tr><td colspan="7" class="vide">Aucune formation à venir.</td></tr>') + '</table></div>' +
+      (passees.length ? '<p><button class="btn-light" onclick="FO_PASSEES=!FO_PASSEES;vueFormations()">' + (FO_PASSEES ? '▾' : '▸') + ' Formations passées (' + passees.length + ')</button></p>' + (FO_PASSEES ? '<div class="card" style="overflow-x:auto;opacity:.75"><table class="fo-tab">' + tete + passees.map(ligne).join('') + '</table></div>' : '') : '') +
+      '<style>.fo-tab{width:100%;border-collapse:collapse;font-size:13.5px}.fo-tab th{background:#EEF2F8;color:var(--navy);text-align:left;padding:6px 8px;font-size:12.5px}.fo-tab td{padding:6px 8px;border-top:1px solid var(--line);vertical-align:top}.fo-tab input,.fo-tab textarea{font:inherit;border:1.5px solid var(--line);border-radius:8px;padding:5px 7px;width:100%;box-sizing:border-box}.fo-tab input[type=date]{min-width:130px;margin-bottom:3px}.fo-edit td{background:#FFFBEF}</style>';
+  }
+  async function foEnregistrer(b) {
+    const tr = b.closest('tr'), v = c => (tr.querySelector('.' + c) || {}).value || '';
+    const f = { id: tr.dataset.id || '', date: v('fo-date'), fin: v('fo-fin'), heure: v('fo-heure').trim(), titre: v('fo-titre').trim(), description: v('fo-desc').trim(), lieu: v('fo-lieu').trim(), places: v('fo-places'), inscrits: v('fo-inscrits') };
+    if (!f.date) { alert('Indiquez la date de la formation.'); return; }
+    if (!f.titre) { alert('Indiquez le nom de la formation.'); return; }
+    if (f.fin && f.fin < f.date) { alert('La date de fin est avant la date de début.'); return; }
+    b.disabled = true; b.textContent = 'Enregistrement…';
+    let r; try { r = await api(f.id ? 'form_maj' : 'form_ajouter', f); } catch (e) { r = { ok: false, message: 'Connexion impossible.' }; }
+    if (!r || !r.ok) { alert((r && r.message) || 'Erreur'); b.disabled = false; b.textContent = '✓ Enregistrer'; return; }
+    FO_EDIT = ''; saisie = false; vueFormations();
+  }
+  async function foSupprimer(id) {
+    if (!confirm('Supprimer cette formation ?')) return;
+    let r; try { r = await api('form_suppr', { id }); } catch (e) { r = { ok: false, message: 'Connexion impossible.' }; }
+    if (!r || !r.ok) { alert((r && r.message) || 'Erreur'); return; }
+    vueFormations();
+  }
   // ---------------- Congés du personnel : demande → validation (Bruno) → agenda Extrabat (Séverine) ----------------
   let CG = null, cgDecal = 0, cgForm = false, cgEquipe = 'tous';
   const CG_COUL = { 'Demandée': '#F0A830', 'Acceptée': '#2E6FD8', "Sur l'agenda": '#1E8449' };
