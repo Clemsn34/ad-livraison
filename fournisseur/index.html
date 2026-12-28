@@ -51,7 +51,7 @@
   const radios = (nom, l, v) => '<div class="choix">' + l.map(x => '<label><input type="radio" name="' + esc(nom) + '" value="' + esc(x) + '"' + (v === x ? ' checked' : '') + '>' + esc(x) + '</label>').join('') + '</div>';
   function demande(d) {
     return '<div class="card or" data-d="' + esc(d.fid) + '"><h2>Participez-vous ?</h2><b>' + esc(d.titre) + '</b><div>' + esc(d.date) + (d.heure ? ', ' + esc(d.heure) : '') + '</div><div class="sub" style="margin:0">' + esc(d.lieu) + '</div>' + radios('d' + d.fid, ['Oui', 'Non'], d.reponse) +
-      '<div class="avec"' + (d.reponse === 'Oui' ? '' : ' hidden') + '><h3>Avec quoi ?</h3>' + parts(d.participations.length ? d.participations : D.participations) + '</div><label>Message (facultatif)</label><textarea rows="2" maxlength="1000">' + esc(d.message) + '</textarea><p class="err" role="status"></p><button type="button" onclick="repondre(this)">' + (d.reponse ? 'Modifier ma réponse' : 'Envoyer ma réponse') + '</button></div>';
+      '<div class="avec"' + (d.reponse === 'Oui' ? '' : ' hidden') + '>' + (d.personnes === undefined ? '' : '<label>Combien serez-vous sur place ? (pour prévoir le repas)</label><input type="number" class="nbp" min="1" max="50" style="max-width:120px" value="' + esc(d.personnes || '') + '">') + '<h3>Avec quoi ?</h3>' + parts(d.participations.length ? d.participations : D.participations) + '</div><label>Message (facultatif)</label><textarea rows="2" maxlength="1000">' + esc(d.message) + '</textarea><p class="err" role="status"></p><button type="button" onclick="repondre(this)">' + (d.reponse ? 'Modifier ma réponse' : 'Envoyer ma réponse') + '</button></div>';
   }
   function afficher() {
     $('m').innerHTML = '<h1>' + esc(D.nom) + ', construisons ces formations ensemble</h1><p class="sub">Dites-nous ce qui vous intéresse et ce que vous pouvez apporter. Vous pouvez revenir modifier vos réponses quand vous voulez avec le même lien.</p>' + D.demandes.map(demande).join('') +
@@ -78,8 +78,8 @@
   }
   async function repondre(b) {
     const c = b.closest('[data-d]'), x = c.querySelector('input[type=radio]:checked'), er = c.querySelector('.err'); er.className = 'err';
-    if (!x) { er.textContent = 'Choisissez Oui ou Non.'; return; } b.disabled = true; let r = null;
-    try { r = await appel('repondre', { fid: c.dataset.d, reponse: x.value, participations: lireParts(c), message: c.querySelector('textarea').value.trim() }); } catch (e) {}
+    if (!x) { er.textContent = 'Choisissez Oui ou Non.'; return; } const nb = c.querySelector('.nbp'); if (nb && x.value === 'Oui' && !(+nb.value >= 1 && +nb.value <= 50)) { er.textContent = 'Indiquez combien vous serez sur place (1 à 50).'; nb.focus(); return; } b.disabled = true; let r = null;
+    try { r = await appel('repondre', { fid: c.dataset.d, reponse: x.value, personnes: nb ? nb.value : '', participations: lireParts(c), message: c.querySelector('textarea').value.trim() }); } catch (e) {}
     b.disabled = false; if (!r || !r.ok) { er.textContent = (r && r.message) || 'Non envoyé : vérifiez votre connexion.'; return; }
     er.className = 'err ok'; er.textContent = '✓ Réponse envoyée, merci.'; b.textContent = 'Modifier ma réponse';
   }
