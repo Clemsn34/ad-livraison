@@ -133,7 +133,7 @@
   const LECT_OPS = { souscr: ['souscriptions'], clients: ['clients'], installs: ['chantiers'], prets: ['prets'], atelier: ['atelier'], revs: ['revisions', 'ctr_liste'], financement: ['proj_catalogue'], conso: ['conso'], demandes: ['demandes', 'projets', 'resultats'], docs: ['docs_societe'], devis: ['devis_init'], conges: ['conges'], formations: ['form_liste', 'form_suivi'], instr: ['instr_liste'], pieces: ['piece_liste'], publier: ['publications'], prospects: ['prospects'] };
   const LECT = { factures: 1 }; Object.keys(LECT_OPS).forEach(k => LECT_OPS[k].forEach(o => { LECT[o] = 1; }));
   // Appels qui ne modifient rien : ils ne périment pas la mémoire
-  const SANS_EFFET = /^(init|login|form_liste|form_suivi|form_visuel|form_convertir|rch_prep|pret_photo_ouvrir|cab_docs|client_dossiers|fiche_client|parc_cabinet|doc_recherche|doc_dossier|resultats|projets|postes|doublons|devis_liste|exb_fiche|modele_textes|modele_apercu|doc_fichier|cab_doc_ouvrir|doc_ouvrir|facture_pdf|factures_envoyees|traduire|tache_infos|install_exb_chercher|tache_photo_ouvrir|notif_etat|install_exb_etat|souscriptions|sous_test_pdf|cabInfo|accesLire|parcRenouveler)$/;
+  const SANS_EFFET = /^(init|login|form_liste|form_suivi|form_fournisseurs|form_visuel|form_convertir|rch_prep|pret_photo_ouvrir|cab_docs|client_dossiers|fiche_client|parc_cabinet|doc_recherche|doc_dossier|resultats|projets|postes|doublons|devis_liste|exb_fiche|modele_textes|modele_apercu|doc_fichier|cab_doc_ouvrir|doc_ouvrir|facture_pdf|factures_envoyees|traduire|tache_infos|install_exb_chercher|tache_photo_ouvrir|notif_etat|install_exb_etat|souscriptions|sous_test_pdf|cabInfo|accesLire|parcRenouveler)$/;
   const MEM = {}, EN_COURS = {}, ATTENTE = {}; let GEN = 0, saisie = false, TABS = [];
   const cleMem = op => cleCache() + '|' + op;
   const bdd = new Promise(res => { try { const q = indexedDB.open('agence_lect', 1); q.onupgradeneeded = () => q.result.createObjectStore('l'); q.onsuccess = () => res(q.result); q.onerror = () => res(null); q.onblocked = () => res(null); } catch (e) { res(null); } });
@@ -2260,7 +2260,7 @@ function reduirePhotoBrute(file) {
   function rechercher(v) { RQ = v; clearTimeout(window.__rq); window.__rq = setTimeout(() => { if (RQ.trim().length >= 2) { onglet = 'recherche'; afficher(); } else if (onglet === 'recherche') { onglet = 'taches'; afficher(); } }, 250); }
   // ---------------- Formations (AFGSU, présentations…) : tableau, visuel (photo, flyer) et page d'inscription ----------------
   // Le visuel est rattaché au NOM de la formation : toutes ses dates, et les suivantes, le partagent.
-  let FO_EDIT = '', FO_PASSEES = false, FO_MODELE = null, FO = [], FO_VIS = {}, FO_ORGS = null, FO_CABS = 0, FO_SERVEUR = true, FV = null;
+  let FO_EDIT = '', FO_PASSEES = false, FO_MODELE = null, FO = [], FO_VIS = {}, FO_ORGS = null, FO_CABS = null, FF = null, FF_FID = '', FO_SERVEUR = true, FV = null;
   let FO_VUE = 'dates', FI = null, FI_FILTRE = '', FI_NOUV = false, FI_ORGA = '';
   const FO_TITRES = ['AFGSU niveau 1 (initiale)', 'AFGSU niveau 2 (initiale)', 'AFGSU recyclage', 'Soirée de présentation des nouveautés', 'Formation matériel'];
   const FO_LIEU = 'Showroom Alternative Dentaire, 10 rue de la Prade, 34880 Lavérune';
@@ -2306,9 +2306,10 @@ function reduirePhotoBrute(file) {
     let r; try { r = await api('form_liste'); } catch (e) { r = { ok: false, message: 'Connexion impossible.' }; }
     if (onglet !== 'formations') return;
     if (!r || !r.ok) { main.innerHTML = '<h2>Formations</h2><div class="vide">' + esc((r && r.message) || 'Erreur') + '</div>'; return; }
-    FO_CABS = r.cabinets || 0; if (!FO_CABS && FO_VUE === 'cabs') FO_VUE = 'dates';
+    FO_CABS = typeof r.cabinets === 'number' ? r.cabinets : null; if (!FO_CABS && FO_VUE === 'cabs') FO_VUE = 'dates';
     const auj = foAuj(), ongl = foOnglets(Array.isArray(r.visuels));
     FO = r.formations || []; FO_SERVEUR = Array.isArray(r.visuels); FO_VIS = {}; (r.visuels || []).forEach(v => { FO_VIS[foCle(v.titre)] = v; }); FO_ORGS = Array.isArray(r.organismes) ? r.organismes : null;
+    if (FO_SERVEUR && FO_VUE === 'four') { await foVueFour(main, ongl); return; }
     if (FO_SERVEUR && FO_VUE !== 'dates') { await foVueSuivi(main, ongl); return; }
     const L = FO.slice().sort((a, b) => String(a.date).localeCompare(String(b.date)));
     const avenir = L.filter(f => (f.fin || f.date) >= auj), passees = L.filter(f => (f.fin || f.date) < auj).reverse();
@@ -2317,7 +2318,7 @@ function reduirePhotoBrute(file) {
       const v = FO_VIS[foCle(f.titre)], id = esc(f.id), passee = (f.fin || f.date) < auj;
       return '<tr><td><b>' + esc(foDate(f.date)) + '</b>' + (f.fin && f.fin !== f.date ? '<br><small>au ' + esc(foDate(f.fin)) + '</small>' : '') + '</td><td>' + esc(f.heure || '') + '</td><td>' + (v && foImg(v.mini) ? '<img class="fo-mini" src="' + foImg(v.mini) + '" alt="">' : '') + '<b style="color:var(--navy)">' + esc(f.titre || '') + '</b></td><td style="white-space:pre-wrap">' + esc(f.description || '') + '</td><td><small>' + esc(f.lieu || '') + '</small></td><td>' + (f.places ? esc((f.inscrits || 0) + ' / ' + f.places) : esc(f.inscrits || '')) + '</td></tr>' +
         '<tr class="fo-act"><td colspan="6"><button class="btn-light" onclick="foModifier(\'' + id + '\')">✎ Modifier</button><button class="btn-light" onclick="foRefaireDates(\'' + id + '\')">📅 Autres dates</button>' +
-        (FO_SERVEUR ? '<button class="btn-light" onclick="FO_VUE=\'inscrits\';FI_FILTRE=\'' + id + '\';vueFormations()">👥 Inscrits' + (f.inscrits ? ' (' + f.inscrits + ')' : '') + '</button>' + (passee ? '' : '<a class="btn-light" target="_blank" rel="noopener" href="' + FO_PAGE + encodeURIComponent(foCle(f.titre)) + '">👁 Page d\'inscription</a><button class="btn-light" onclick="foCopier(this,\'' + id + '\')">🔗 Copier le lien</button>') + (v ? '<button class="btn-light" onclick="foTelecharger(this,\'' + id + '\')">⬇ Visuel</button>' : '') : '') +
+        (FO_SERVEUR ? '<button class="btn-light" onclick="FO_VUE=\'inscrits\';FI_FILTRE=\'' + id + '\';vueFormations()">👥 Inscrits' + (f.inscrits ? ' (' + f.inscrits + ')' : '') + '</button>' + (passee || FO_CABS === null ? '' : '<button class="btn-light" onclick="FO_VUE=\'four\';FF_FID=\'' + id + '\';vueFormations()">🤝 Fournisseurs</button>') + (passee ? '' : '<a class="btn-light" target="_blank" rel="noopener" href="' + FO_PAGE + encodeURIComponent(foCle(f.titre)) + '">👁 Page d\'inscription</a><button class="btn-light" onclick="foCopier(this,\'' + id + '\')">🔗 Copier le lien</button>') + (v ? '<button class="btn-light" onclick="foTelecharger(this,\'' + id + '\')">⬇ Visuel</button>' : '') : '') +
         '<button class="btn-light" onclick="foSupprimer(\'' + id + '\')">🗑 Supprimer</button></td></tr>';
     };
     const tete = '<tr><th>Date</th><th>Horaires</th><th>Formation</th><th>Description</th><th>Lieu</th><th>Places</th></tr>';
@@ -2544,7 +2545,7 @@ function reduirePhotoBrute(file) {
     b.disabled = false; b.textContent = t;
   }
   // ----- Suivi : inscrits (qui, comment, règlements) et organismes -----
-  const foOnglets = ok => ok ? '<div class="chips" style="margin:6px 0 12px">' + [['dates', '📅 Dates et visuels'], ['inscrits', '👥 Inscrits et règlements'], ['orga', '🏢 Organismes']].concat(FO_CABS ? [['cabs', '🏥 Nouveaux cabinets (' + FO_CABS + ')']] : []).map(o => '<button class="' + (FO_VUE === o[0] ? 'btn' : 'btn-light') + '" onclick="FO_VUE=\'' + o[0] + '\';FI_FILTRE=\'\';FI_NOUV=false;vueFormations()">' + o[1] + '</button>').join('') + '<button class="btn-light" onclick="perime();vueFormations()">↻ Actualiser</button></div>' : '';
+  const foOnglets = ok => ok ? '<div class="chips" style="margin:6px 0 12px">' + [['dates', '📅 Dates et visuels'], ['inscrits', '👥 Inscrits et règlements'], ['orga', '🏢 Organismes']].concat(FO_CABS !== null ? [['four', '🤝 Fournisseurs']] : []).concat(FO_CABS ? [['cabs', '🏥 Nouveaux cabinets (' + FO_CABS + ')']] : []).map(o => '<button class="' + (FO_VUE === o[0] ? 'btn' : 'btn-light') + '" onclick="FO_VUE=\'' + o[0] + '\';FF_FID=\'\';FI_FILTRE=\'\';FI_NOUV=false;vueFormations()">' + o[1] + '</button>').join('') + '<button class="btn-light" onclick="perime();vueFormations()">↻ Actualiser</button></div>' : '';
   const foEuros = n => (Math.round(n * 100) / 100).toLocaleString('fr-FR', { minimumFractionDigits: n % 1 ? 2 : 0 }) + ' €';
   const foReste = p => p.attente || p.regle ? 0 : Math.max(0, (Number(p.prix) || 0) - (p.acompteRecu ? Number(p.acompte) || 0 : 0));
   function foBilan(l) {
@@ -2631,6 +2632,51 @@ function reduirePhotoBrute(file) {
     z.innerHTML = '<p class="err">' + esc((r && r.message) || 'Connexion coupée. Actualisez avant de réessayer.') + '</p>' + ((r && r.doublons) || []).map(d => '<div class="card" style="margin:6px 0"><b>' + esc(d.nom) + '</b> <span class="meta">n° ' + esc(d.id) + (d.adresse ? ' · ' + esc(d.adresse) : '') + ' · ' + esc(d.criteres) + '</span><br><button class="btn-light" style="margin-top:6px" onclick="foCab(this,{extrabat:\'' + esc(d.id) + '\'})">C\'est lui : relier</button></div>').join('') +
       (r && r.doublons ? '<button class="btn-light" onclick="if(confirm(\'Créer une nouvelle fiche alors que celles-ci se ressemblent ?\'))foCab(this,{nouveau:true})">Aucun de ceux-là : créer une nouvelle fiche</button>' : '');
   }
+  // ----- Fournisseurs : liste proposée, réponses, demande de participation par formation -----
+  async function foVueFour(main, ongl) {
+    let r; try { r = await api('form_fournisseurs'); } catch (e) { r = null; }
+    if (onglet !== 'formations' || FO_VUE !== 'four') return;
+    if (!r || !r.ok) { main.innerHTML = '<h2>Formations</h2>' + ongl + '<div class="vide">' + esc((r && r.message) || 'Connexion impossible.') + '</div>'; return; }
+    FF = r; const f = FO.find(x => x.id === FF_FID);
+    main.innerHTML = '<h2>Formations</h2>' + ongl + (f ? ffDemander(f) : ffListe()) + '<style>.ff-c{display:flex;gap:8px;align-items:center;margin-bottom:6px}.ff-c input[type=checkbox]{width:20px;height:20px;flex:none}.ff-c .n{flex:2}.ff-c .d{flex:3}.ff-l{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-top:1px solid var(--line)}.ff-l input{width:20px;height:20px;flex:none;margin-top:2px}</style>';
+  }
+  const ffBdg = (t, i) => '<span class="bdg ' + (i === 'Oui' ? 'v' : i === 'Non' ? 'r' : 'o') + '">' + esc(t) + '</span>';
+  const ffLigneCat = c => '<div class="ff-c"><input type="checkbox" title="Proposée aux fournisseurs"' + (c.actif ? ' checked' : '') + '><input class="n" placeholder="Formation ou événement" value="' + esc(c.nom || '') + '"><input class="d" placeholder="Détail (facultatif)" value="' + esc(c.detail || '') + '"></div>';
+  function ffListe() {
+    const F = FF.fournisseurs, act = FF.catalogue.filter(c => c.actif), att = F.filter(o => o.email && !o.repondu);
+    const synth = act.map(c => { const l = F.map(o => [o.nom, o.souhaits[c.cle]]).filter(x => x[1] && x[1].interet && x[1].interet !== 'Non'); return '<tr><td><b>' + esc(c.nom) + '</b></td><td>' + (l.map(x => ffBdg(x[0] + (x[1].duree ? ' · ' + x[1].duree : ''), x[1].interet)).join(' ') || '<span class="meta">Personne pour l\'instant</span>') + '</td></tr>'; }).join('');
+    return '<p class="sub">Chaque fournisseur a sa page : il coche les formations qui l\'intéressent, la durée à prévoir et ce qu\'il apporte. Il ne voit ni les autres fournisseurs ni vos inscrits.</p>' +
+      '<div class="card"><b style="color:var(--navy)">1. Formations proposées aux fournisseurs</b><div class="meta" style="margin-bottom:8px">Cochées : visibles sur leur page.</div><div id="ffCat">' + FF.catalogue.map(ffLigneCat).join('') + ffLigneCat({ actif: true }) + '</div><button class="btn-light" onclick="document.getElementById(\'ffCat\').insertAdjacentHTML(\'beforeend\',ffLigneCat({actif:true}))">+ Ligne</button> <button class="btn" onclick="ffCatalogue(this)">Enregistrer la liste</button></div>' +
+      '<div class="card"><b style="color:var(--navy)">2. Leur demander</b><div class="meta">L\'e-mail envoyé :</div><div class="fi-msg" style="background:#F6F8FC;border-radius:10px;padding:10px 14px;margin:6px 0 10px"><b>' + esc(FF.mail.sujet) + '</b>' + FF.mail.corps.replace(/<(?!\/?(p|ul|li)>)[^>]*>/g, '') + '</div>' +
+      (F.map(o => '<label class="ff-l"><input type="checkbox" value="' + esc(o.nom) + '"' + (o.email ? (o.repondu || o.envoye ? '' : ' checked') : ' disabled') + '><span><b>' + esc(o.nom) + '</b> <span class="meta">' + esc(o.email || 'E-mail à renseigner dans Organismes') + '</span><br>' + (o.repondu ? ffBdg('Répondu le ' + o.repondu.slice(0, 10), 'Oui') : o.envoye ? ffBdg('Demande envoyée le ' + o.envoye.slice(0, 10), '') : '<span class="meta">Pas encore demandé</span>') + '</span></label>').join('') || '<div class="vide">Aucun fournisseur : ajoutez-les dans l\'onglet Organismes, avec leur e-mail.</div>') +
+      (F.length ? '<button class="btn" style="margin-top:10px" onclick="ffEnvoyer(this)"' + (act.length ? '' : ' disabled') + '>✉ Envoyer la demande aux cochés</button>' + (act.length ? '' : ' <span class="meta">Enregistrez d\'abord la liste des formations.</span>') : '') + '</div>' +
+      (synth ? '<div class="card"><b style="color:var(--navy)">3. Qui est intéressé par quoi</b><div class="tw" style="margin:6px 0 0"><table>' + synth + '</table></div></div>' : '') +
+      F.map((o, i) => '<div class="card"><div class="row" style="flex-wrap:wrap"><b style="flex:1;color:var(--navy);font-size:15.5px">🤝 ' + esc(o.nom) + '</b><button class="btn-light" onclick="ffLien(this,' + i + ')">🔗 Copier le lien de sa page</button></div>' + (o.repondu ? ffReponse(o) : '<div class="meta">Pas encore de réponse.</div>') + '</div>').join('');
+  }
+  function ffReponse(o) {
+    const l = Object.values(o.souhaits), li = (t, v) => v ? '<div style="margin-top:6px"><b>' + t + ' :</b> ' + esc(v) + '</div>' : '';
+    return '<div style="margin-top:4px">' + l.map(s => ffBdg((s.interet === 'Non' ? '✗ ' : '') + s.nom + (s.duree ? ' · ' + s.duree : ''), s.interet)).join(' ') + '</div>' + l.filter(s => s.precision).map(s => li(esc(s.nom), s.precision)).join('') + li('Apporte', o.participations.join(', ')) + li('Budget maximum', o.budget === '' ? '' : foEuros(Number(o.budget))) + li('Dates possibles', o.dates) + li('Propose', o.autre) + li('Interlocuteur', o.interlocuteur);
+  }
+  // Demande de participation pour une date précise : les fournisseurs intéressés sont cochés d'avance
+  function ffDemander(f) {
+    const t = foCle(f.titre), c = FF.catalogue.find(x => x.cle === t) || FF.catalogue.find(x => t.includes(x.cle) || x.cle.includes(t)), D = FF.demandes.filter(d => d.fid === f.id);
+    const rang = o => { const s = c && o.souhaits[c.cle]; return !s ? 2 : s.interet === 'Oui' ? 0 : s.interet === 'Non' ? 3 : 1; };
+    const F = FF.fournisseurs.filter(o => foCle(o.nom) !== foCle(f.organisme)).sort((a, b) => rang(a) - rang(b));
+    return '<p><button class="btn-light" onclick="FF_FID=\'\';vueFormations()">← Tous les fournisseurs</button></p><div class="card"><b style="color:var(--navy);font-size:15.5px">' + esc(f.titre) + '</b><div class="meta">' + esc(foJourLong(f.date)) + (f.heure ? ', ' + esc(f.heure) : '') + '</div><p class="meta">Le fournisseur reçoit la date et le lieu, et répond sur sa page. Il ne voit pas qui assure la formation ni qui d\'autre participe.</p>' +
+      (F.map(o => { const s = c && o.souhaits[c.cle], d = D.find(x => foCle(x.organisme) === foCle(o.nom)); return '<label class="ff-l"><input type="checkbox" value="' + esc(o.nom) + '"' + (!o.email ? ' disabled' : !d && rang(o) < 2 ? ' checked' : '') + '><span><b>' + esc(o.nom) + '</b> ' + (s && s.interet ? ffBdg('Intéressé : ' + s.interet + (s.duree ? ' · ' + s.duree : ''), s.interet) : '<span class="meta">N\'a pas répondu pour cette formation</span>') + (o.email ? '' : ' <span class="meta">E-mail à renseigner</span>') +
+        (d ? '<br>' + (d.reponse ? ffBdg(d.reponse === 'Oui' ? '✓ Participe' : 'Ne participe pas', d.reponse) + (d.participations.length ? '<div class="meta">Apporte : ' + esc(d.participations.join(', ')) + '</div>' : '') + (d.message ? '<div class="meta">« ' + esc(d.message) + ' »</div>' : '') : ffBdg('Demandé le ' + d.le.slice(0, 10) + ', sans réponse', '')) : '') + '</span></label>'; }).join('') || '<div class="vide">Aucun fournisseur : ajoutez-les dans l\'onglet Organismes.</div>') +
+      (F.length ? '<button class="btn" style="margin-top:10px" onclick="ffEnvoyer(this)">✉ Leur demander s\'ils participent</button>' : '') + '</div>';
+  }
+  async function ffCatalogue(b) {
+    const lignes = [...document.querySelectorAll('#ffCat .ff-c')].map(l => ({ actif: l.querySelector('[type=checkbox]').checked, nom: l.querySelector('.n').value.trim(), detail: l.querySelector('.d').value.trim() })).filter(l => l.nom);
+    b.disabled = true; let r; try { r = await api('form_catalogue', { lignes }); } catch (e) { r = null; } if (!r || !r.ok) { b.disabled = false; alert((r && r.message) || 'Connexion impossible : rien n\'a été enregistré.'); return; } vueFormations();
+  }
+  async function ffEnvoyer(b) {
+    const noms = [...b.closest('.card').querySelectorAll('.ff-l input:checked')].map(i => i.value); if (!noms.length) { alert('Cochez au moins un fournisseur.'); return; }
+    if (!confirm('Envoyer un e-mail à ' + noms.length + ' fournisseur(s) ?\n' + noms.join(', '))) return;
+    b.disabled = true; let r; try { r = await api(FF_FID ? 'form_fourn_demander' : 'form_fourn_envoyer', { noms, fid: FF_FID }); } catch (e) { r = null; } alert((r && r.message) || 'Connexion coupée : actualisez pour voir ce qui est parti avant de recommencer.'); vueFormations();
+  }
+  async function ffLien(b, i) { const u = FF.fournisseurs[i].lien, t = b.textContent; try { await navigator.clipboard.writeText(u); b.textContent = '✓ Lien copié'; setTimeout(() => { b.textContent = t; }, 1800); } catch (e) { prompt('Copiez le lien :', u); } }
   async function foOrgaEnr(b) {
     const c = b.closest('.card'), nom = c.dataset.o || c.querySelector('.oN').value.trim(); if (!nom) { alert('Indiquez le nom de l\'organisme.'); return; }
     b.disabled = true; let r; try { r = await api('form_organisme', Object.assign({ nom }, foLireOrga(c))); } catch (e) { r = null; } if (!r || !r.ok) { b.disabled = false; alert((r && r.message) || 'Connexion impossible.'); return; } vueFormations();
