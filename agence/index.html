@@ -133,7 +133,7 @@
   const LECT_OPS = { souscr: ['souscriptions'], clients: ['clients'], installs: ['chantiers'], prets: ['prets'], atelier: ['atelier'], revs: ['revisions', 'ctr_liste'], financement: ['proj_catalogue'], conso: ['conso'], demandes: ['demandes', 'projets', 'resultats'], docs: ['docs_societe'], devis: ['devis_init'], conges: ['conges'], formations: ['form_liste', 'form_suivi'], instr: ['instr_liste'], pieces: ['piece_liste'], publier: ['publications'], prospects: ['prospects'] };
   const LECT = { factures: 1 }; Object.keys(LECT_OPS).forEach(k => LECT_OPS[k].forEach(o => { LECT[o] = 1; }));
   // Appels qui ne modifient rien : ils ne périment pas la mémoire
-  const SANS_EFFET = /^(init|login|form_liste|form_suivi|form_fournisseurs|form_traiteur|form_visuel|form_convertir|rch_prep|pret_photo_ouvrir|cab_docs|client_dossiers|fiche_client|parc_cabinet|doc_recherche|doc_dossier|resultats|projets|postes|doublons|devis_liste|exb_fiche|modele_textes|modele_apercu|doc_fichier|cab_doc_ouvrir|doc_ouvrir|facture_pdf|factures_envoyees|traduire|tache_infos|install_exb_chercher|tache_photo_ouvrir|notif_etat|install_exb_etat|souscriptions|sous_test_pdf|cabInfo|accesLire|parcRenouveler)$/;
+  const SANS_EFFET = /^(init|login|form_liste|form_suivi|form_fournisseurs|form_traiteur|form_visuel|form_convertir|rch_prep|pret_photo_ouvrir|cab_docs|client_dossiers|fiche_client|parc_cabinet|doc_recherche|doc_dossier|doc_panne|sav_versions|sav_partie|sav_page|resultats|projets|postes|doublons|devis_liste|exb_fiche|modele_textes|modele_apercu|doc_fichier|cab_doc_ouvrir|doc_ouvrir|facture_pdf|factures_envoyees|traduire|tache_infos|install_exb_chercher|tache_photo_ouvrir|notif_etat|install_exb_etat|souscriptions|sous_test_pdf|cabInfo|accesLire|parcRenouveler)$/;
   const MEM = {}, EN_COURS = {}, ATTENTE = {}; let GEN = 0, saisie = false, TABS = [];
   const cleMem = op => cleCache() + '|' + op;
   const bdd = new Promise(res => { try { const q = indexedDB.open('agence_lect', 1); q.onupgradeneeded = () => q.result.createObjectStore('l'); q.onsuccess = () => res(q.result); q.onerror = () => res(null); q.onblocked = () => res(null); } catch (e) { res(null); } });
@@ -284,7 +284,7 @@
       (D.partage ? ' · <a href="#" onclick="changerQui();return false" style="color:inherit">changer</a>' : '') + '</small>';
     const retard = mesTaches().filter(t => t.statut !== 'Fait' && jour(t.echeance) && jour(t.echeance) <= auj).length;
     let tabs = [['taches', 'Mes tâches', retard]].concat(D.estAD ? [['clients', 'Clients'], ['installs', 'Installations']] : [], D.prets ? [['prets', 'Prêts']].concat(D.estAD ? [['atelier', 'Atelier']] : []) : [], D.estAD || estConsoSoc(D.moi && D.moi.societe) ? [['instr', 'Réparations instruments']] : [], D.estAD ? [['pieces', 'Retours pièces']] : [], D.devis ? [['devis', 'Devis entretien']] : [], D.publier !== false ? [['publier', 'Publier']] : [], D.revisions ? [['revs', 'Révisions']] : [], D.conso ? [['conso', 'Consommables']] : [],
-      D.estAD ? [['demandes', 'Demandes des cabinets'], ['doctech', 'Doc technique'], ['financement', 'Financement']] : [], D.prospects ? [['prospects', 'Prospects']] : [], D.voitTout ? [['souscr', 'Souscriptions']] : [], [['formations', 'Formations'], ['conges', 'Congés'], ['docs', 'Documents'], ['aide', 'Mode d\'emploi']]);
+      D.estAD ? [['demandes', 'Demandes des cabinets'], ['doctech', 'Pannes et docs'], ['financement', 'Financement']] : [], D.prospects ? [['prospects', 'Prospects']] : [], D.voitTout ? [['souscr', 'Souscriptions']] : [], [['formations', 'Formations'], ['conges', 'Congés'], ['docs', 'Documents'], ['aide', 'Mode d\'emploi']]);
     // Le gérant voit tout, dans les deux applis
     if (D.voitTout) { /* tous les onglets */ }
     else if (APP === 'conso') tabs = [['taches', 'Mes tâches', retard], ['clients', 'Clients']].concat(D.publier !== false ? [['publier', 'Publier']] : [], [['conso', 'Consommables'], ['demandes', 'Demandes des cabinets']], D.prospects ? [['prospects', 'Prospects']] : [], [['formations', 'Formations'], ['conges', 'Congés'], ['docs', 'Documents'], ['aide', 'Mode d\'emploi']]);
@@ -2254,7 +2254,7 @@ function reduirePhotoBrute(file) {
   async function pcMaj(b, n) { const v = id => document.getElementById(id).value.trim(); b.disabled = true; const r = await api('piece_maj', { n, mode: v('peMo'), reference: v('peRf'), serie: v('peSe'), commande: v('peCm'), rma: v('peRm'), suivi: v('peSv'), montant: v('peMt'), notes: v('peNo'), casier: v('peCa') }); if (!r.ok) { b.disabled = false; alert(r.message); return; } pcEdit = ''; PCS = null; vuePieces(); }
 
   // ---------------- Rubriques, recherche globale, liens entre onglets ----------------
-  const RUBRIQUES = [['jour', '🗂️ Administratif', ['taches', 'demandes', 'conges']], ['sav', '🔧 SAV', ['pieces', 'instr', 'prets', 'atelier', 'revs', 'doctech']],
+  const RUBRIQUES = [['jour', '🗂️ Administratif', ['taches', 'demandes', 'conges']], ['sav', '🔧 SAV', ['doctech', 'pieces', 'instr', 'prets', 'atelier', 'revs']],
     ['cab', '👥 Cabinets', ['clients', 'installs']], ['com', '💶 Commercial', ['prospects', 'souscr', 'devis', 'financement', 'formations']], ['conso', '📦 Consommables', ['conso']], ['docs', '📁 Documents', ['docs', 'publier', 'aide']]];
   let RQ = '';
   function rechercher(v) { RQ = v; clearTimeout(window.__rq); window.__rq = setTimeout(() => { if (RQ.trim().length >= 2) { onglet = 'recherche'; afficher(); } else if (onglet === 'recherche') { onglet = 'taches'; afficher(); } }, 250); }
@@ -3354,26 +3354,219 @@ function reduirePhotoBrute(file) {
   let DT = { q: '', res: null, dossier: null, pile: [] };
   const tailleF = n => n > 1048576 ? (n / 1048576).toFixed(1).replace('.', ',') + ' Mo' : Math.max(1, Math.round(n / 1024)) + ' ko';
   const iconeF = m => /pdf/.test(m) ? '📕' : /image/.test(m) ? '🖼' : /video/.test(m) ? '🎬' : /sheet|excel/.test(m) ? '📊' : /word|document/.test(m) ? '📄' : '📎';
-  function vueDocTech() {
-    const main = document.getElementById('main');
-    let h = '<h2>Documentation technique</h2><p class="sub">Tapez ou dictez 🎤 la marque, le modèle et, pour une panne, le code d\'erreur : « Melag 23 erreur 12 », « Stern Weber S 200 code E 23 ». Sans code d\'erreur, vous obtenez les dossiers du modèle (manuels, plans de montage, bulletins…).</p>' +
-      '<div class="toolbar"><input id="dtq" style="flex:1;min-width:200px" placeholder="Marque, modèle, code d\'erreur…" value="' + esc(DT.q) + '" onkeydown="if(event.key===\'Enter\')docChercher()">' + (window.SpeechRecognition || window.webkitSpeechRecognition ? '<button class="btn-light" id="dtmic" title="Dicter" onclick="docDicter()">🎤</button>' : '') + '<button class="btn" onclick="docChercher()">Rechercher</button></div><div id="dtpanne"></div><div id="dtres"></div>';
-    main.innerHTML = h;
-    if (DT.dossier) docAfficherDossier(); else if (DT.res) docAfficherRes();
-    else { const el = document.getElementById('dtq'); if (el) el.focus(); docAccueil(); }
+  // ---------------- SAV : pannes, documents et pièces dans une seule recherche ----------------
+  // La base (codes erreur extraits des manuels, liste des documents, pièces) est gardée sur l'appareil :
+  // la recherche se fait ici, sans attendre le serveur. Les images des pages et les PDF viennent du Drive.
+  const SV = { q: '', codes: null, fichiers: null, pieces: null, v: {}, etat: '', tout: '', pdf: {}, trad: {}, img: {} };
+  const svBdd = new Promise(res => { try { const q = indexedDB.open('agence_sav', 1); q.onupgradeneeded = () => { q.result.createObjectStore('p'); q.result.createObjectStore('f'); }; q.onsuccess = () => res(q.result); q.onerror = () => res(null); } catch (e) { res(null); } });
+  const svLire = (st, k) => svBdd.then(db => db ? new Promise(res => { try { const r = db.transaction(st).objectStore(st).get(k); r.onsuccess = () => res(r.result || null); r.onerror = () => res(null); } catch (e) { res(null); } }) : null);
+  const svPoser = (st, k, v) => svBdd.then(db => { if (db) try { db.transaction(st, 'readwrite').objectStore(st).put(v, k); } catch (e) {} });
+  const svOctets = b64 => Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+  const svDegz = async u8 => new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream('gzip'))).json();
+  let svPret = null;
+  // Première ouverture : la base est téléchargée ; ensuite elle est lue sur l'appareil et mise à jour en arrière-plan
+  function svCharger() {
+    if (svPret) return svPret;
+    svPret = (async () => {
+      const P = ['codes', 'pieces', 'fichiers'];
+      for (const p of P) { const e = await svLire('p', p); if (e) { try { SV[p] = await svDegz(e.gz); SV.v[p] = e.v; svPreparer(p); } catch (x) {} } }
+      svAffiche();
+      let r; try { r = await api('sav_versions'); } catch (e) { r = null; }
+      if (!r || !r.ok) { if (!SV.codes) SV.etat = 'Pas de réseau : la base de pannes n\'est pas encore sur cet appareil.'; svAffiche(); return; }
+      await Promise.all(P.filter(p => r.v[p] && r.v[p] !== SV.v[p]).map(async p => {
+        try { const x = await api('sav_partie', { partie: p }); if (!x.ok) return; const gz = svOctets(x.gz); SV[p] = await svDegz(gz); SV.v[p] = x.v; svPreparer(p); svPoser('p', p, { v: x.v, gz }); svAffiche(); } catch (e) {}
+      }));
+      if (!SV.codes) SV.etat = 'La base de pannes n\'a pas pu être chargée. Vérifiez le réseau, puis rouvrez l\'onglet.';
+      svAffiche();
+    })();
+    svPret.finally(() => { setTimeout(() => { svPret = null; }, 600000); });
+    return svPret;
   }
-  async function docAccueil() {
-    const z = document.getElementById('dtres'); z.innerHTML = '<div class="meta">Chargement…</div>';
-    const r = await api('doc_recherche', { q: '' });
-    if (!r.ok) { z.innerHTML = '<div class="vide">' + esc(r.message) + '</div>'; return; }
-    z.innerHTML = (r.etat ? '<p class="meta">' + esc(r.etat) + '</p>' : '') + '<div class="sec">Parcourir</div>' + r.dossiers.map(d => '<div class="card" style="padding:8px 12px;cursor:pointer" onclick="docOuvrir(\'' + esc(d.id) + '\')">📁 <b>' + esc(d.nom) + '</b></div>').join('');
+  // « iClave+ » = « iclave plus », « Vacuklav40B » = « vacuklav 40 b »
+  const svN = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\+/g, ' plus ').replace(/([a-z])(\d)/g, '$1 $2').replace(/(\d)([a-z])/g, '$1 $2').replace(/[^a-z0-9]+/g, ' ').trim();
+  const SV_STOP = /^(le|la|les|l|de|du|des|d|un|une|sur|mon|ma|mes|avec|et|a|au|aux|en|pour|il|y|est|qui|fait|affiche|marque|modele|appareil|machine|dentaire|cabinet|chez|the|of|ou|alarme|alarmes|alarm|erreur|erreurs|error|info|infos|code|codes|dysfonction|dysfonctions|dysfonctionnement|defaut|defauts|fault|affichage|numero|clignote|sav|message|litre|litres|ecran|panne|probleme|autoclave|sterilisateur|fauteuil|unit|piece|pieces|detachee|detachees|notice|manuel|document|documents|doc|ref|reference)$/;
+  function svCorrige(q) {
+    return ' ' + q.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\+/g, ' plus ')
+      .replace(/\b(?:night|nigh|nike|naik|aie|ail|ai|i|y|hi|il|eye|high)[\s-]?(?:lave|clave|klave|clav|claves|slave)\b/g, 'iclave').replace(/\bvacu[\s-]?(?:clave|klave|clav|lave|claf)\b/g, 'vacuklav')
+      .replace(/\b(?:dur|dure|duerr|dhur)\b/g, 'durr').replace(/\b(?:melague?|meleg|mela g)\b/g, 'melag').replace(/\b(?:n s k|enesca)\b/g, 'nsk').replace(/\b(?:catani|catanie)\b/g, 'cattani').replace(/\b(?:erel|airelle?|hairel)\b/g, 'airel').replace(/\bstern veber\b/g, 'stern weber') + ' ';
+  }
+  function svPreparer(p) {
+    if (p === 'codes') SV.codes.docs.forEach((d, i) => { d.h = ' ' + svN((d[8] || '') + ' ' + d[1] + ' ' + d[2] + ' ' + (d[6] || '') + ' ' + (d[7] || '')) + ' '; d.nm = ' ' + svN((d[8] || '') + ' ' + d[1]) + ' '; d.i = i; d.l = []; }), SV.codes.e.forEach(e => SV.codes.docs[e[0]].l.push(e));
+    if (p === 'fichiers') { const ds = SV.fichiers.dossiers.map(d => svN(d[1])); SV.fichiers.fichiers.forEach(f => { f.nm = ' ' + svN(f[1]) + ' '; f.h = f.nm + ds[f[2]] + ' '; if (f.h.indexOf(' melag ') >= 0 && f.h.indexOf('autoclave') >= 0) f.h += 'vacuklav '; }); }
+    if (p === 'pieces') SV.pieces.pieces.forEach(x => { x.h = ' ' + svN(x[0] + ' ' + x[1]) + ' '; x.r = x[0].toLowerCase().replace(/[^a-z0-9]/g, ''); });
+  }
+  // Un mot est trouvé s'il commence un mot du nom ; un nombre doit être le nombre exact (« 23 » n'est pas « 230 »)
+  const svA = (h, w) => /^\d+$/.test(w) ? h.indexOf(' ' + w + ' ') >= 0 : w.length < 3 ? h.indexOf(' ' + w + ' ') >= 0 : h.indexOf(' ' + w) >= 0;
+  const svMots = q => svN(q).split(' ').filter(w => w && !SV_STOP.test(w)).slice(0, 7);
+  function svAnalyse(q) {
+    const c = svCorrige(q), tous = svMots(c), motErr = /\b(erreur|error|err|code|alarme|alarm|defaut|fault|panne|message|affiche|dysfonction)/.test(c);
+    const fin = (code, modele) => ({ code: code.toUpperCase(), mots: svMots(modele), tous });
+    // « E 54.4 », « E06-012 », « FOX 12 »
+    let m = /\b([a-z]{1,3})[\s.]?(\d{1,3}[.-]\d{1,3})\b/.exec(c) || (motErr ? /()\b(\d{1,3}[.-]\d{1,3})\b/.exec(c) : null) || /\b(fox|foy|fix|fiy|fiz|wcf|msg|ain|err)\s?(\d{1,3})\b/.exec(c);
+    if (!m && (m = /\b([eh])\s?(\d)\s(\d{2})(?:\s(\d{2}))?\b/.exec(c))) return fin(m[1] + m.slice(2).filter(Boolean).join(' '), c.replace(m[0], ' '));
+    if (m) return fin((/^(err|de|du|la|le|no|nr)$/.test(m[1]) ? '' : m[1]) + m[2], c.replace(m[0], ' '));
+    const an = docAnalyse(c), docs = SV.codes ? SV.codes.docs : [];
+    if (an.code && !motErr) { // « Euronda E10 » : un modèle, pas un code
+      const x = /^([A-Z]*)(\d+)/.exec(an.code), k = x && ' ' + (x[1] + ' ' + x[2]).trim().toLowerCase() + ' ', r = svMots(an.modele);
+      if (docs.some(d => d.h.indexOf(k) >= 0 && r.every(w => svA(d.h, w)))) return { code: '', mots: tous, tous };
+    }
+    if (!an.code && tous.length > 1) { // « Vacuklav 44B 386 » : dernier nombre inconnu dans les noms de modèles
+      const w = tous[tous.length - 1]; let r = tous.slice(0, -1), L = '';
+      if (r.length > 1 && /^([aefhw]|al|er)$/.test(r[r.length - 1])) { L = r[r.length - 1].toUpperCase(); r = r.slice(0, -1); }   // « Sovereign E2039 »
+      if (/^\d{1,4}$/.test(w) && docs.some(d => r.every(y => svA(d.h, y)) && d.l.some(e => svNum(e[3]) === svNum(w) && (!L || e[2] === L))) && !docs.some(d => r.every(y => svA(d.h, y)) && svA(d.h, w))) return { code: L + w, mots: r, tous };
+    }
+    return { code: an.code, mots: svMots(an.code ? an.modele : c), tous };
+  }
+  // Manuels correspondant à l'appareil : tous les mots d'abord, sinon les plus proches (signalés)
+  function svModele(mots) {
+    const docs = SV.codes.docs; if (!mots.length) return { docs: docs.map(d => ({ d, n: 0 })), exact: false };
+    const poids = mots.map(w => { const n = docs.filter(d => svA(d.h, w)).length; return n ? Math.log(1 + docs.length / n) : 0; });
+    const r = docs.map(d => { let s = 0, n = 0; mots.forEach((w, i) => { if (svA(d.h, w)) { n++; s += poids[i] * (svA(d.nm, w) ? 1.3 : 1); } }); return { d, n, s }; }).filter(x => x.n);
+    const max = Math.max(0, ...r.map(x => x.n)), exact = max === mots.length;
+    const smax = Math.max(0, ...r.map(x => x.s));
+    return { docs: r.filter(x => exact ? x.n === max : x.s >= smax * 0.75).sort((a, b) => b.s - a.s), exact, absents: mots.filter((w, i) => !poids[i]) };
+  }
+  // Familles de lettres équivalentes : « alarme 6 », « i-06 » affiché = AL6 dans le manuel
+  const SV_FAM = { '': ['AL', 'E', 'ER', 'ERR', 'A', 'F', '', 'CD', 'I', 'W', 'N', 'H', 'S', 'C', 'ID', 'MSG'], I: ['I', 'AL', 'A'], A: ['A', 'AL'], L: ['AL', 'L'], AL: ['AL', 'A'], E: ['E', 'ER', 'ERR', ''], ER: ['ER', 'E', 'ERR', ''], ERR: ['ERR', 'ER', 'E', ''] };
+  function svCodes(docs, code) {
+    const L = code.replace(/\d.*$/, ''), num = svNum(code.replace(/^[A-Z]*/, '')), fam = SV_FAM[L] || [L], out = [];
+    docs.forEach(x => { x.d.l.forEach(e => { const nb = svNum(e[3]), sous = nb !== num; if (sous && nb.indexOf(num + '.') !== 0 && nb.indexOf(num + ' ') !== 0) return; let k = fam.indexOf(e[2]); if (k < 0) { if (L) return; k = 20; } out.push({ e, d: x.d, s: (x.s || 0) * 10 - k - (svLg(e, x.d) === 'fr' ? 0 : 6) + (e[4].length > 60 ? 2 : 0) - (sous ? 3 : 0) }); }); });
+    out.sort((a, b) => b.s - a.s);
+    const vu = {}; return out.filter(o => { const k = o.d.i + '|' + o.e[2] + o.e[3] + '|' + o.e[1]; if (vu[k]) return false; return (vu[k] = 1); });
+  }
+  const svNom = d => d[8] || d[1].replace(/\.pdf$/i, '').replace(/_+|\++(?! |$)/g, ' ').replace(/\s+/g, ' ').trim();
+  const svLg = (e, d) => e[5] || d[5];
+  const svNum = s => String(s).toUpperCase().replace(/^0+(?=\d)/, '');
+  const svLib = e => (e[2] ? e[2] + (e[2].length > 2 ? ' ' : '') : '') + e[3];
+  // ----- Écran -----
+  const svRecents = () => { try { return JSON.parse(localStorage.getItem('sav_recents') || '[]'); } catch (e) { return []; } };
+  function svRetenir(q) { q = q.trim(); if (q.length < 3) return; const l = svRecents().filter(x => svN(x) !== svN(q)); l.unshift(q); try { localStorage.setItem('sav_recents', JSON.stringify(l.slice(0, 8))); } catch (e) {} }
+  function vueDocTech() {
+    const mic = window.SpeechRecognition || window.webkitSpeechRecognition;
+    document.getElementById('main').innerHTML = '<h2>Pannes, documents et pièces</h2><p class="sub">Tapez ou dictez l\'appareil et le code affiché : « iClave plus alarme 6 ». Sans code, vous avez ses codes erreur, ses documents et ses pièces.</p>' +
+      '<div class="toolbar"><input id="dtq" type="search" enterkeyhint="search" autocomplete="off" style="flex:1;min-width:200px;font-size:17px;padding:12px" placeholder="Appareil + code erreur, pièce, référence…" value="' + esc(SV.q) + '" oninput="svTape(this.value)" onkeydown="if(event.key===\'Enter\'){svRetenir(this.value);this.blur()}">' +
+      (mic ? '<button class="btn-light" id="dtmic" aria-label="Dicter" title="Dicter" style="font-size:18px" onclick="docDicter()">🎤</button>' : '') + (SV.q ? '' : '') + '<button class="btn-light" onclick="svAller(\'\')">Effacer</button></div><div id="dtpanne"></div><div id="dtres"></div>';
+    svAffiche(); svCharger();
+  }
+  let svT = 0;
+  function svTape(q) { SV.q = q; SV.tout = ''; DT.dossier = null; DT.pile = []; clearTimeout(svT); svT = setTimeout(svAffiche, 120); }
+  function svAller(q) { SV.q = q; SV.tout = ''; const el = document.getElementById('dtq'); if (el) el.value = q; if (q) svRetenir(q); else if (el) el.focus(); DT.dossier = null; DT.pile = []; svAffiche(); window.scrollTo(0, 0); }
+  const svPuce = (t, q, st) => '<button class="btn-light" style="' + (st || '') + '" data-q="' + esc(q) + '" onclick="svAller(this.dataset.q)">' + esc(t) + '</button>';
+  function svAffiche() {
+    const zp = document.getElementById('dtpanne'), z = document.getElementById('dtres'); if (!zp || onglet !== 'doctech') return;
+    if (DT.dossier) { zp.innerHTML = ''; docAfficherDossier(); return; }
+    if (!SV.codes) { zp.innerHTML = ''; z.innerHTML = '<div class="vide">' + esc(SV.etat || 'Première ouverture : je charge la base de pannes sur cet appareil (une seule fois)…') + '</div>'; return; }
+    if (SV.q.trim().length < 2) { zp.innerHTML = ''; z.innerHTML = svAccueil(); return; }
+    const an = svAnalyse(SV.q); let h = '';
+    if (an.code) h += svPannes(an); else h += svListeCodes(an);
+    zp.innerHTML = h; z.innerHTML = svDocuments(an) + svPieces(an);
+    const pr = zp.querySelector('[data-auto]'); if (pr) svPage(pr);
+    zp.querySelectorAll('[data-tr]').forEach(svTraduire);
+  }
+  function svAccueil() {
+    const r = svRecents(), m = {}; SV.codes.docs.forEach(d => { if (d[6] && d.l.length) m[d[6]] = (m[d[6]] || 0) + 1; });
+    return (r.length ? '<div class="sec">Dernières recherches</div><div class="toolbar">' + r.map(x => svPuce(x, x)).join('') + '</div>' : '') +
+      '<div class="sec">Marques</div><div class="toolbar">' + Object.keys(m).sort((a, b) => a.localeCompare(b, 'fr')).map(x => svPuce(x, x)).join('') + '</div>' +
+      '<p class="meta">' + SV.codes.e.length.toLocaleString('fr-FR') + ' codes erreur tirés de ' + SV.codes.docs.filter(d => d.l.length).length + ' manuels' + (SV.fichiers ? ' · ' + SV.fichiers.fichiers.length.toLocaleString('fr-FR') + ' documents' : '') + (SV.pieces ? ' · ' + SV.pieces.pieces.length.toLocaleString('fr-FR') + ' articles Extrabat' : '') + '. <button class="btn-light" onclick="svParcourir()">📁 Parcourir les dossiers</button></p>';
+  }
+  async function svParcourir() { const z = document.getElementById('dtres'); z.innerHTML = '<div class="meta">Ouverture…</div>'; if (SV.fichiers) { docOuvrir(SV.fichiers.dossiers[0][0]); return; } const r = await api('doc_recherche', { q: '' }); if (r.ok) z.innerHTML = r.dossiers.map(d => '<div class="card" style="padding:8px 12px;cursor:pointer" onclick="docOuvrir(\'' + esc(d.id) + '\')">📁 <b>' + esc(d.nom) + '</b></div>').join(''); }
+  const svTexte = t => { // causes en liste ; suite de nombres = tableau, lisible seulement sur la page
+    t = t.replace(/(?:\s-?\d[\d.,/-]*){10,}(?=\s|$)/g, ' … (tableau de valeurs : voir la page)\n'); if ((t.match(/ -(?=[A-Za-zÀ-ÿ])/g) || []).length > 2) t = t.replace(/ -(?=[A-Za-zÀ-ÿ])/g, '\n– ');
+    return esc(t).replace(/ \| /g, '<br>').replace(/\n\s*/g, '<br>');
+  };
+  // Codes cités dans une réponse (« voir le paragraphe CD7 ») : leur texte est donné juste dessous
+  function svRenvois(e, d) {
+    const vus = {}, out = []; vus[e[2] + svNum(e[3])] = 1;
+    for (const m of e[4].matchAll(/\b([A-Z]{1,3})[\s.-]?(\d{1,3})\b/g)) { const k = m[1] + svNum(m[2]); if (vus[k]) continue; vus[k] = 1; const x = d.l.find(y => y[2] === m[1] && svNum(y[3]) === svNum(m[2]) && y[1] !== e[1]); if (x) out.push(x); if (out.length >= 3) break; }
+    return out;
+  }
+  function svCarte(o, i) {
+    const e = o.e, d = o.d, rv = svRenvois(e, d), et = svLg(e, d) !== 'fr';
+    return '<div class="card" style="border-left:5px solid var(--gold)"><div class="row" style="align-items:baseline;gap:8px"><b style="font-size:20px;color:var(--navy)">' + esc(svLib(e)) + '</b><span class="meta">' + esc(svNom(d)) + '</span></div>' +
+      '<div style="font-size:16px;line-height:1.5;margin-top:4px"' + (et ? ' data-tr="' + esc(e[4]) + '"' : '') + '>' + svTexte(e[4]) + '</div>' +
+      rv.map(x => '<div style="margin-top:8px;padding:8px 10px;background:var(--bg);border-radius:8px;line-height:1.5"><b>' + esc(svLib(x)) + '</b> <span class="meta">page ' + x[1] + '</span><br>' + svTexte(x[4]) + '</div>').join('') +
+      '<div class="meta" style="margin-top:8px">Source : ' + esc(d[1]) + ', page ' + e[1] + '</div>' +
+      '<div class="toolbar" style="margin-top:6px"><button class="btn-light" data-d="' + d.i + '" data-p="' + e[1] + '"' + (i === 0 ? ' data-auto="1"' : '') + ' onclick="svPage(this)">Voir la page ' + e[1] + '</button><button class="btn-light" onclick="docFichier(this,\'' + esc(d[0]) + '\')">Ouvrir le manuel</button></div><div class="pg"></div></div>';
+  }
+  function svPannes(an) {
+    const m = svModele(an.mots), l = an.mots.length ? svCodes(m.docs, an.code) : [], nom = an.mots.join(' ');
+    const bloc = '<div class="sec">Code ' + esc(an.code) + (nom ? ' · ' + esc(nom) : '') + '</div>';
+    if (!an.mots.length) return bloc + '<div class="vide">Ajoutez la marque ou le modèle : le même code ne veut pas dire la même chose d\'un appareil à l\'autre.</div>';
+    const averti = m.docs.length && !m.exact ? '<div class="card" style="background:#FFF8E6;border-color:var(--gold)">⚠ Aucun manuel ne correspond exactement à « ' + esc(nom) + ' ». Voici le plus proche : vérifiez le modèle avant d\'intervenir.</div>' : '';
+    if (l.length) { const n = SV.tout === 'codes' ? 40 : 4; return bloc + averti + l.slice(0, n).map(svCarte).join('') + (l.length > n ? '<button class="btn-light" onclick="SV.tout=\'codes\';svAffiche()">Voir les ' + (l.length - n) + ' autres réponses</button>' : ''); }
+    return bloc + '<div class="card" style="border-left:5px solid var(--ko)"><b>Le code ' + esc(an.code) + ' n\'est dans aucune liste de codes de ' + (m.docs.length ? 'cet appareil' : '« ' + esc(nom) + ' »') + '.</b><div class="meta">Vérifiez le code affiché, ou cherchez dans le texte complet des manuels.</div>' + svVoisins(an, m) + '<button class="btn" style="margin-top:8px" onclick="svTexteComplet()">Chercher dans tous les manuels</button><div id="svTC"></div></div>' + svListeCodes(an, true);
+  }
+  // Même code sur un autre appareil de la marque : proposé, jamais affiché comme une réponse
+  function svVoisins(an, m) {
+    const docs = SV.codes.docs.filter(d => an.mots.some(w => svA(' ' + svN(d[6] || '') + ' ', w))).map(d => ({ d, n: 1, s: 0 })); if (!docs.length) return '';
+    const vu = {}, l = svCodes(docs, an.code).filter(o => { if (vu[o.d.i]) return false; return (vu[o.d.i] = 1); }).slice(0, 6); if (!l.length) return '';
+    return '<div class="meta" style="margin-top:8px">Ce code existe sur d\'autres appareils de la marque :</div><div class="toolbar" style="margin:6px 0 0">' + l.map(o => '<button class="btn-light" onclick="svCode(this,' + o.d.i + ',' + o.d.l.indexOf(o.e) + ')">' + esc(svLib(o.e) + ' · ' + svNom(o.d).slice(0, 45)) + '</button>').join('') + '</div><div class="un"></div>';
+  }
+  // Recherche longue dans le texte de tous les manuels (serveur), seulement à la demande
+  function svTexteComplet() { const an = svAnalyse(SV.q); docPanne({ modele: an.mots.join(' '), code: an.code }, document.getElementById('svTC')); }
+  function svListeCodes(an, apres) {
+    if (!an.mots.length) return '';
+    const m = svModele(an.mots); if (!m.exact && !apres) return '';
+    const g = m.docs.filter(x => x.d.l.length); if (!g.length) return '';
+    const n = SV.tout === 'listes' ? 60 : 3;
+    return '<div class="sec">Codes erreur connus</div>' + g.slice(0, n).map(x => { const vu = {}, c = x.d.l.filter(e => { const k = svLib(e); return vu[k] ? false : (vu[k] = 1); }), nom = svNom(x.d); return '<div class="card" style="padding:10px 12px"><b>' + esc(nom) + '</b><div class="toolbar" style="margin:6px 0 0;gap:6px">' + c.slice(0, 70).map(e => '<button class="btn-light" style="padding:6px 10px" title="' + esc(e[4].slice(0, 90)) + '" onclick="svCode(this,' + x.d.i + ',' + x.d.l.indexOf(e) + ')">' + esc(svLib(e)) + '</button>').join('') + '</div><div class="un"></div></div>'; }).join('') +
+      (g.length > n ? '<button class="btn-light" onclick="SV.tout=\'listes\';svAffiche()">Voir les ' + (g.length - n) + ' autres manuels</button>' : '');
+  }
+  function svCode(b, di, ei) { const d = SV.codes.docs[di], z = b.parentNode.nextElementSibling; z.innerHTML = svCarte({ d, e: d.l[ei] }, 1); z.querySelectorAll('[data-tr]').forEach(svTraduire); svPage(z.querySelector('[data-p]')); }
+  function svDocuments(an) {
+    if (!SV.fichiers) return '<p class="meta">Liste des documents en cours de chargement…</p>';
+    const mots = an.code ? an.mots : an.tous; if (!mots.length) return '';
+    const F = SV.fichiers, r = [];
+    F.fichiers.forEach(f => { let n = 0, s = 0; for (const w of mots) if (svA(f.h, w)) { n++; if (svA(f.nm, w)) s += 3; } if (n === mots.length) { const t = F.types[f[3]]; if (/pdf/.test(t)) s += 3; else if (/image/.test(t)) s -= 3; if (/techni|service|manuel|manual|erreur|error|depann|notice|montage|schema|eclat|spare|maintenance|entretien|procedure/.test(f.nm)) s += 3; if (/ (fr|francais|french) /.test(f.nm)) s += 2; if (/catalog|tarif|brochure|promo|certificat|declaration/.test(f.nm)) s -= 4; r.push([s, f]); } });
+    if (!r.length) return '<div class="sec">Documents</div><div class="vide">Aucun document ne porte ce nom.</div>';
+    r.sort((a, b) => b[0] - a[0] || (a[1][5] < b[1][5] ? 1 : -1)); const n = SV.tout === 'docs' ? 150 : 6;
+    return '<div class="sec">Documents (' + r.length + ')</div>' + r.slice(0, n).map(x => { const f = x[1]; return '<div class="card" style="padding:8px 12px"><div class="row"><div style="flex:1;min-width:0;overflow-wrap:anywhere">' + iconeF(F.types[f[3]]) + ' <b>' + esc(f[1]) + '</b><div class="meta">' + esc(F.dossiers[f[2]][1].replace(/^Materiel › /, '')) + ' · ' + tailleF(f[4]) + '</div></div><button class="btn-light" onclick="docFichier(this,\'' + esc(f[0]) + '\')">Ouvrir</button><button class="btn-light" aria-label="Ouvrir le dossier" title="Ouvrir le dossier" onclick="docOuvrir(\'' + esc(F.dossiers[f[2]][0]) + '\')">📁</button></div></div>'; }).join('') +
+      (r.length > n ? '<button class="btn-light" onclick="SV.tout=\'docs\';svAffiche()">Voir ' + (Math.min(r.length, 150) - n) + ' autres documents</button>' : '');
+  }
+  function svPieces(an) {
+    if (!SV.pieces) return '';
+    const P = SV.pieces, mots = an.code ? an.mots : an.tous, brut = SV.q.toLowerCase().replace(/[^a-z0-9]/g, ''); if (!mots.length) return '';
+    const r = []; P.pieces.forEach((x, i) => { if (brut.length >= 4 && x.r.indexOf(brut) >= 0) { r.push([50, i]); return; } if (!mots.every(w => svA(x.h, w))) return; const f = P.familles[x[3]]; r.push([(/d[ée]tach/i.test(f) ? 5 : 0) - (/ne se fait plus/i.test(x[1]) ? 6 : 0), i]); });
+    if (!r.length) return '<div class="sec">Pièces et articles Extrabat</div><div class="vide">Rien dans les articles Extrabat à ce nom.</div>';
+    r.sort((a, b) => b[0] - a[0] || a[1] - b[1]); const n = SV.tout === 'pieces' ? 200 : 6;
+    return '<div class="sec">Pièces et articles Extrabat (' + r.length + ')</div>' + r.slice(0, n).map(y => { const x = P.pieces[y[1]]; return '<div class="card" style="padding:8px 12px"><div class="row"><div style="flex:1;min-width:0;overflow-wrap:anywhere"><b>' + esc(x[1]) + '</b><div class="meta">Réf. ' + esc(x[0]) + ' · ' + esc(P.familles[x[3]].replace(/ \/ ?$/, '')) + (x[2] ? ' · <b>' + x[2].toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' € TTC</b>' : '') + '</div></div><button class="btn-light" onclick="svCommander(' + y[1] + ')">⚙️ Demander</button></div></div>'; }).join('') +
+      (r.length > n ? '<button class="btn-light" onclick="SV.tout=\'pieces\';svAffiche()">Voir ' + (Math.min(r.length, 200) - n) + ' autres articles</button>' : '') + '<p class="meta">Prix Extrabat du ' + esc(P.maj) + '.</p>';
+  }
+  // « Demander » : ouvre la fiche « Retours pièces » déjà remplie avec la référence
+  function svCommander(i) {
+    const x = SV.pieces.pieces[i], an = svAnalyse(SV.q); pcPre = { cabinet: '', panne: an.code ? 'Code ' + an.code : '', tacheOrigine: '' }; pcNouv = true; pcFiltre = ''; aller('pieces');
+    let n = 0; const t = setInterval(() => { const r = document.getElementById('pnRf'); if (r) { clearInterval(t); r.value = x[0]; document.getElementById('pnDs').value = x[1]; const f = PC_FRS.find(y => svA(' ' + svN(x[1]) + ' ', svN(y).split(' ')[0])); if (f) document.getElementById('pnFr').value = f; document.getElementById('pnCab').focus(); } else if (++n > 60) clearInterval(t); }, 150);
+  }
+  // Image de la page : petite image toute prête (base), sinon la page est lue dans le PDF
+  async function svPage(b) {
+    const zone = b.parentNode.nextElementSibling, p = +b.dataset.p, d = SV.codes.docs[+b.dataset.d];
+    if (zone.innerHTML) { zone.innerHTML = ''; b.textContent = 'Voir la page ' + p; return; }
+    zone.innerHTML = '<div class="meta" style="margin-top:6px">Image de la page ' + p + '…</div>'; b.textContent = 'Masquer la page ' + p;
+    const k = d[0] + '|' + p; let im = SV.img[k];
+    try {
+      if (!im) {
+        let u8 = await svLire('f', k);
+        if (!u8) { const r = (SV.codes.img || {})[d.i + '|' + p]; if (r) { const x = await api('sav_page', { bin: SV.codes.bins[r[0]], a: r[1], n: r[2] }); if (x.ok) { u8 = svOctets(x.b64); svPoser('f', k, u8); } } }
+        if (!u8) throw new Error('image');
+        im = SV.img[k] = URL.createObjectURL(new Blob([u8], { type: 'image/webp' }));
+      }
+      if (!zone.isConnected || !zone.innerHTML) return;
+      zone.innerHTML = '<a href="' + im + '" target="_blank" title="Agrandir"><img alt="Page ' + p + ' de ' + esc(d[1]) + '" src="' + im + '" style="width:100%;max-width:900px;margin-top:8px;border:1px solid var(--line);border-radius:6px;background:#fff"></a>';
+    } catch (e) { if (zone.innerHTML) zone.innerHTML = '<div class="meta" style="margin-top:6px">Image indisponible : utilisez « Ouvrir le manuel », page ' + p + '.</div>'; }
+  }
+  // Manuels en anglais, allemand, italien : traduction affichée au-dessus du texte d'origine, gardée sur l'appareil
+  async function svTraduire(el) {
+    const t = el.dataset.tr, k = 'tr|' + t; let fr = SV.trad[t] || await svLire('f', k);
+    if (!fr) { try { const r = await api('traduire', { textes: [t.replace(/ \| /g, ' . ')] }); fr = r && r.ok && r.textes && r.textes[0]; } catch (e) {} if (fr) svPoser('f', k, fr); }
+    if (!fr || !el.isConnected || svN(fr) === svN(t)) return; SV.trad[t] = fr;
+    el.innerHTML = esc(fr) + '<details style="margin-top:4px"><summary class="meta" style="cursor:pointer">Traduction automatique · voir le texte d\'origine</summary><div class="meta">' + svTexte(t) + '</div></details>';
   }
   // Dictée (reconnaissance vocale du navigateur, en français)
   function docDicter() {
     const R = window.SpeechRecognition || window.webkitSpeechRecognition, b = document.getElementById('dtmic'); if (!R) return;
     const rec = new R(); rec.lang = 'fr-FR'; rec.interimResults = true; rec.maxAlternatives = 1;
     b.textContent = '⏺'; b.style.color = 'var(--ko)';
-    rec.onresult = e => { const t = Array.from(e.results).map(r => r[0].transcript).join(' '); document.getElementById('dtq').value = t; if (e.results[e.results.length - 1].isFinal) { rec.stop(); docChercher(); } };
+    rec.onresult = e => { const t = Array.from(e.results).map(r => r[0].transcript).join(' '); document.getElementById('dtq').value = t; if (e.results[e.results.length - 1].isFinal) { rec.stop(); svAller(t); } };
     rec.onerror = e => { b.textContent = '🎤'; b.style.color = ''; if (e.error === 'not-allowed') alert('Autorisez le micro pour dicter.'); };
     rec.onend = () => { b.textContent = '🎤'; b.style.color = ''; };
     rec.start();
@@ -3399,23 +3592,9 @@ function reduirePhotoBrute(file) {
     const code = (m[1] + m[2]).toUpperCase();
     return { modele: (t.slice(0, m.index) + ' ' + t.slice(m.index + m[0].length)).replace(/\s+/g, ' ').trim(), code };
   }
-  async function docChercher() {
-    DT.q = document.getElementById('dtq').value.trim(); DT.dossier = null; DT.pile = [];
-    const an = docAnalyse(DT.q), zp = document.getElementById('dtpanne'); zp.innerHTML = '';
-    if (an.code) { docPanne(an); return; }
-    if (DT.q.length < 2) { DT.res = null; return docAccueil(); }
-    document.getElementById('dtres').innerHTML = '<div class="meta">Recherche…</div>';
-    const r = await api('doc_recherche', { q: DT.q });
-    if (!r.ok) { document.getElementById('dtres').innerHTML = '<div class="vide">' + esc(r.message) + '</div>'; return; }
-    DT.res = r; docAfficherRes();
-  }
-  function docAfficherRes() {
-    const r = DT.res, z = document.getElementById('dtres');
-    z.innerHTML = (r.etat ? '<p class="meta">' + esc(r.etat) + '</p>' : '') + ((r.fichiers || []).length ? '<div class="sec">Documents</div>' + r.fichiers.map(f => '<div class="card" style="padding:8px 12px"><div class="row"><div style="flex:1">' + iconeF(f.type || 'pdf') + ' <b>' + esc(f.nom) + '</b><div class="meta">' + esc(f.chemin) + ' · ' + tailleF(f.taille) + '</div></div><button class="btn-light" onclick="docFichier(this,\'' + esc(f.id) + '\')">Ouvrir</button></div></div>').join('') + '<div class="sec">Dossiers</div>' : '') + (r.dossiers.length ? r.dossiers.map(d => '<div class="card" style="padding:8px 12px;cursor:pointer" onclick="docOuvrir(\'' + esc(d.id) + '\')"><b>📁 ' + esc(d.nom) + '</b><div class="meta">' + esc(d.chemin) + '</div></div>').join('') : '<div class="vide">Rien trouvé pour « ' + esc(DT.q) + ' ». Essayez la marque seule, ou un autre mot.</div>');
-  }
   async function docOuvrir(id) {
     if (DT.dossier && DT.dossier.id !== id) DT.pile.push(DT.dossier.id);
-    const z = document.getElementById('dtres'); z.innerHTML = '<div class="meta">Ouverture…</div>';
+    document.getElementById('dtpanne').innerHTML = ''; const z = document.getElementById('dtres'); z.innerHTML = '<div class="meta">Ouverture…</div>'; window.scrollTo(0, 0);
     const r = await api('doc_dossier', { id });
     if (!r.ok) { z.innerHTML = '<div class="vide">' + esc(r.message) + '</div>'; return; }
     DT.dossier = r; docAfficherDossier();
@@ -3432,19 +3611,17 @@ function reduirePhotoBrute(file) {
     zone.appendChild(cv); b.textContent = 'Masquer la page ' + p;
   }
   // Panne : le code d'erreur cherché dans le texte des manuels du modèle (lus dans le navigateur)
-  async function docPanne(an) {
-    const zp = document.getElementById('dtpanne'), z = document.getElementById('dtres'); z.innerHTML = '';
-    zp.innerHTML = '<div class="card"><b>🔧 Code ' + esc(an.code) + '</b>' + (an.modele ? ' · ' + esc(an.modele) : '') + '<div class="meta" id="dpEtat">Recherche dans les manuels…</div><div id="dpRes"></div></div>';
+  async function docPanne(an, zp) {
+    zp.innerHTML = '<div style="margin-top:8px"><div class="meta" id="dpEtat">Recherche dans les manuels…</div><div id="dpRes"></div></div>';
     const r = await api('doc_panne', { q: an.modele, code: an.code });
     const etat = document.getElementById('dpEtat'), res = document.getElementById('dpRes');
     if (!r.ok) { etat.textContent = r.message; return; }
-    if (r.dossiers && r.dossiers.length) { DT.res = { dossiers: r.dossiers }; docAfficherRes(); }
-    if (!r.fichiers.length) { etat.textContent = 'Le code ' + an.code + ' n\'apparaît dans aucun manuel de ce modèle. Ouvrez les dossiers ci-dessous ou précisez le modèle.'; return; }
+    if (!r.fichiers.length) { etat.textContent = 'Le code ' + an.code + ' n\'apparaît dans aucun manuel de ce modèle. Précisez le modèle, ou ouvrez les documents ci-dessous.'; return; }
     etat.textContent = 'Lecture de ' + r.fichiers.length + ' document(s)…';
     const lettres = an.code.replace(/\d.*$/, ''), num = String(+an.code.replace(/^[A-Z]*/, '').replace(/[A-Z]$/, ''));
     // Code sans lettre (« erreur 12 ») : exiger un mot d'erreur devant, sinon tous les numéros de page sortiraient
     const motif = lettres ? new RegExp('(^|[^A-Z0-9])' + lettres + '\\s?[-.]?\\s?0*' + num + '(?![0-9])', 'i')
-      : new RegExp('(err(?:or|eur|ore)?|code|alarme?|alarm|allarme|d[ée]faut|fault|fehler|st[öo]rung|malfunction|panne|message|E|n°)\\s?[-.:]?\\s?0*' + num + '(?![0-9])', 'i');
+      : new RegExp('(err(?:or|eur|ore)?|code|alarme?|alarm|allarme|d[ée]faut|fault|fehler|st[öo]rung|malfunction|panne|message|E|AL|CD|n°)\\s?[-.:]?\\s?0*' + num + '(?![0-9])', 'i');
     let trouve = 0;
     for (const f of r.fichiers) {
       let pdf; try { pdf = await api('doc_fichier', { id: f.id }); } catch (e) { continue; }
@@ -3468,7 +3645,7 @@ function reduirePhotoBrute(file) {
     etat.textContent = trouve ? 'Le code apparaît dans ' + trouve + ' document(s) :' : 'Code trouvé par Google Drive mais illisible dans ces PDF (scan) : ouvrez-les ci-dessous.';
     if (!trouve) res.innerHTML = r.fichiers.map(f => '<div class="row" style="margin-top:6px"><div style="flex:1">📕 ' + esc(f.nom) + '</div><button class="btn-light" onclick="docFichier(this,\'' + esc(f.id) + '\')">Ouvrir</button></div>').join('');
   }
-  function docRetour() { const p = DT.pile.pop(); if (p) { DT.dossier = null; docOuvrir(p); } else { DT.dossier = null; DT.res ? docAfficherRes() : docAccueil(); } }
+  function docRetour() { const p = DT.pile.pop(); if (p) { DT.dossier = null; docOuvrir(p); } else { DT.dossier = null; svAffiche(); } }
   function docAfficherDossier() {
     const r = DT.dossier, z = document.getElementById('dtres');
     z.innerHTML = '<div class="toolbar"><button class="btn-light" onclick="docRetour()">← Retour</button></div><h3 style="margin:6px 0">📁 ' + esc(r.nom) + '</h3><div class="meta" style="margin-bottom:8px">' + esc(r.chemin) + '</div>' +
