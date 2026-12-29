@@ -1276,23 +1276,23 @@ function brancherPieces(z, v) {
   });
 }
 const trouverPiece = n => PIECES ? PIECES.enCours.concat(PIECES.finis).find(x => x.n === n) : null;
-const modeBadge = m => m === 'Garantie' ? '<span class="ibdg v">Garantie</span>' : '<span class="ibdg o">Échange standard</span>';
+const modeBadge = m => m === 'Vente' ? '<span class="ibdg v">Vendue</span>' : m === 'Garantie' ? '<span class="ibdg v">Garantie</span>' : '<span class="ibdg o">Échange standard</span>';
 function cartePiece(x) {
   const nom = [x.type, x.reference ? 'réf. ' + x.reference : ''].filter(Boolean).join(' · ');
-  const suiv = P_SUIV[x.statut] || [], ret = pRetard(x), ouv = POUV === x.n;
-  const frise = ['Commandée', 'Reçue', 'En casier', 'Changée chez le client', 'Ancienne pièce renvoyée', x.statut === 'Clôturé – refusé par le fournisseur' ? 'Clôturé – refusé par le fournisseur' : 'Clôturé – avoir reçu']
+  const vendue = x.mode === 'Vente', fini = vendue && x.statut === 'Changée chez le client', suiv = fini ? [] : P_SUIV[x.statut] || [], ret = !fini && pRetard(x), ouv = POUV === x.n;
+  const frise = ['Commandée', 'Reçue', 'En casier', 'Changée chez le client', 'Ancienne pièce renvoyée', x.statut === 'Clôturé – refusé par le fournisseur' ? 'Clôturé – refusé par le fournisseur' : 'Clôturé – avoir reçu'].slice(0, vendue ? 4 : 6)
     .map(e => '<span class="ifr' + (x.etapes[e] ? ' f' : '') + (x.statut === e ? ' c' : '') + '" title="' + esc(e) + '">' + esc(e.replace('Changée chez le client', 'Changée').replace('Ancienne pièce renvoyée', 'Renvoyée').replace('Clôturé – avoir reçu', 'Avoir reçu').replace('Clôturé – refusé par le fournisseur', 'Refusé')) + (x.etapes[e] ? '<small>' + esc(x.etapes[e].slice(0, 5)) + '</small>' : '') + '</span>').join('');
   return '<div class="mat" style="flex-direction:column;align-items:stretch;gap:6px' + (ret ? ';border-color:var(--ko);background:#FFF7F6' : '') + '">' +
     '<div style="display:flex;gap:8px;align-items:flex-start"><div class="d"><b>' + esc(x.cabinet || '—') + '</b><span>' + esc(nom) + (x.designation ? ' · ' + esc(x.designation) : '') + '</span><span>' + esc([x.appareil, x.serie ? 'N° ' + x.serie : '', x.fournisseur].filter(Boolean).join(' · ')) + '</span><span>' + esc(x.n + ' · créée le ' + x.cree + ' par ' + x.par + (x.technicien && x.technicien !== x.par ? ' · technicien ' + x.technicien : '')) + '</span></div>' + modeBadge(x.mode) + '</div>' +
     (x.panne ? '<div style="font-size:14px">🔧 ' + esc(x.panne) + '</div>' : '') +
     (x.statut === 'En casier' ? '<div style="font-size:14px;font-weight:700;color:var(--ok)">📦 Dans le casier' + (x.casier ? ' « ' + esc(x.casier) + ' »' : '') + '</div>' : '') +
     (x.commande || x.rma || x.suivi ? '<div class="dern">' + esc([x.commande ? 'Commande ' + x.commande : '', x.rma ? 'Retour n° ' + x.rma : '', x.suivi ? 'Colis ' + x.suivi : ''].filter(Boolean).join(' · ')) + '</div>' : '') +
-    (ret ? '<div class="err" style="text-align:left;margin:0">⚠ ' + esc(x.statut) + ' depuis ' + x.depuis + ' jours · ' + esc(P_QUI[x.statut] || '') + '</div>' : (P_QUI[x.statut] ? '<div class="dern">À faire : <b>' + esc(P_QUI[x.statut]) + '</b></div>' : '')) +
+    (ret ? '<div class="err" style="text-align:left;margin:0">⚠ ' + esc(x.statut) + ' depuis ' + x.depuis + ' jours · ' + esc(P_QUI[x.statut] || '') + '</div>' : (P_QUI[x.statut] && !fini ? '<div class="dern">À faire : <b>' + esc(P_QUI[x.statut]) + '</b></div>' : '')) +
     '<div class="ifrise">' + frise + '</div>' +
     '<div style="display:flex;gap:6px;flex-wrap:wrap">' + suiv.map(s => '<button class="ret" data-n="' + esc(x.n) + '" data-pet="' + esc(s) + '"' + (/refusé/.test(s) ? ' style="border-color:var(--ko);color:var(--ko)"' : '') + '>› ' + esc(s.replace('Clôturé – ', '')) + '</button>').join('') +
-    '<button class="ret" style="border-color:var(--navy);color:var(--navy)" data-pbon="' + esc(x.n) + '">🖨 Bon de retour</button><button class="ret" style="border-color:var(--line);color:var(--muted)" data-pouv="' + esc(x.n) + '">' + (ouv ? 'Fermer' : '✎ Détails') + '</button></div>' +
+    (vendue ? '' : '<button class="ret" style="border-color:var(--navy);color:var(--navy)" data-pbon="' + esc(x.n) + '">🖨 Bon de retour</button>') + '<button class="ret" style="border-color:var(--line);color:var(--muted)" data-pouv="' + esc(x.n) + '">' + (ouv ? 'Fermer' : '✎ Détails') + '</button></div>' +
     (ouv ? '<div style="display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line);padding-top:8px">' +
-      '<label>Mode</label><select id="pMo_' + esc(x.n) + '" class="isel">' + ['Garantie', 'Échange standard'].map(g => '<option' + (x.mode === g ? ' selected' : '') + '>' + g + '</option>').join('') + '</select>' +
+      '<label>Mode</label><select id="pMo_' + esc(x.n) + '" class="isel">' + ['Garantie', 'Échange standard', 'Vente'].map(g => '<option' + (x.mode === g ? ' selected' : '') + '>' + g + '</option>').join('') + '</select>' +
       '<label>Référence de la pièce</label><input id="pRf_' + esc(x.n) + '" value="' + esc(x.reference) + '" autocapitalize="characters">' +
       '<label>Casier</label><input id="pCa_' + esc(x.n) + '" value="' + esc(x.casier) + '" placeholder="Nom du praticien">' +
       '<label>N° de commande fournisseur</label><input id="pCm_' + esc(x.n) + '" value="' + esc(x.commande) + '">' +
@@ -1308,7 +1308,7 @@ function cartePiece(x) {
 function majLocalePiece(f) {
   if (!PIECES || !f) return;
   PIECES.enCours = PIECES.enCours.filter(x => x.n !== f.n); PIECES.finis = PIECES.finis.filter(x => x.n !== f.n);
-  if (/^Clôturé/.test(f.statut)) PIECES.finis.unshift(f); else PIECES.enCours.unshift(f);
+  if (/^Clôturé/.test(f.statut) || f.mode === 'Vente' && f.statut === 'Changée chez le client') PIECES.finis.unshift(f); else PIECES.enCours.unshift(f);
   ls.set('dict_pieces', JSON.stringify(PIECES));
 }
 async function etapePiece(n, et, b) {
@@ -1316,7 +1316,7 @@ async function etapePiece(n, et, b) {
   const data = { n, statut: et };
   if (et === 'Commandée') { const c = prompt('N° de commande fournisseur ? (vide si vous ne l\'avez pas)', x.commande || ''); if (c === null) return; if (c.trim()) data.commande = c.trim(); }
   if (et === 'En casier') { const ca = prompt('Dans quel casier ? (nom du praticien)', x.casier || x.cabinet || ''); if (ca === null) return; data.casier = ca.trim(); }
-  if (et === 'Changée chez le client' && !confirm('Pièce changée chez ' + (x.cabinet || 'le client') + ' ? L\'ancienne pièce doit revenir à l\'agence pour être renvoyée.')) return;
+  if (et === 'Changée chez le client' && !confirm('Pièce changée chez ' + (x.cabinet || 'le client') + ' ?' + (x.mode === 'Vente' ? '' : ' L\'ancienne pièce doit revenir à l\'agence pour être renvoyée.'))) return;
   if (et === 'Ancienne pièce renvoyée') { const rm = prompt('N° de retour / RMA du fournisseur ? (vide si aucun)', x.rma || ''); if (rm === null) return; if (rm.trim()) data.rma = rm.trim(); const sv = prompt('N° de suivi du colis ? (vide si aucun)', x.suivi || ''); if (sv === null) return; if (sv.trim()) data.suivi = sv.trim(); }
   if (/^Clôturé/.test(et)) { const mt = prompt(/avoir/.test(et) ? 'Montant de l\'avoir (€ HT) ? (vide si inconnu)' : 'Montant facturé par le fournisseur (€ HT) ? (vide si inconnu)', x.montant || ''); if (mt === null) return; if (mt.trim()) data.montant = mt.trim(); }
   b.disabled = true; b.textContent = '…'; $('err').textContent = '';
