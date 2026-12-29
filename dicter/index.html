@@ -960,6 +960,7 @@ async function initFinCalc() {
     if (M < 1000 || M > 500000) { z.innerHTML = '<p class="err">Montant hors barème (1 000 à 500 000 € TTC).</p>'; return; }
     const toutes = (F.durees || []).slice().sort((a, b) => a - b), conseil = (M < 10000 ? [36, 48, 60] : [60, 72, 84, 96]).filter(m => !toutes.length || toutes.includes(m)), v = ls.get('dict_findur') || 'regle';
     let durees = v === 'tout' ? toutes : v === 'aucune' ? [] : v === 'regle' ? conseil : v.split(',').map(Number).filter(m => toutes.includes(m)); if (v !== 'aucune' && !durees.length) durees = conseil;
+    const plm = F.plm || [];
     const ans = m => (m % 12 ? m + ' mois' : (m / 12) + (m === 12 ? ' an' : ' ans'));
     $('fdur').innerHTML = '<div class="chips"><button data-v="regle">Conseillées</button><button data-v="tout">Toutes</button></div><div class="chips" style="margin-top:6px">' +
       toutes.map(m => '<label style="display:inline-flex;align-items:center;gap:6px;border:1px solid #DCE3EE;border-radius:999px;padding:6px 12px;margin:0 6px 6px 0;font-size:15px;background:' + (durees.includes(m) ? '#EEF2F9' : '#fff') + '"><input type="checkbox" style="width:auto;margin:0" value="' + m + '"' + (durees.includes(m) ? ' checked' : '') + '>' + ans(m) + '</label>').join('') + '</div>';
