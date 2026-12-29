@@ -2264,7 +2264,7 @@ function reduirePhotoBrute(file) {
   let FO_VUE = 'dates', FI = null, FI_FILTRE = '', FI_NOUV = false, FI_ORGA = '';
   const FO_TITRES = ['AFGSU niveau 1 (initiale)', 'AFGSU niveau 2 (initiale)', 'AFGSU recyclage', 'Soirée de présentation des nouveautés', 'Formation matériel'];
   const FO_LIEU = 'Showroom Alternative Dentaire, 10 rue de la Prade, 34880 Lavérune';
-  const FO_PAGE = 'https://clemsn34.github.io/ad-livraison/inscription/?f=';
+  const FO_PAGE = 'https://alternativedentaire.fr/formations/?f=';
   const foDate = s => { if (!s) return ''; const p = String(s).split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : s; };
   const foAuj = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
   // Même calcul que cleTitre dans inscription/index.html et foCle_ sur le serveur
