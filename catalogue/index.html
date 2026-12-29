@@ -79,7 +79,9 @@
   const LIENS = site ? '/liens/' : new URL('../liens/', location.href).pathname;
   const demande = t => LIENS + '?sujet=catalogue' + (SRC ? '&src=' + SRC : '') + (t ? '&produit=' + encodeURIComponent(t) : '');
   const nu = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  const img = n => '../catalogue/pages/' + String(n).padStart(2, '0') + '.webp';
+  // Le site ne réécrit que les adresses des balises : on part de celle du logo pour trouver les images
+  const BASE = document.querySelector('.marque img').src.replace(/logo-bleu\.png.*$/, '');
+  const img = n => BASE + 'catalogue/pages/' + String(n).padStart(2, '0') + '.webp';
   let rub = -1, vus = P, pos = 0;
   function dessiner() {
     const mots = nu($('q').value).split(/\s+/).filter(Boolean);
