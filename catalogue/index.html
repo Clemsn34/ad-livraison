@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex" data-adv="gh">
+<meta name="theme-color" content="#0F2347">
+<meta name="description" content="Le catalogue d'Alternative Dentaire : fauteuils, radiologie, stérilisation, mobilier, éclairage, local technique et petit matériel pour les cabinets dentaires.">
+<title>Catalogue · Alternative Dentaire</title>
+<style>
+  :root { --navy: #0F2347; --gold: #E3A72F; --text: #1F2937; --muted: #5A6880; --line: #DCE3EE; --bg: #F4F6FA; }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; color: var(--text); background: var(--bg); padding-bottom: 84px; }
+  header { background: var(--navy); color: #fff; padding: 18px 16px 16px; }
+  .in { max-width: 860px; margin: 0 auto; }
+  .marque { display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: 1.2px; font-size: 13px; }
+  .marque img { width: 36px; height: 36px; border-radius: 8px; background: #fff; padding: 3px; }
+  h1 { font-size: 28px; margin: 14px 0 4px; }
+  header p { margin: 0; color: #D5DDEB; line-height: 1.5; font-size: 15px; }
+  .barre { position: sticky; top: 0; z-index: 5; background: #fff; border-bottom: 1px solid var(--line); padding: 10px 16px; }
+  .barre input { width: 100%; padding: 11px 13px; border: 1.5px solid var(--line); border-radius: 10px; font: inherit; font-size: 16px; }
+  .barre input:focus-visible, button:focus-visible, a:focus-visible { outline: 3px solid var(--gold); outline-offset: 1px; }
+  .rub { display: flex; gap: 7px; overflow-x: auto; margin-top: 9px; scrollbar-width: none; } .rub::-webkit-scrollbar { display: none; }
+  .rub button { flex: none; font: inherit; font-size: 14px; font-weight: 600; min-height: 40px; padding: 0 14px; border-radius: 20px; border: 1.5px solid var(--line); background: #fff; color: var(--navy); cursor: pointer; }
+  .rub button[aria-pressed=true] { background: var(--navy); border-color: var(--navy); color: #fff; }
+  main { padding: 16px 16px 10px; }
+  h2 { font-size: 20px; color: var(--navy); margin: 22px 0 10px; } h2:first-child { margin-top: 4px; }
+  .pg { background: #fff; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; margin: 0 0 14px; }
+  .pg .vue { display: block; width: 100%; padding: 0; border: 0; background: #fff; cursor: zoom-in; }
+  .pg img { display: block; width: 100%; height: auto; aspect-ratio: 16/9; }
+  .bas { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border-top: 1px solid var(--line); }
+  .bas span { font-size: 14px; line-height: 1.4; color: var(--text); }
+  .bas a { flex: none; font-size: 14px; font-weight: 700; color: var(--navy); background: #FFF4DC; border-radius: 10px; padding: 11px 13px; text-decoration: none; }
+  .vide { background: #fff; border: 1px dashed var(--line); border-radius: 14px; padding: 18px; line-height: 1.5; }
+  footer { max-width: 860px; margin: 0 auto; padding: 8px 16px 20px; color: var(--muted); font-size: 13px; line-height: 1.6; }
+  .fixe { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; background: #fff; border-top: 1px solid var(--line); padding: 10px 16px; }
+  .fixe .in { display: flex; gap: 10px; }
+  .fixe a, .fixe button { flex: 1; min-height: 48px; display: flex; align-items: center; justify-content: center; border-radius: 12px; font: inherit; font-weight: 700; font-size: 15px; text-decoration: none; cursor: pointer; border: 1.5px solid var(--line); background: #fff; color: var(--navy); }
+  .fixe a { background: var(--gold); border-color: var(--gold); flex: 1.6; }
+  #zoom { position: fixed; inset: 0; z-index: 20; background: #fff; display: none; flex-direction: column; } #zoom.on { display: flex; }
+  .zb { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--navy); color: #fff; font-size: 14px; }
+  .zb span { flex: 1; min-width: 0; } .zb button { min-width: 46px; min-height: 44px; border: 0; border-radius: 10px; background: #24427A; color: #fff; font: inherit; font-weight: 700; cursor: pointer; padding: 0 12px; }
+  .zc { flex: 1; overflow: auto; display: flex; align-items: safe center; } .zc img { display: block; height: auto; margin: 0 auto; }
+</style>
+</head>
+<body>
+<header><div class="in">
+  <div class="marque"><img src="../logo-bleu.png" alt="">ALTERNATIVE DENTAIRE</div>
+  <h1>Notre catalogue</h1>
+  <p>Une sélection du matériel que nous vendons, installons et entretenons. Touchez une page pour l'agrandir.</p>
+</div></header>
+<div class="barre"><div class="in">
+  <input id="q" type="search" placeholder="Chercher un matériel ou une marque" aria-label="Chercher dans le catalogue">
+  <div class="rub" id="rub"></div>
+</div></div>
+<main class="in" id="liste"></main>
+<footer>Catalogue destiné aux professionnels de la santé dentaire et aux étudiants. Il s'agit d'un échantillon : d'autres modèles sont disponibles sur demande. Les dispositifs médicaux sont des produits de santé réglementés ; lisez attentivement la notice du fabricant avant utilisation.<br><br>Alternative Dentaire · 10 rue de la Prade, 34880 Lavérune · <a href="tel:+33469960360">04 69 96 03 60</a></footer>
+<div class="fixe"><div class="in"><a id="dem" href="#">Nous contacter</a><button type="button" id="part">Partager</button></div></div>
+<div id="zoom" role="dialog" aria-modal="true" aria-label="Page agrandie"><div class="zb"><span id="zt"></span><button type="button" id="zp" aria-label="Page précédente">‹</button><button type="button" id="zn" aria-label="Page suivante">›</button><button type="button" id="zx">Fermer</button></div><div class="zc" id="zc"><img id="zi" alt=""></div></div>
+<script>
+  // [numéro du fichier, rubrique, contenu de la page]
+  const R = ['Fauteuils', 'Radiologie', 'Orthodontie et chirurgie', 'Stérilisation', 'Mobilier et éclairage', 'Local technique', 'Informatique', 'Petit matériel', 'Consommable', 'Cabinets et showroom'];
+  const P = [
+    [4,0,'Belmont Eurus S1 et S4'],[5,0,'Belmont Eurus S6 et S8'],[6,0,'Belmont Eurus S8 Rod Swing'],[7,0,'Airel Quetin PE9 et Pacific'],[8,0,'Airel Quetin K2'],[9,0,'Miglionico'],[10,0,'XO Flex'],[11,0,'XO Flow'],[12,0,'Table de soins Meunier Carus'],
+    [13,1,'Carestream CS 8200 3D Neo et CS 8100 2D Evo'],[14,1,'Carestream CS 9600 et céphalométrie'],[15,1,'Carestream CS 2200, CS 7200 et CS 7600'],[16,1,'Acteon X-Mind optima 3D et X-Mind prime'],[17,1,'Acteon X-Mind unity, capteurs Sopix, scanner PSPIX 2'],[18,1,'Belmont Phot-X II Touch'],[19,1,'Owandy I-Max'],[20,1,'Vatech Green X, PaX-i Plus, Smart'],
+    [21,2,'Tecnodent Sting, Eco.Next, Eco Lux'],[22,2,'Tecnodent Vale et Next'],[23,2,'Tecnodent Linda Next et Linda Evo'],[24,2,'Belmont Progres et Voyager III'],[25,2,'Miglionico N1L'],[41,2,'Moteurs de chirurgie et piézochirurgie NSK, Mectron, Acteon'],
+    [26,3,'Melag MELAtherm 10, laveur-désinfecteur'],[27,3,'Melag MELAseal, soudeuses'],[28,3,'Melag Vacuclave et Vacuklav, autoclaves'],[29,3,'Laveurs à ultrasons Oxy\'Pharm et Gamasonic'],[30,3,'NSK iClave et iCare+'],[31,3,'Euronda E10, Eurosafe 60, Euroseal, Eurosonic 4D'],
+    [32,4,'Plafonniers Faro, Degré K, Zenium'],[33,4,'Scialytiques Faro, Belmont, Emaled'],[34,4,'Éclairage Oudin Dentaire'],[35,4,'Meubles Dental Art'],[36,4,'Meubles Loran'],[37,4,'Meubles Intercontidental'],
+    [38,5,'Dürr Dental : compresseur, aspiration, VistaScan'],[39,5,'Cattani : compresseurs et aspiration'],
+    [40,6,'Informatique du cabinet'],
+    [42,7,'Prophylaxie, turbines et contre-angles'],[43,7,'Lampes à photopolymériser et endodontie'],
+    [44,8,'Usage unique, désinfection, restauration'],[45,8,'Selles, sièges et blouses'],
+    [46,9,'Les marques que nous distribuons'],[47,9,'Conception et aménagement du cabinet'],[48,9,'Le showroom de Lavérune']
+  ];
+  const $ = i => document.getElementById(i), site = /(^|\.)alternativedentaire\.fr$/.test(location.hostname);
+  const SRC = (new URLSearchParams(location.search).get('src') || '').replace(/[^a-z]/g, '').slice(0, 12);
+  const LIENS = site ? '/liens/' : new URL('../liens/', location.href).pathname;
+  const demande = t => LIENS + '?sujet=catalogue' + (SRC ? '&src=' + SRC : '') + (t ? '&produit=' + encodeURIComponent(t) : '');
+  const nu = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const img = n => '../catalogue/pages/' + String(n).padStart(2, '0') + '.webp';
+  let rub = -1, vus = P, pos = 0;
+  function dessiner() {
+    const mots = nu($('q').value).split(/\s+/).filter(Boolean);
+    vus = P.filter(p => (rub < 0 || p[1] === rub) && mots.every(m => nu(p[2] + ' ' + R[p[1]]).includes(m)));
+    $('rub').innerHTML = ['Tout'].concat(R).map((r, i) => '<button type="button" data-r="' + (i - 1) + '" aria-pressed="' + (rub === i - 1) + '">' + r + '</button>').join('');
+    let h = '', der = -1;
+    vus.forEach((p, i) => {
+      if (p[1] !== der) { der = p[1]; h += '<h2>' + R[der] + '</h2>'; }
+      h += '<article class="pg"><button type="button" class="vue" data-i="' + i + '" aria-label="Agrandir : ' + p[2] + '"><img src="' + img(p[0]) + '" width="1440" height="810" alt="' + p[2] + '"' + (i > 1 ? ' loading="lazy"' : '') + '></button><div class="bas"><span>' + p[2] + '</span><a href="' + demande(p[2]) + '">Ça m\'intéresse</a></div></article>';
+    });
+    $('liste').innerHTML = h || '<div class="vide">Rien à ce nom dans le catalogue, mais nous l\'avons peut-être. <a href="' + demande($('q').value.trim().slice(0, 60)) + '"><b>Demandez-nous</b></a></div>';
+  }
+  function ouvrir(i) { pos = (i + vus.length) % vus.length; const p = vus[pos]; $('zi').src = img(p[0]); $('zi').alt = p[2]; $('zt').textContent = p[2];
+    $('zoom').classList.add('on'); document.body.style.overflow = 'hidden';
+    const c = $('zc'); $('zi').style.width = Math.max(c.clientWidth, Math.min(1440, c.clientHeight * 1.25)) + 'px'; c.scrollLeft = c.scrollTop = 0; }
+  function fermer() { $('zoom').classList.remove('on'); document.body.style.overflow = ''; }
+  $('q').addEventListener('input', dessiner);
+  $('rub').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; rub = +b.dataset.r; const x = $('rub').scrollLeft; dessiner(); $('rub').scrollLeft = x; window.scrollTo(0, document.querySelector('.barre').offsetTop); });
+  $('liste').addEventListener('click', e => { const b = e.target.closest('.vue'); if (b) { ouvrir(+b.dataset.i); $('zx').focus(); } });
+  $('zp').addEventListener('click', () => ouvrir(pos - 1)); $('zn').addEventListener('click', () => ouvrir(pos + 1)); $('zx').addEventListener('click', fermer);
+  addEventListener('keydown', e => { if (!$('zoom').classList.contains('on')) return; if (e.key === 'Escape') fermer(); if (e.key === 'ArrowRight') ouvrir(pos + 1); if (e.key === 'ArrowLeft') ouvrir(pos - 1); });
+  $('dem').href = demande('');
+  $('part').addEventListener('click', async () => {
+    const url = site ? 'https://alternativedentaire.fr/catalogue' : location.href.split('?')[0];
+    if (navigator.share) { try { await navigator.share({ title: 'Catalogue Alternative Dentaire', url }); } catch (e) {} return; }
+    try { await navigator.clipboard.writeText(url); $('part').textContent = 'Lien copié'; setTimeout(() => $('part').textContent = 'Partager', 2000); } catch (e) {}
+  });
+  dessiner();
+</script>
+</body>
+</html>
