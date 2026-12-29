@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex" data-adv="gh">
+<meta name="theme-color" content="#0F2347">
+<meta name="description" content="Alternative Dentaire : catalogue, formations, devis, visite du showroom, dépannage. Tous nos liens et une réponse à vos questions.">
+<title>Alternative Dentaire · Tous nos liens</title>
+<style>
+  :root { --navy: #0F2347; --gold: #E3A72F; --text: #1F2937; --muted: #5A6880; --line: #DCE3EE; --bg: #F4F6FA; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; color: var(--text); background: var(--bg); }
+  .tete { position: relative; color: #fff; background: var(--navy); }
+  .tete > img { display: block; width: 100%; height: 210px; object-fit: cover; object-position: center 60%; }
+  .tete .t { max-width: 520px; margin: 0 auto; padding: 0 16px 20px; position: relative; }
+  .logo { width: 68px; height: 68px; border-radius: 16px; background: #fff; padding: 6px; margin-top: -34px; position: relative; display: block; }
+  h1 { font-size: 25px; margin: 12px 0 4px; } .tete p { margin: 0; color: #D5DDEB; line-height: 1.5; font-size: 15px; }
+  main { max-width: 520px; margin: 0 auto; padding: 16px; }
+  .l { width: 100%; min-height: 62px; display: flex; align-items: center; gap: 12px; text-align: left; font: inherit; color: var(--navy); background: #fff; border: 1.5px solid var(--line); border-radius: 14px; padding: 11px 15px; margin: 0 0 10px; text-decoration: none; cursor: pointer; }
+  .l span { flex: 1; min-width: 0; } .l b { display: block; font-size: 16.5px; } .l small { display: block; color: var(--muted); font-size: 13.5px; line-height: 1.35; margin-top: 2px; }
+  .l::after { content: "›"; font-size: 24px; line-height: 1; color: var(--muted); }
+  .l.or { background: var(--gold); border-color: var(--gold); } .l.or small, .l.or::after { color: #3D2E08; }
+  .l.panne { background: var(--navy); border-color: var(--navy); color: #fff; } .l.panne small, .l.panne::after { color: #D5DDEB; }
+  .l:focus-visible, .btn:focus-visible, .rs a:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+  form { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 16px; margin: 6px 0 16px; scroll-margin-top: 10px; }
+  h2 { font-size: 20px; color: var(--navy); margin: 0 0 2px; }
+  label, legend { display: block; font-size: 14px; font-weight: 700; color: var(--navy); margin: 14px 0 6px; padding: 0; } fieldset { border: 0; margin: 0; padding: 0; }
+  input, textarea { width: 100%; padding: 12px; border: 1.5px solid var(--line); border-radius: 10px; font: inherit; font-size: 16px; background: #fff; color: var(--text); }
+  input:focus, textarea:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 0 2px rgba(227,167,47,.3); }
+  .ch { display: flex; flex-wrap: wrap; gap: 7px; } .ch label { margin: 0; display: inline-flex; align-items: center; min-height: 42px; padding: 0 14px; border: 1.5px solid var(--line); border-radius: 21px; font-weight: 600; font-size: 14px; color: var(--text); cursor: pointer; position: relative; }
+  .ch input { position: absolute; opacity: 0; width: 1px; height: 1px; } .ch label:has(:checked) { background: var(--navy); border-color: var(--navy); color: #fff; } .ch label:has(:focus-visible) { outline: 3px solid var(--gold); }
+  .btn { width: 100%; min-height: 50px; margin-top: 14px; border: 0; border-radius: 12px; background: var(--navy); color: #fff; font: inherit; font-weight: 700; font-size: 16px; cursor: pointer; } .btn:disabled { opacity: .6; }
+  .err { color: #B3261E; font-size: 14px; margin: 12px 0 0; } .err:empty { display: none; }
+  .rgpd { font-size: 12.5px; line-height: 1.5; color: var(--muted); margin: 12px 0 0; }
+  .rs { display: flex; gap: 10px; } .rs a { flex: 1; text-align: center; font-weight: 700; font-size: 14.5px; color: var(--navy); background: #fff; border: 1.5px solid var(--line); border-radius: 12px; padding: 13px 8px; text-decoration: none; }
+  footer { text-align: center; color: var(--muted); font-size: 13.5px; line-height: 1.7; padding: 20px 0 14px; } footer a { color: var(--navy); }
+  .piege { position: absolute; left: -9999px; }
+</style>
+</head>
+<body>
+<div class="tete"><img src="../liens/showroom.jpg" width="1000" height="667" alt="Le showroom Alternative Dentaire à Lavérune"><div class="t"><img class="logo" src="../logo-bleu.png" alt=""><h1>Alternative Dentaire</h1><p>Votre cabinet dentaire, du plan à la mise en service. À Lavérune, 5 min de Montpellier.</p></div></div>
+<main>
+  <a class="l or" data-page="catalogue"><span><b>Voir le catalogue</b><small>Fauteuils, radio, stérilisation, mobilier</small></span></a>
+  <a class="l" data-page="formations"><span><b>S'inscrire à une formation</b><small>AFGSU, ateliers et soirées au showroom</small></span></a>
+  <button class="l" type="button" data-sujet="installation"><span><b>Je prépare mon installation</b><small>Création ou reprise, étudiants bienvenus</small></span></button>
+  <button class="l" type="button" data-sujet="visite"><span><b>Visiter le showroom</b><small>Venez essayer le matériel, on vous reçoit</small></span></button>
+  <button class="l" type="button" data-sujet="devis"><span><b>Demander un devis</b><small>Un matériel à changer ou à ajouter</small></span></button>
+  <button class="l" type="button" data-sujet="question"><span><b>Poser une question</b><small>On vous répond par téléphone ou par e-mail</small></span></button>
+  <form id="f" hidden novalidate>
+    <h2 id="titre"></h2>
+    <fieldset><legend>Vous êtes</legend><div class="ch" id="qui"></div></fieldset>
+    <label for="msg" id="lmsg"></label><textarea id="msg" rows="3" maxlength="1500"></textarea>
+    <label for="nom">Prénom et nom</label><input id="nom" autocomplete="name" maxlength="80">
+    <label for="tel">Téléphone</label><input id="tel" type="tel" autocomplete="tel" maxlength="20">
+    <label for="mail">E-mail (facultatif)</label><input id="mail" type="email" autocomplete="email" maxlength="120">
+    <label for="ville">Ville (facultatif)</label><input id="ville" autocomplete="address-level2" maxlength="80">
+    <div class="piege" aria-hidden="true"><input id="site" tabindex="-1" autocomplete="off"></div>
+    <p class="err" id="err" role="alert"></p>
+    <button class="btn" id="ok">Envoyer</button>
+    <p class="rgpd">Alternative Dentaire utilise ces informations uniquement pour répondre à votre demande, et les garde 3 ans au plus après notre dernier échange. Elles ne sont ni vendues ni cédées. Pour les consulter, les corriger ou les faire supprimer : contact@alternativedentaire.fr. Réclamation possible auprès de la CNIL. N'indiquez aucune donnée de patient.</p>
+  </form>
+  <a class="l panne" href="tel:+33469960360"><span><b>Une panne ? 04 69 96 03 60</b><small>Panne bloquante : dépannage en moins de 3 h, du lundi au vendredi de 9h à 17h</small></span></a>
+  <div class="rs"><a href="https://www.instagram.com/alternative_dentaire/" rel="noopener">Instagram</a><a href="https://www.google.com/maps/dir/?api=1&destination=10+rue+de+la+Prade+34880+Lav%C3%A9rune" rel="noopener">Itinéraire</a><a href="mailto:contact@alternativedentaire.fr">E-mail</a></div>
+  <footer>10 rue de la Prade, 34880 Lavérune<br><a href="tel:+33469960360">04 69 96 03 60</a> · contact@alternativedentaire.fr</footer>
+</main>
+<script>
+  const EXEC = 'https://script.google.com/macros/s/AKfycbylyfquDSMq2V5u_fq6L0a8N-MNIRzZhmXa1vGSX_h-k6lBg0w4P-QcrAjZzz_y7pw2hQ/exec';
+  const S = {
+    installation: ['Parlons de votre installation', 'Où en êtes-vous ?', 'Ex. : en 5e année, je pense reprendre un cabinet en 2028 vers Nîmes', 'Projet d\'installation', 'Projet (installation, agrandissement)'],
+    visite: ['Venez au showroom', 'Quand souhaitez-vous venir, et que voulez-vous voir ?', 'Ex. : un jeudi après-midi, pour essayer des fauteuils', 'Visite du showroom', ''],
+    devis: ['Votre devis', 'De quel matériel avez-vous besoin ?', 'Ex. : remplacer un autoclave de 2014', 'Demande de devis', 'À renouveler'],
+    catalogue: ['Un renseignement sur le catalogue', 'Quel matériel vous intéresse ?', 'Ex. : les fauteuils ambidextres', 'Renseignement catalogue', ''],
+    question: ['Votre question', 'Que voulez-vous savoir ?', '', 'Question', '']
+  };
+  const QUI = ['Étudiant(e)', 'Chirurgien-dentiste', 'Orthodontiste', 'Assistant(e)', 'Autre'];
+  const ORI = { insta: 'Instagram', fb: 'Facebook', wa: 'WhatsApp', qr: 'QR code', mail: 'E-mail' };
+  const $ = i => document.getElementById(i), Q = new URLSearchParams(location.search), site = /(^|\.)alternativedentaire\.fr$/.test(location.hostname);
+  const SRC = ORI[Q.get('src')] ? Q.get('src') : '';
+  let sujet = '';
+  document.querySelectorAll('[data-page]').forEach(a => { const p = a.dataset.page;
+    a.href = (site ? '/' + p + '/' : new URL('../' + (p === 'formations' ? 'inscription' : p) + '/', location.href).pathname) + (SRC ? '?src=' + SRC : ''); });
+  $('qui').innerHTML = QUI.map(q => '<label><input type="radio" name="qui" value="' + q + '">' + q + '</label>').join('');
+  function choisir(k, bouton) {
+    sujet = k; const s = S[k]; $('titre').textContent = s[0]; $('lmsg').textContent = s[1]; $('msg').placeholder = s[2];
+    const f = $('f'); if (bouton) bouton.after(f); else document.querySelector('main').prepend(f);
+    f.hidden = false; $('err').textContent = ''; f.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  document.querySelectorAll('[data-sujet]').forEach(b => b.addEventListener('click', () => choisir(b.dataset.sujet, b)));
+  if (S[Q.get('sujet')]) { choisir(Q.get('sujet')); const p = (Q.get('produit') || '').slice(0, 120); if (p) $('msg').value = 'Je voudrais un renseignement sur : ' + p; }
+  $('f').addEventListener('submit', async ev => {
+    ev.preventDefault();
+    const nom = $('nom').value.trim().replace(/^(dr\.?|docteur)\s+/i, ''), tel = $('tel').value.trim(), mail = $('mail').value.trim(), msg = $('msg').value.trim(), qui = (document.querySelector('[name=qui]:checked') || {}).value || '';
+    const e = m => { $('err').textContent = m; };
+    if (!qui) return e('Dites-nous qui vous êtes : étudiant(e), dentiste…');
+    if (nom.length < 2) return e('Indiquez votre nom.');
+    if (tel.replace(/\D/g, '').length < 9) return e('Indiquez un numéro de téléphone pour que nous puissions vous répondre.');
+    if (mail && !/^\S+@\S+\.\S+$/.test(mail)) return e('L\'adresse e-mail semble incomplète.');
+    e(''); if ($('site').value) return;
+    const m = nom.split(/\s+/), s = S[sujet], b = $('ok'); b.disabled = true; b.textContent = 'Envoi…';
+    const req = { action: 'devis_demande', materiel: [], urgence: s[4], message: s[3] + ' (' + qui + ') : ' + (msg || 'sans précision') + '\n[Page de liens' + (SRC ? ', ' + ORI[SRC] : '') + ']',
+      prenom: m.length > 1 ? m[0] : '', nom: m.length > 1 ? m.slice(1).join(' ') : nom, portable: tel, email: mail, cabinet: '', ville: $('ville').value.trim() };
+    let r = null; try { r = await (await fetch(EXEC, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(req) })).json(); } catch (x) {}
+    if (!r || !r.ok) { b.disabled = false; b.textContent = 'Envoyer'; return e((r && r.message) || 'L\'envoi n\'a pas marché. Réessayez, ou appelez le 04 69 96 03 60.'); }
+    $('f').innerHTML = '<h2>C\'est envoyé</h2><p>Merci, votre demande est bien arrivée. Nous vous rappelons rapidement, du lundi au vendredi de 9h à 17h.</p>';
+  });
+</script>
+</body>
+</html>
