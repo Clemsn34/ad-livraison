@@ -3437,7 +3437,7 @@ function reduirePhotoBrute(file) {
     out.sort((a, b) => b.s - a.s);
     const vu = {}; return out.filter(o => { const k = o.d.i + '|' + o.e[2] + o.e[3] + '|' + o.e[1]; if (vu[k]) return false; return (vu[k] = 1); });
   }
-  const svNom = d => d[8] || d[1].replace(/\.pdf$/i, '').replace(/[+_]+/g, ' ').trim();
+  const svNom = d => d[8] || d[1].replace(/\.pdf$/i, '').replace(/_+|\++(?! |$)/g, ' ').replace(/\s+/g, ' ').trim();
   const svLg = (e, d) => e[5] || d[5];
   const svNum = s => String(s).toUpperCase().replace(/^0+(?=\d)/, '');
   const svLib = e => (e[2] ? e[2] + (e[2].length > 2 ? ' ' : '') : '') + e[3];
@@ -3473,7 +3473,10 @@ function reduirePhotoBrute(file) {
       '<p class="meta">' + SV.codes.e.length.toLocaleString('fr-FR') + ' codes erreur tirés de ' + SV.codes.docs.filter(d => d.l.length).length + ' manuels' + (SV.fichiers ? ' · ' + SV.fichiers.fichiers.length.toLocaleString('fr-FR') + ' documents' : '') + (SV.pieces ? ' · ' + SV.pieces.pieces.length.toLocaleString('fr-FR') + ' articles Extrabat' : '') + '. <button class="btn-light" onclick="svParcourir()">📁 Parcourir les dossiers</button></p>';
   }
   async function svParcourir() { const z = document.getElementById('dtres'); z.innerHTML = '<div class="meta">Ouverture…</div>'; if (SV.fichiers) { docOuvrir(SV.fichiers.dossiers[0][0]); return; } const r = await api('doc_recherche', { q: '' }); if (r.ok) z.innerHTML = r.dossiers.map(d => '<div class="card" style="padding:8px 12px;cursor:pointer" onclick="docOuvrir(\'' + esc(d.id) + '\')">📁 <b>' + esc(d.nom) + '</b></div>').join(''); }
-  const svTexte = t => esc(t).replace(/ \| /g, '<br>');
+  const svTexte = t => { // causes en liste ; suite de nombres = tableau, lisible seulement sur la page
+    t = t.replace(/(?:\s-?\d[\d.,/-]*){10,}(?=\s|$)/g, ' … (tableau de valeurs : voir la page)\n'); if ((t.match(/ -(?=[A-Za-zÀ-ÿ])/g) || []).length > 2) t = t.replace(/ -(?=[A-Za-zÀ-ÿ])/g, '\n– ');
+    return esc(t).replace(/ \| /g, '<br>').replace(/\n\s*/g, '<br>');
+  };
   // Codes cités dans une réponse (« voir le paragraphe CD7 ») : leur texte est donné juste dessous
   function svRenvois(e, d) {
     const vus = {}, out = []; vus[e[2] + svNum(e[3])] = 1;
