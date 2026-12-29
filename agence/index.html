@@ -133,7 +133,7 @@
   const LECT_OPS = { souscr: ['souscriptions'], clients: ['clients'], installs: ['chantiers'], prets: ['prets'], atelier: ['atelier'], revs: ['revisions', 'ctr_liste'], financement: ['proj_catalogue'], conso: ['conso'], demandes: ['demandes', 'projets', 'resultats'], docs: ['docs_societe'], devis: ['devis_init'], conges: ['conges'], formations: ['form_liste', 'form_suivi'], instr: ['instr_liste'], pieces: ['piece_liste'], publier: ['publications'], prospects: ['prospects'] };
   const LECT = { factures: 1 }; Object.keys(LECT_OPS).forEach(k => LECT_OPS[k].forEach(o => { LECT[o] = 1; }));
   // Appels qui ne modifient rien : ils ne périment pas la mémoire
-  const SANS_EFFET = /^(init|login|form_liste|form_suivi|form_fournisseurs|form_traiteur|form_visuel|form_convertir|rch_prep|pret_photo_ouvrir|cab_docs|client_dossiers|fiche_client|parc_cabinet|doc_recherche|doc_dossier|doc_panne|sav_versions|sav_partie|sav_page|resultats|projets|postes|doublons|devis_liste|exb_fiche|modele_textes|modele_apercu|doc_fichier|cab_doc_ouvrir|doc_ouvrir|facture_pdf|factures_envoyees|traduire|tache_infos|install_exb_chercher|tache_photo_ouvrir|notif_etat|install_exb_etat|souscriptions|sous_test_pdf|cabInfo|accesLire|parcRenouveler)$/;
+  const SANS_EFFET = /^(init|login|form_liste|form_suivi|form_fournisseurs|form_traiteur|form_visuel|form_convertir|rch_prep|pret_photo_ouvrir|cab_docs|client_dossiers|fiche_client|parc_cabinet|doc_recherche|doc_dossier|doc_panne|sav_versions|sav_partie|sav_page|sav_doc|resultats|projets|postes|doublons|devis_liste|exb_fiche|modele_textes|modele_apercu|doc_fichier|cab_doc_ouvrir|doc_ouvrir|facture_pdf|factures_envoyees|traduire|tache_infos|install_exb_chercher|tache_photo_ouvrir|notif_etat|install_exb_etat|souscriptions|sous_test_pdf|cabInfo|accesLire|parcRenouveler)$/;
   const MEM = {}, EN_COURS = {}, ATTENTE = {}; let GEN = 0, saisie = false, TABS = [];
   const cleMem = op => cleCache() + '|' + op;
   const bdd = new Promise(res => { try { const q = indexedDB.open('agence_lect', 1); q.onupgradeneeded = () => q.result.createObjectStore('l'); q.onsuccess = () => res(q.result); q.onerror = () => res(null); q.onblocked = () => res(null); } catch (e) { res(null); } });
@@ -3486,7 +3486,7 @@ function reduirePhotoBrute(file) {
       '<div style="font-size:16px;line-height:1.5;margin-top:4px"' + (et ? ' data-tr="' + esc(e[4]) + '"' : '') + '>' + svTexte(e[4]) + '</div>' +
       rv.map(x => '<div style="margin-top:8px;padding:8px 10px;background:var(--bg);border-radius:8px;line-height:1.5"><b>' + esc(svLib(x)) + '</b> <span class="meta">page ' + x[1] + '</span><br>' + svTexte(x[4]) + '</div>').join('') +
       '<div class="meta" style="margin-top:8px">Source : ' + esc(d[1]) + ', page ' + e[1] + '</div>' +
-      '<div class="toolbar" style="margin-top:6px"><button class="btn-light" data-d="' + d.i + '" data-p="' + e[1] + '"' + (i === 0 ? ' data-auto="1"' : '') + ' onclick="svPage(this)">Voir la page ' + e[1] + '</button><button class="btn-light" onclick="docFichier(this,\'' + esc(d[0]) + '\')">Ouvrir le manuel</button></div><div class="pg"></div></div>';
+      '<div class="toolbar" style="margin-top:6px"><button class="btn-light" data-d="' + d.i + '" data-p="' + e[1] + '"' + (i === 0 ? ' data-auto="1"' : '') + ' onclick="svPage(this)">Voir la page ' + e[1] + '</button><button class="btn-light" onclick="docFichier(this,\'' + esc(d[0]) + '\',' + e[1] + ')">Ouvrir le manuel</button></div><div class="pg"></div></div>';
   }
   function svPannes(an) {
     const m = svModele(an.mots), l = an.mots.length ? svCodes(m.docs, an.code) : [], nom = an.mots.join(' ');
@@ -3653,17 +3653,39 @@ function reduirePhotoBrute(file) {
       r.fichiers.map(f => '<div class="card" style="padding:8px 12px"><div class="row"><div style="flex:1">' + iconeF(f.type) + ' <b>' + esc(f.nom) + '</b><div class="meta">' + tailleF(f.taille) + ' · ' + esc(f.date) + '</div></div><button class="btn-light" onclick="docFichier(this,\'' + esc(f.id) + '\')">Ouvrir</button></div></div>').join('') +
       (!r.dossiers.length && !r.fichiers.length ? '<div class="vide">Dossier vide.</div>' : '') + (r.plus ? '<p class="meta">Seuls les 150 premiers fichiers sont affichés.</p>' : '');
   }
-  async function docFichier(b, id) {
-    b.disabled = true; const t = b.textContent; b.textContent = 'Téléchargement…';
-    const r = await api('doc_fichier', { id });
-    b.disabled = false; b.textContent = t;
-    if (!r.ok) { if (r.lien) { window.open(r.lien, '_blank'); return; } alert(r.message); return; }
-    const bin = atob(r.base64), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
-    const url = URL.createObjectURL(new Blob([u8], { type: r.type || 'application/octet-stream' }));
-    const a = document.createElement('a'); a.href = url; a.target = '_blank';
-    if (!/pdf|image/.test(r.type || '')) a.download = r.nom;
-    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
+  // Ouverture d'un document : par morceaux téléchargés en parallèle, gardé sur l'appareil pour la fois suivante
+  async function docFichier(b, id, page) {
+    if (b.docPret) { docMontrer(b.docPret, page); return; }
+    const t = b.textContent; b.disabled = true; b.textContent = 'Ouverture…'; let f = null;
+    try {
+      f = await svLire('f', 'doc|' + id);
+      if (!f) {
+        const M = 2000000, un = async a => { for (let i = 0; ; i++) { try { const r = await api('sav_doc', { id, a, n: M }); if (r.ok || !a || i > 1) return r; } catch (e) { if (i > 1 || e.message === 'expire') throw e; } } };
+        const r = await un(0);
+        if (r.ok) {
+          const m = [svOctets(r.b64)], nb = Math.ceil(r.taille / M); let fait = 1, k = 1; const dire = () => { b.textContent = 'Ouverture… ' + Math.round(fait / nb * 100) + ' %'; }; dire();
+          await Promise.all([1, 2, 3, 4, 5].map(async () => { while (k < nb) { const i = k++, x = await un(i * M); if (!x.ok) throw new Error(x.message); m[i] = svOctets(x.b64); fait++; dire(); } }));
+          f = { nom: r.nom, type: r.type, blob: new Blob(m, { type: r.type || 'application/octet-stream' }), t: Date.now() };
+          if (f.blob.size !== r.taille) throw new Error('Document incomplet : réessayez.');
+          svPoser('f', 'doc|' + id, f); docMenage();
+        } else { // document hors de la liste technique : ancienne voie
+          const y = await api('doc_fichier', { id }); if (!y.ok) { b.disabled = false; b.textContent = t; if (y.lien) { window.open(y.lien, '_blank'); return; } alert(y.message); return; }
+          f = { nom: y.nom, type: y.type, blob: new Blob([svOctets(y.base64)], { type: y.type || 'application/octet-stream' }) };
+        }
+      }
+    } catch (e) { b.disabled = false; b.textContent = t; if (e.message !== 'expire') alert(e.message === 'Failed to fetch' ? 'Pas de réseau : document non ouvert.' : e.message); return; }
+    b.disabled = false;
+    // Le navigateur bloque l'ouverture si le clic est trop ancien : le bouton devient « Afficher »
+    if (navigator.userActivation && !navigator.userActivation.isActive) { b.docPret = f; b.textContent = '✓ Prêt : afficher'; b.style.cssText += ';background:var(--gold);color:var(--navy);font-weight:700'; return; }
+    b.textContent = t; docMontrer(f, page);
   }
+  function docMontrer(f, page) {
+    const url = URL.createObjectURL(f.blob), a = document.createElement('a'); a.href = url + (page && /pdf/.test(f.type || '') ? '#page=' + page : ''); a.target = '_blank';
+    if (!/pdf|image/.test(f.type || '')) a.download = f.nom;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 600000);
+  }
+  // Seuls les 25 derniers documents ouverts restent sur l'appareil
+  const docMenage = () => svBdd.then(db => { if (!db) return; const l = [], s = db.transaction('f', 'readwrite').objectStore('f'), c = s.openCursor(IDBKeyRange.bound('doc|', 'doc|\uffff')); c.onsuccess = () => { const x = c.result; if (x) { l.push([x.value.t || 0, x.key]); x.continue(); } else l.sort((p, q) => q[0] - p[0]).slice(25).forEach(y => s.delete(y[1])); }; });
 
   // ---------------- Prospects (fichier « Vivier installation » : vivier RPPS + contacts chauds des formations) ----------------
   let PR = null, prVue = 'lot', prFiltre = { q: '', dep: '', suivi: '' }, prOuvert = '';
