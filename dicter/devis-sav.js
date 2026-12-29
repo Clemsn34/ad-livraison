@@ -4,7 +4,7 @@
 const DS_ZN = { FM1: 'Zone 1', 'Forfait-Z2': 'Zone 2', 'Forfait-Z3': 'Zone 3', 'Forfait-HZ': 'Hors zone' };
 const dsEur = v => (Math.round((Number(v) || 0) * 100) / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
 const dsPrix = v => Number(String(v == null ? '' : v).replace(/\s/g, '').replace(',', '.')) || 0;
-const dsCmdVide = () => ({ on: false, appareil: '', serie: '', panne: '', urgent: false, accord: false });
+const dsCmdVide = () => ({ on: false, panne: '', urgent: false, accord: false });
 const dsNouveau = () => ({ cab: '', cabId: '', c: null, desc: '', pieces: [], heures: 1, zone: '', vip: false, email: '', demande: dsId(), cmd: dsCmdVide(), app: null });
 const dsId = () => (window.crypto && crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 14));
 // Appareil : marque, puis modèle rangé par type (catégories de « Parc installé »). Modèles tirés du catalogue Extrabat MATÉRIEL.
@@ -30,17 +30,59 @@ const DS_MOD = {
   'EMS': { I: 'Airflow Prophylaxis Master|Airflow Handy|Piezon Master 700' },
   'Bien-Air': { I: 'MX2|MCX' },
   'Degré K': { E: 'LOLé 2|Albédo N8|Candela' }, 'Oudin': { E: "R'Media|R'Libre|Risorius|Olism|O'méDia" }, 'Zenium': { E: 'Chrom-NT|Prism|Ora' },
-  'MGF': { A: '24/7 Prime M|50/15 Prime M|CS 50/15' }, 'Metasys': { A: 'Excom Hybrid 2|MST 1|Compact Dynamic' }, 'Ekom': { A: 'DK50 Plus|DK50 2V' },
-  'Sirona': { F: 'C2+|C3+|C4+|C5+|C6+|C8+|Sinius|Teneo|Intego', P: 'XG 3D|Galileos|Orthophos', S: 'DAC Universal|DAC Professional', C: 'Omnicam|Primescan' },
-  'Planmeca': { F: 'Compact i|Compact S|Sovereign', P: 'ProMax', R: 'ProX' }, 'Stern Weber': { F: 'S190|S200|S300|220 TR|280 TRC|300 P|320 TR|380 TRC' }, 'Anthos': { F: 'A6|A9' }, 'Tecnodent': { F: 'Sting|Linda|Linda 3' },
-  'W&H': { S: 'Lisa|Lina' }, 'A-dec': { F: '300|400|500' }, 'KaVo': { F: '' }, 'Castellini': { F: 'Puma' }, 'Mocom': { S: '' },
+  'MGF': { A: 'Prime 1|Prime 2|Prime 3|Prime M 24/7|Prime S|Tandem Prime 100/30|Tandem Prime 100/50|CS 50/15|Sky 50/15|Genesi' },
+  'Tecnodent': { F: 'Sting|Sting 115|Linda|Linda II|Linda 3|Linda Evo|Linda Next|ECO 19|T1000|Pluto|Venus' },
+  'Intercontidental': { O: 'Meuble de cabinet|Meuble de stérilisation' }, 'Dental Art': { O: 'Meuble de cabinet|Meuble de stérilisation' }, 'Support Design': { O: '' },
+  // ----- autres marques rencontrées en dépannage -----
+  '3Shape': { C: 'Trios|Trios 3|Trios 4|Trios 5' },
+  'A-dec': { F: '200|300|400|500|Performer' },
+  'Ancar': { F: 'SD-150|SD-175|SD-300|Syncro T5' },
+  'Anthogyr': { I: 'Implanteo' },
+  'Anthos': { F: 'A3|A5|A6|A7|A9' },
+  'Castellini': { F: 'Puma|Skema|Duo' },
+  'Chirana': { F: 'Smile|Cheese' },
+  'Cominox': { S: 'Sterilclave 18|Sterilclave 24' },
+  'DBI': { F: 'Unit|Cart' }, 'DCI': { F: 'Series IV|Mini unit III|Alternative' },
+  'Dental X': { S: 'Domina Plus B|Galit|MX 230' },
+  'DKL': { F: 'L1-ECO|L1-ECO-AIR|L1-SOLO|L1-S300|L1-S600|D1-SOLO|D1-EP|Ergo 3|Astrum|Aveo|Allecto' },
+  'Dr. Mach': { E: 'Mach 115|Mach 120|Mach 130|Mach M2|Mach M3|Triaflex' },
+  'Ekom': { A: 'DK50 Plus|DK50 2V' }, 'Enerfluid': { A: 'Pompe à vide' },
+  'Eurodent': { F: 'Isoplus' },
+  'Fedesa': { F: 'Coral|Coral Lux|Midway|Midway Lux|Astral|Marbella|Carisma|Ronda|S-Line' },
+  'Forest': { F: '' }, 'Gamain': { E: '2165 HF|2865 HF|3965|6065' },
+  'G.Comm': { E: 'Iris|Iris View|Polaris' }, 'Gendex': { P: 'Orthoralix 9200' }, 'Getinge': { S: 'HS 11|HS 22' },
+  'Heka Dental': { F: 'UnicLine|UnicLine S|Heka G+|Heka S+' },
+  'HMCE': { S: 'Alphaklave 23|Alphaklave Classic 2|Alphaklave Néo 2|Clean One' },
+  'Isolite': { A: 'Isolite' }, 'Jun-Air': { A: 'Model 3|Model 6|Model 12' }, 'Kaelux': { O: 'Laser Wiser Icone 2|Laser Wiser Icone 3' },
+  'KaVo': { F: 'Estetica E50|Estetica E70|Estetica E80|Estetica 1058|Estetica 1065|Estetica 1066', S: 'STERIclave B 2200', I: 'SONICflex|KEY Laser 3+' },
+  'Kodak / Trophy': { P: 'K8000|K9000|K9500', R: 'K2100|K2200|Irix 70|Novelix|RVG 5000|RVG 5100|RVG 6000|RVG 6100|RVG 6500|RVG Ultimate' },
+  'Loran': { O: 'Meuble de cabinet|Meuble de stérilisation' }, 'Luzzani': { I: 'Minilight|Minimate' },
+  'Mectron': { I: 'Piezosurgery Touch|Piezosurgery White|Piezosurgery 3|Multipiezo|Micropiezo S|Combi Touch|Combi S|Starjet|Turbodent|Starlight' },
+  'Medit': { C: 'i500|i700|i700W|i900' },
+  'Metasys': { A: 'Excom Hybrid 2|MST 1|Compact Dynamic|Compact Eco Dynamic|Green & Clean M2' }, 'MHC': { F: 'Cart mobile', E: 'Éclairage de chirurgie' },
+  'Micro-Mega': { I: '' }, 'Miele': { S: 'G 7735|G 7736|G 7830|G 7831|G 7835|G 7836|G 7881|G 7882|PG 8581|PG 8591' },
+  'Mocom': { S: 'Millennium|Mille B+|Millseal Evo|Extrema|Proxima|Prima|Futura|Supreme' },
+  'Morita': { I: 'Dentaport ZX|Root ZX|Root ZX Mini|Tri Auto ZX|Tri Auto Mini', P: 'Veraviewepocs' },
+  'Neos': { I: 'Micromoteur Premium' }, 'Newstar': { S: '' }, 'OMS': { F: 'Duke|Universal|Virtuosus' },
+  "Oxy'Pharm": { S: 'Nocospray 2|Alpha Clean 18|Alpha Clean 27' }, 'Pelton & Crane': { F: 'Spirit 1500|Spirit 1800|Spirit 3000', E: 'Helios|LF II|LF III' },
+  'Planmeca': { F: 'Compact i|Compact i5|Compact i Touch|Compact S|Sovereign|Sovereign Classic', P: 'ProMax|ProMax 3D|ProOne', R: 'ProX|Intra|ProSensor', C: 'PlanScan|Emerald' },
+  'Renfert': { O: 'Dustex|Silent Compact|Basic Eco' }, 'Reverberi': { S: 'Pratika|Pratika Eco|Pratika B Eco|Matika|Full Clave' }, 'Ritter': { F: '' },
+  'Saratoga': { O: 'Smily|Smily Plus' }, 'Schick': { I: 'C1|C2|C3|Qube' }, 'SciCan': { S: 'Statim 2000|Statim 5000|Hydrim C51wd|Hydrim M2|Statmatic|Bravo' },
+  'Sirona / Dentsply': { F: 'C2+|C3+|C4+|C5+|C6+|C8+|M1|M1+|Sinius|Teneo|Intego', P: 'XG 3D|XG 5|Galileos|Orthophos Plus|Orthophos SL|Orthophos 5', R: 'Heliodent DS|Heliodent Vario|Heliodent Plus|Xios', S: 'DAC Universal|DAC Professional', C: 'Cerec 2|Cerec 3|Cerec AC|Omnicam|Primescan|MC XL' },
+  'Steelco': { S: 'DS 50|DS 50 DRS|DS 50 DRSD' }, 'Stern Weber': { F: 'S190|S200|S220 TR|S280 TRC|S300|S320 TR|S380 TRC|300 P' },
+  'Tecno-Gaz': { S: 'Onyx B|Europa B|Hygene A5|Pura Plus', A: 'Kyri DSS', F: 'Kyri Evo' }, 'Ugin': { A: 'Pompe à vide', O: 'Four' },
+  'Ushio': { O: 'TheraBeam SuperOsseo' }, 'Velopex': { I: 'Aquacare simple|Aquacare Twin' }, 'Visiodent': { R: 'RSV5' }, 'Vita': { O: 'Vacumat|Smart Fire' },
+  'W&H': { S: 'Lisa|Lina|Assistina|Assistina Twin|Seal|Seal²', I: 'Implantmed|Piezomed|Proxeo' }, 'Zeiss': { O: 'Microscope' }, 'Zilfor': { F: 'Cart|Ortho Cart|Amico Box' },
 };
+const DS_AUTRES = Object.keys(DS_MOD).indexOf('3Shape');   // avant : marques distribuées, après : autres, par ordre alphabétique
+// Un vrai numéro : au moins 3 caractères, un chiffre, pas une suite du même signe
+const dsSerieOk = v => { const x = String(v || '').replace(/[^a-z0-9]/gi, ''); return x.length >= 3 && /\d/.test(x) && !/^(.)\1+$/.test(x); };
 const dsModeles = mq => { const o = DS_MOD[Object.keys(DS_MOD).find(k => norm(k) === norm(mq))] || {}, l = []; Object.keys(o).forEach(k => o[k].split('|').filter(Boolean).forEach(x => l.push([k, x]))); return l; };
 let DS = null, dsArt = null, dsVu = null;
 try { DS = JSON.parse(ls.get('dict_ds') || 'null'); } catch (e) {}
 if (!DS || !DS.demande) DS = dsNouveau();
 if (!DS.cmd) DS.cmd = dsCmdVide();
-if (DS.app === undefined) DS.app = null;
+if (DS.app === undefined || DS.app && DS.app.fini && !dsSerieOk(DS.app.serie)) DS.app = null;
 const dsSauver = () => ls.set('dict_ds', JSON.stringify(DS));
 // Toute modification annule l'aperçu : on n'envoie que ce qui a été vu
 const dsChange = () => { dsVu = null; const z = $('dsVu'); if (z) z.innerHTML = ''; dsSauver(); };
@@ -109,20 +151,23 @@ function dsAppareil() {
   const z = $('dsApp'); if (!z) return; const a = DS.app, connus = DS.c && DS.c.appareils || [], btn = 'style="border-color:var(--navy);color:var(--navy)"';
   const pose = x => { DS.app = x; dsChange(); dsAppareil(); };
   if (a && a.fini) {
-    z.innerHTML = '<div class="pj-salle" style="display:flex;gap:8px;align-items:center"><span style="flex:1"><b style="color:var(--navy)">' + esc(a.marque + ' ' + a.modele) + '</b><br><small class="dern">N° de série ' + (a.serie ? '<b>' + esc(a.serie) + '</b>' : 'non relevé') + (a.salle ? ' · ' + esc(a.salle) : '') + '</small>' + (a.garantie ? '<br><small style="color:var(--ok);font-weight:700">🛡 Sous garantie jusqu\'au ' + esc(a.garantie) + '</small>' : '') + '</span><button class="ret" id="dsAm" ' + btn + '>Modifier</button></div>';
+    z.innerHTML = '<div class="pj-salle" style="display:flex;gap:8px;align-items:center"><span style="flex:1"><b style="color:var(--navy)">' + esc(a.marque + ' ' + a.modele) + '</b><br><small class="dern">N° de série <b>' + esc(a.serie) + '</b>' + (a.salle ? ' · ' + esc(a.salle) : '') + '</small>' + (a.garantie ? '<br><small style="color:var(--ok);font-weight:700">🛡 Sous garantie jusqu\'au ' + esc(a.garantie) + '</small>' : '') + '</span><button class="ret" id="dsAm" ' + btn + '>Modifier</button></div>';
     $('dsAm').onclick = () => pose(Object.assign({}, a, { fini: false, garantie: '' })); return;
   }
-  if (a && a.aucun) { z.innerHTML = '<div class="dern">Sans appareil. <button class="ret" id="dsAm" ' + btn + '>En choisir un</button></div>'; $('dsAm').onclick = () => pose(null); return; }
   let h = '';
   if (!a || !a.marque) {
     if (connus.length) h += '<div class="dern" style="margin-bottom:4px">Déjà connus dans ce cabinet :</div>' + connus.map((x, i) => '<button class="ret" data-k="' + i + '" style="display:block;width:100%;text-align:left;margin-bottom:6px;border-color:var(--line);color:var(--text);font-weight:500"><b style="color:var(--navy)">' + esc((x.marque + ' ' + x.modele).trim()) + '</b><br><small>' + esc([x.salle, x.serie ? 'N° ' + x.serie : 'n° de série à relever', x.garantie ? 'sous garantie' : ''].filter(Boolean).join(' · ')) + '</small></button>').join('') + '<div class="dern" style="margin:6px 0 4px">Ou un autre appareil :</div>';
     if (DS.c && (DS.c.ouvrages || []).length) h += '<div class="dern" style="margin-bottom:6px">Noté dans Extrabat : ' + esc(DS.c.ouvrages.join(', ')) + '</div>';
-    h += '<div class="chips" id="dsAq">' + Object.keys(DS_MOD).map(x => '<button data-v="' + esc(x) + '">' + esc(x) + '</button>').join('') + '</div><div style="display:flex;gap:6px;margin-top:8px"><input id="dsAl" placeholder="Autre marque" style="flex:1"><button class="ret" id="dsAo" ' + btn + '>OK</button></div><button class="ret" id="dsAz" style="margin-top:8px;border-color:var(--line);color:var(--muted)">Pas d\'appareil précis</button>';
+    h += '<input id="dsAl" placeholder="🔎 Chercher la marque" autocomplete="off"><div id="dsAq" style="margin-top:8px"></div>';
     z.innerHTML = h;
-    z.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { const x = connus[+b.dataset.k], ok = x.marque && x.modele; pose(Object.assign({}, x, { fini: !!(ok && x.serie) })); });
+    z.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { const x = connus[+b.dataset.k], ok = x.marque && x.modele; pose(Object.assign({}, x, { fini: !!(ok && dsSerieOk(x.serie)) })); });
+    const M = Object.keys(DS_MOD), lister = () => {
+      const q = $('dsAl').value.trim(), k = norm(q), ok = x => !k || (' ' + norm(x)).includes(' ' + k) || norm(x).replace(/ /g, '').includes(k.replace(/ /g, '')), g = (t, l) => l.length ? '<div class="dern" style="margin:6px 0 4px">' + t + '</div><div class="chips">' + l.map(x => '<button data-v="' + esc(x) + '"><span style="color:var(--muted)">☐</span> ' + esc(x) + '</button>').join('') + '</div>' : '';
+      $('dsAq').innerHTML = g('Nos marques', M.slice(0, DS_AUTRES).filter(ok)) + g('Autres marques', M.slice(DS_AUTRES).filter(ok).sort((x, y) => x.localeCompare(y, 'fr'))) + (q.length > 1 && !M.some(x => norm(x) === k) ? '<button class="ret" data-v="' + esc(q) + '" style="margin-top:8px;border-style:dashed;border-color:var(--navy);color:var(--navy)">+ Autre marque « ' + esc(q) + ' »</button>' : '<div class="dern" style="margin-top:6px">Pas dans la liste ? Écrivez la marque dans la recherche.</div>');
+    };
+    $('dsAl').oninput = lister; lister();
     $('dsAq').onclick = e => { const b = e.target.closest('button'); if (b) pose({ marque: b.dataset.v, modele: '', serie: '', salle: '', categorie: '' }); };
-    $('dsAo').onclick = () => { const v = $('dsAl').value.trim(); if (v.length > 1) pose({ marque: v, modele: '', serie: '', salle: '', categorie: '' }); };
-    $('dsAz').onclick = () => pose({ aucun: true }); return;
+    return;
   }
   h = '<div class="pj-salle"><div style="display:flex;gap:8px;align-items:center"><b style="flex:1;color:var(--navy)">' + esc(a.marque + (a.modele ? ' ' + a.modele : '')) + '</b><button class="ret" id="dsAb" ' + btn + '>‹ ' + (a.modele ? 'Modèle' : 'Marque') + '</button></div>';
   if (!a.modele) {
@@ -134,11 +179,10 @@ function dsAppareil() {
     $('dsAo').onclick = () => { const v = $('dsAl').value.trim(), t = $('dsAt').value; if (!v || !t) { $('dsAl').focus(); $('err').textContent = 'Appareil : indiquez le modèle et le type.'; return; } $('err').textContent = ''; pose(Object.assign({}, a, { modele: v, categorie: DS_CAT[t] })); };
     return;
   }
-  z.innerHTML = h + '<label>N° de série (étiquette de l\'appareil)</label><input id="dsAs" value="' + esc(a.serie) + '" autocapitalize="characters" autocomplete="off" placeholder="SN, S/N, N° série…"><label>Salle ou repère (facultatif)</label><input id="dsAr" value="' + esc(a.salle) + '" placeholder="Ex. : salle 2"><button class="btn" id="dsAo" style="margin-top:10px;font-size:16px;padding:10px">Valider l\'appareil</button><button class="ret" id="dsAz" style="margin-top:8px;border-color:var(--line);color:var(--muted)">Je ne trouve pas le numéro</button></div>';
+  z.innerHTML = h + '<label>N° de série : obligatoire (étiquette de l\'appareil)</label><input id="dsAs" value="' + esc(a.serie) + '" autocapitalize="characters" autocomplete="off" placeholder="SN, S/N, N° série…"><label>Salle ou repère (facultatif)</label><input id="dsAr" value="' + esc(a.salle) + '" placeholder="Ex. : salle 2"><button class="btn" id="dsAo" style="margin-top:10px;font-size:16px;padding:10px">Valider l\'appareil</button></div>';
   const fin = serie => pose(Object.assign({}, a, { serie, salle: $('dsAr').value.trim(), fini: true }));
   $('dsAb').onclick = () => pose(Object.assign({}, a, { modele: '', n: '' }));
-  $('dsAo').onclick = () => { const v = $('dsAs').value.trim().toUpperCase(); if (v.length < 3) { $('dsAs').focus(); $('err').textContent = 'Entrez le numéro de série, ou touchez « Je ne trouve pas le numéro ».'; return; } $('err').textContent = ''; fin(v); };
-  $('dsAz').onclick = () => { $('err').textContent = ''; fin(''); };
+  $('dsAo').onclick = () => { const v = $('dsAs').value.trim().toUpperCase(); if (!dsSerieOk(v)) { $('dsAs').focus(); $('err').textContent = 'Numéro de série obligatoire : recopiez celui de l\'étiquette.'; return; } $('err').textContent = ''; fin(v); };
 }
 const dsAppEnvoi = () => DS.app && DS.app.fini ? { n: DS.app.n || '', marque: DS.app.marque, modele: DS.app.modele, serie: DS.app.serie, salle: DS.app.salle, categorie: DS.app.categorie } : null;
 // Pièces : liste des articles Extrabat gardée sur l'appareil (même base que la recherche SAV)
@@ -187,16 +231,16 @@ function dsMaj() {
 }
 const dsDonnees = () => ({ cabId: DS.cabId, description: DS.desc.trim(), appareil: dsAppEnvoi(), heures: DS.heures, zone: DS.zone, vip: !!(DS.vip && DS.c && DS.c.vip), pieces: DS.pieces.map(p => ({ id: p.id, lib: p.lib, q: p.q, ttc: p.prix ? '' : p.ttc })) });
 // Commande des pièces du devis : la demande part au bureau, jamais directement au fournisseur
-const dsCmdForm = (c, connu) => (connu ? '<div class="dern">Appareil : <b>' + esc(connu) + '</b></div>' : '<label>Appareil (marque et modèle)</label><input data-c="appareil" value="' + esc(c.appareil) + '" placeholder="Ex. : fauteuil Airel PE9"><label>N° de série (facultatif)</label><input data-c="serie" value="' + esc(c.serie) + '" autocapitalize="characters">') +
+const dsCmdForm = (c, connu) => '<div class="dern">Appareil : <b>' + esc(connu) + '</b></div>' +
   '<label>Panne constatée</label><textarea data-c="panne" style="min-height:64px" placeholder="Ex. : plus d\'eau à la turbine, électrovanne bloquée">' + esc(c.panne) + '</textarea>' +
   '<label class="pj-sw" style="margin-top:8px"><input type="checkbox" data-c="urgent"' + (c.urgent ? ' checked' : '') + '> 🚨 Cabinet à l\'arrêt</label><label class="pj-sw" style="margin-top:8px"><input type="checkbox" data-c="accord"' + (c.accord ? ' checked' : '') + '> Le praticien est d\'accord pour commander</label>';
 const dsCmdLier = (z, c, f) => z.querySelectorAll('[data-c]').forEach(i => i.oninput = () => { c[i.dataset.c] = i.type === 'checkbox' ? i.checked : i.value; if (f) f(); });
-const dsCmdManque = (c, connu) => !connu && c.appareil.trim().length < 2 ? 'Commande : indiquez l\'appareil (marque et modèle).' : c.panne.trim().length < 3 ? 'Commande : décrivez la panne.' : !c.accord ? 'Commande : cochez l\'accord du praticien.' : '';
+const dsCmdManque = c => c.panne.trim().length < 3 ? 'Commande : décrivez la panne.' : !c.accord ? 'Commande : cochez l\'accord du praticien.' : '';
 const dsAppNom = () => DS.app && DS.app.fini ? DS.app.marque + ' ' + DS.app.modele + (DS.app.serie ? ' · n° ' + DS.app.serie : '') : '';
 async function dsApercu() {
   const b = $('dsVoir'); $('err').textContent = ''; $('ok').innerHTML = '';
   if (!DS.c || !DS.c.lie) { dsErreur({ metier: true, message: DS.cabId ? 'Reliez d\'abord le cabinet à sa fiche Extrabat.' : 'Choisissez le cabinet.' }); return; }
-  if (!DS.app || !(DS.app.fini || DS.app.aucun)) { dsErreur({ metier: true, message: 'Appareil : allez jusqu\'au numéro de série, ou touchez « Pas d\'appareil précis ».' }); return; }
+  if (!DS.app || !DS.app.fini) { dsErreur({ metier: true, message: 'Appareil : choisissez la marque, le modèle et entrez le numéro de série.' }); return; }
   b.disabled = true; b.textContent = 'Lecture des prix dans Extrabat…'; const avant = JSON.stringify(dsDonnees());
   try { const r = await dsApi('tdv_apercu', dsDonnees()); if (JSON.stringify(dsDonnees()) === avant && $('dsVu')) { dsVu = r; dsMontrer(); } } catch (e) { dsErreur(e); }
   if ($('dsVoir')) { b.disabled = false; b.textContent = 'Voir le devis'; }
@@ -220,7 +264,7 @@ function dsMontrer() {
 async function dsCreer(envoyer) {
   if (!dsVu) return; $('err').textContent = '';
   if (envoyer && !/^[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+$/.test(DS.email)) { dsErreur({ metier: true, message: 'Indiquez l\'e-mail du praticien.' }); return; }
-  const cmd = DS.cmd.on && DS.pieces.length ? DS.cmd : null; if (cmd && dsCmdManque(cmd, dsAppNom())) { dsErreur({ metier: true, message: dsCmdManque(cmd, dsAppNom()) }); return; }
+  const cmd = DS.cmd.on && DS.pieces.length ? DS.cmd : null; if (cmd && dsCmdManque(cmd)) { dsErreur({ metier: true, message: dsCmdManque(cmd) }); return; }
   const bs = [$('dsGo'), $('dsSans')]; bs.forEach(b => b.disabled = true); $(envoyer ? 'dsGo' : 'dsSans').textContent = 'Création dans Extrabat…';
   try {
     const r = await dsApi('tdv_creer', Object.assign(dsDonnees(), { demande: DS.demande, email: DS.email, envoyer, totalVu: dsVu.ttc, commande: cmd || undefined }));
@@ -239,7 +283,7 @@ async function dsListe() {
     const n = b.dataset.cmd, z = $('dsZ').querySelector('[data-cz="' + n + '"]'), c = dsCmdVide(); if (z.innerHTML) { z.innerHTML = ''; return; }
     z.innerHTML = dsCmdForm(c, b.dataset.ap) + '<button class="btn" style="margin-top:10px">Demander la commande</button>'; dsCmdLier(z, c);
     const go = z.querySelector('button'); go.onclick = async () => {
-      $('err').textContent = ''; if (dsCmdManque(c, b.dataset.ap)) { dsErreur({ metier: true, message: dsCmdManque(c, b.dataset.ap) }); return; } go.disabled = true;
+      $('err').textContent = ''; if (dsCmdManque(c)) { dsErreur({ metier: true, message: dsCmdManque(c) }); return; } go.disabled = true;
       try { const r = await dsApi('tdv_commander', { n, commande: c }); $('ok').innerHTML = '<div class="ok">📦 Commande demandée au bureau : ' + esc(r.fiches.join(', ')) + '</div>'; dsListe(); } catch (e) { go.disabled = false; dsErreur(e); }
     };
   });
