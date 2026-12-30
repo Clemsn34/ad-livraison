@@ -92,6 +92,7 @@
   .vide { color: var(--muted); background: #fff; border: 1px dashed var(--line); border-radius: 12px; padding: 14px; }
   .aide p, .aide li { line-height: 1.55; }
 </style>
+<link rel="stylesheet" href="devis-pc.css">
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0F2347">
 <link rel="icon" href="icone-192.png?v=4">
@@ -133,7 +134,7 @@
   const LECT_OPS = { souscr: ['souscriptions'], clients: ['clients'], installs: ['chantiers'], prets: ['prets'], atelier: ['atelier'], revs: ['revisions', 'ctr_liste'], financement: ['proj_catalogue'], conso: ['conso'], demandes: ['demandes', 'projets', 'resultats'], docs: ['docs_societe'], devis: ['devis_init'], conges: ['conges'], formations: ['form_liste', 'form_suivi'], instr: ['instr_liste'], pieces: ['piece_liste'], publier: ['publications'], prospects: ['prospects'] };
   const LECT = { factures: 1 }; Object.keys(LECT_OPS).forEach(k => LECT_OPS[k].forEach(o => { LECT[o] = 1; }));
   // Appels qui ne modifient rien : ils ne périment pas la mémoire
-  const SANS_EFFET = /^(init|login|form_liste|form_suivi|form_fournisseurs|form_traiteur|form_visuel|form_convertir|rch_prep|pret_photo_ouvrir|cab_docs|client_dossiers|fiche_client|parc_cabinet|doc_recherche|doc_dossier|doc_panne|sav_versions|sav_partie|sav_page|sav_doc|resultats|projets|postes|doublons|devis_liste|exb_fiche|modele_textes|modele_apercu|doc_fichier|cab_doc_ouvrir|doc_ouvrir|facture_pdf|factures_envoyees|traduire|tache_infos|install_exb_chercher|tache_photo_ouvrir|notif_etat|install_exb_etat|souscriptions|sous_test_pdf|cabInfo|accesLire|parcRenouveler)$/;
+  const SANS_EFFET = /^(init|login|form_liste|form_suivi|form_fournisseurs|form_traiteur|form_visuel|form_convertir|rch_prep|pret_photo_ouvrir|cab_docs|client_dossiers|fiche_client|parc_cabinet|doc_recherche|doc_dossier|doc_panne|sav_versions|sav_partie|sav_page|sav_doc|resultats|projets|postes|doublons|devis_liste|exb_fiche|modele_textes|modele_apercu|doc_fichier|cab_doc_ouvrir|doc_ouvrir|facture_pdf|factures_envoyees|traduire|tache_infos|install_exb_chercher|tache_photo_ouvrir|notif_etat|install_exb_etat|souscriptions|sous_test_pdf|tdv_client|tdv_materiel|tdv_apercu|tdv_liste|tdv_modele|cabInfo|accesLire|parcRenouveler)$/;
   const MEM = {}, EN_COURS = {}, ATTENTE = {}; let GEN = 0, saisie = false, TABS = [];
   const cleMem = op => cleCache() + '|' + op;
   const bdd = new Promise(res => { try { const q = indexedDB.open('agence_lect', 1); q.onupgradeneeded = () => q.result.createObjectStore('l'); q.onsuccess = () => res(q.result); q.onerror = () => res(null); q.onblocked = () => res(null); } catch (e) { res(null); } });
@@ -284,7 +285,7 @@
       (D.partage ? ' · <a href="#" onclick="changerQui();return false" style="color:inherit">changer</a>' : '') + '</small>';
     const retard = mesTaches().filter(t => t.statut !== 'Fait' && jour(t.echeance) && jour(t.echeance) <= auj).length;
     let tabs = [['taches', 'Mes tâches', retard]].concat(D.estAD ? [['clients', 'Clients'], ['installs', 'Installations']] : [], D.prets ? [['prets', 'Prêts']].concat(D.estAD ? [['atelier', 'Atelier']] : []) : [], D.estAD || estConsoSoc(D.moi && D.moi.societe) ? [['instr', 'Réparations instruments']] : [], D.estAD ? [['pieces', 'Retours pièces']] : [], D.devis ? [['devis', 'Devis entretien']] : [], D.publier !== false ? [['publier', 'Publier']] : [], D.revisions ? [['revs', 'Révisions']] : [], D.conso ? [['conso', 'Consommables']] : [],
-      D.estAD ? [['demandes', 'Demandes des cabinets'], ['doctech', 'Pannes et docs'], ['financement', 'Financement']] : [], D.prospects ? [['prospects', 'Prospects']] : [], D.voitTout ? [['souscr', 'Souscriptions']] : [], [['formations', 'Formations'], ['conges', 'Congés'], ['docs', 'Documents'], ['aide', 'Mode d\'emploi']]);
+      D.estAD ? [['demandes', 'Demandes des cabinets'], ['doctech', 'Pannes et docs']].concat(D.voitTout && APP !== 'conso' && !/googleusercontent/.test(location.hostname) ? [['dsav', 'Devis d\'intervention']] : [], [['financement', 'Financement']]) : [], D.prospects ? [['prospects', 'Prospects']] : [], D.voitTout ? [['souscr', 'Souscriptions']] : [], [['formations', 'Formations'], ['conges', 'Congés'], ['docs', 'Documents'], ['aide', 'Mode d\'emploi']]);
     // Le gérant voit tout, dans les deux applis
     if (D.voitTout) { /* tous les onglets */ }
     else if (APP === 'conso') tabs = [['taches', 'Mes tâches', retard], ['clients', 'Clients']].concat(D.publier !== false ? [['publier', 'Publier']] : [], [['conso', 'Consommables'], ['demandes', 'Demandes des cabinets']], D.prospects ? [['prospects', 'Prospects']] : [], [['formations', 'Formations'], ['conges', 'Congés'], ['docs', 'Documents'], ['aide', 'Mode d\'emploi']]);
@@ -296,9 +297,10 @@
     const rubOn = (dispo.find(r => r[2].some(t => t[0] === onglet)) || [''])[0];
     document.getElementById('nav').innerHTML = dispo.map(r => { const nb = r[2].reduce((s, t) => s + (Number(t[2]) || 0), 0); return '<button class="' + (rubOn === r[0] ? 'on' : '') + '" onclick="aller(\'' + r[2][0][0] + '\')">' + r[1] + (nb ? '<span class="nb">' + nb + '</span>' : '') + '</button>'; }).join('');
     const sous = (dispo.find(r => r[0] === rubOn) || ['', '', []])[2];
+    document.body.classList.toggle('dsv', onglet === 'dsav');   // devis d'intervention : bandeau réduit, tout tient à l'écran
     document.getElementById('sousnav').innerHTML = sous.length > 1 ? sous.map(t => '<button class="' + (onglet === t[0] ? 'on' : '') + '" onclick="aller(\'' + t[0] + '\')">' + t[1] + (t[2] ? '<span class="nb">' + t[2] + '</span>' : '') + '</button>').join('') : '';
     const rq = document.getElementById('rechQ'); if (rq && document.activeElement !== rq) rq.value = RQ;
-    ({ recherche: vueRecherche, taches: vueTaches, clients: vueClients, installs: vueInstalls, conso: vueConso, demandes: vueDemandes, orga: vueOrga, docs: vueDocs, revs: vueRevs, chantiers: vueChantiers, devis: vueDevis, prets: vuePrets, atelier: vueAtelier, instr: vueInstr, pieces: vuePieces, publier: vuePublier, aide: vueAide, doctech: vueDocTech, prospects: vueProspects, souscr: vueSouscr, financement: vueFinancement, conges: vueConges, formations: vueFormations })[onglet]();
+    ({ recherche: vueRecherche, taches: vueTaches, clients: vueClients, installs: vueInstalls, conso: vueConso, demandes: vueDemandes, orga: vueOrga, docs: vueDocs, revs: vueRevs, chantiers: vueChantiers, devis: vueDevis, prets: vuePrets, atelier: vueAtelier, instr: vueInstr, pieces: vuePieces, publier: vuePublier, aide: vueAide, doctech: vueDocTech, prospects: vueProspects, souscr: vueSouscr, financement: vueFinancement, conges: vueConges, formations: vueFormations, dsav: () => { if (window.vueDevisPc) vueDevisPc(); else document.getElementById('main').innerHTML = '<div class="vide">Chargement… Rechargez la page si rien ne s\'affiche.</div>'; } })[onglet]();
   }
   function aller(o) {
     onglet = o; PD = []; facVue = false; saisie = false;
@@ -2255,7 +2257,7 @@ function reduirePhotoBrute(file) {
   async function pcMaj(b, n) { const v = id => document.getElementById(id).value.trim(); b.disabled = true; const r = await api('piece_maj', { n, mode: v('peMo'), reference: v('peRf'), serie: v('peSe'), commande: v('peCm'), rma: v('peRm'), suivi: v('peSv'), montant: v('peMt'), notes: v('peNo'), casier: v('peCa') }); if (!r.ok) { b.disabled = false; alert(r.message); return; } pcEdit = ''; PCS = null; vuePieces(); }
 
   // ---------------- Rubriques, recherche globale, liens entre onglets ----------------
-  const RUBRIQUES = [['jour', '🗂️ Administratif', ['taches', 'demandes', 'conges']], ['sav', '🔧 SAV', ['doctech', 'pieces', 'instr', 'prets', 'atelier', 'revs']],
+  const RUBRIQUES = [['jour', '🗂️ Administratif', ['taches', 'demandes', 'conges']], ['sav', '🔧 SAV', ['doctech', 'dsav', 'pieces', 'instr', 'prets', 'atelier', 'revs']],
     ['cab', '👥 Cabinets', ['clients', 'installs']], ['com', '💶 Commercial', ['prospects', 'souscr', 'devis', 'financement', 'formations']], ['conso', '📦 Consommables', ['conso']], ['docs', '📁 Documents', ['docs', 'publier', 'aide']]];
   let RQ = '';
   function rechercher(v) { RQ = v; clearTimeout(window.__rq); window.__rq = setTimeout(() => { if (RQ.trim().length >= 2) { onglet = 'recherche'; afficher(); } else if (onglet === 'recherche') { onglet = 'taches'; afficher(); } }, 250); }
@@ -3871,6 +3873,8 @@ function reduirePhotoBrute(file) {
   }
   charger().catch(e => { if (e.message !== 'expire') document.getElementById('main').innerHTML = '<div class="vide">Connexion impossible. Rechargez la page.</div>'; });
 </script>
+<script src="devis-pc.js"></script>
+<script src="../dicter/devis-sav.js"></script>
 <script>if ("serviceWorker" in navigator) { navigator.serviceWorker.register("sw.js").catch(function () {}); }</script>
 </body>
 </html>

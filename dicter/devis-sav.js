@@ -1,6 +1,8 @@
 // ----- Devis d'intervention fait chez le client : cabinet, description, pièces, main-d'œuvre, déplacement -----
 // Les prix affichés servent de repère ; ceux du devis sont relus dans Extrabat par le serveur (DevisTech.gs).
-// Utilise les fonctions de index.html : $, esc, ls, api, norm, eur, trouverCab, ecranCode, CABS.
+// Écran partagé par Dictée (téléphone) et l'Agence (ordinateur, agence/devis-pc.js pose DS_PC = true).
+// Utilise les fonctions de la page : $, esc, ls, api, norm, trouverCab, ecranCode, CABS, et celles de la base SAV (SV, svLire…).
+const DS_GRAND = !!window.DS_PC;
 const DS_ZN = { FM1: 'Zone 1', 'Forfait-Z2': 'Zone 2', 'Forfait-Z3': 'Zone 3', 'Forfait-HZ': 'Hors zone' };
 const dsEur = v => (Math.round((Number(v) || 0) * 100) / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
 const dsPrix = v => Number(String(v == null ? '' : v).replace(/\s/g, '').replace(',', '.')) || 0;
@@ -124,22 +126,24 @@ function initDevisSav() {
   $('dsOng').onclick = e => { const b = e.target.closest('button'); if (!b) return; document.querySelectorAll('#dsOng button').forEach(x => x.classList.toggle('on', x === b)); $('err').textContent = ''; $('ok').innerHTML = ''; b.dataset.v === 'l' ? dsListe() : dsForm(); };
   dsForm(); dsArticles();
 }
-function dsErreur(e) { if (e && e.message === 'code') { ecranCode('Session expirée : entrez à nouveau votre code.'); return; } if ($('err')) { $('err').textContent = e && e.metier ? e.message : 'Pas de réseau : le devis reste enregistré sur le téléphone, réessayez.'; $('err').scrollIntoView({ block: 'center' }); } }
+function dsErreur(e) { if (e && e.message === 'expire') return; if (e && e.message === 'code') { ecranCode('Session expirée : entrez à nouveau votre code.'); return; } if ($('err')) { $('err').textContent = e && e.metier ? e.message : 'Pas de réseau : le devis reste enregistré sur cet appareil, réessayez.'; $('err').scrollIntoView({ block: 'center' }); } }
 async function dsApi(op, d) { const r = await api(op, d); if (!r.ok) { const e = new Error(r.message || 'Erreur'); e.metier = true; e.r = r; throw e; } return r; }
 
 function dsForm() {
-  $('dsZ').innerHTML =
-    '<label>1. Cabinet</label><input id="dsCab" list="cabs" value="' + esc(DS.cab) + '" placeholder="Tapez le nom : Dr Marty…" autocomplete="off"><div id="dsCli"></div>' +
-    '<label>2. Appareils concernés (un ou plusieurs)</label><div id="dsApp"></div>' +
-    '<label>3. Intervention (dictez avec le micro)</label><textarea id="dsDesc" placeholder="Ex. : remplacement de l\'électrovanne d\'eau du fauteuil salle 2">' + esc(DS.desc) + '</textarea>' +
-    '<label>4. Pièces (une ou plusieurs)</label><div id="dsP"></div><div id="dsPa"></div><input id="dsQ" autocomplete="off"><div id="dsR"></div>' +
-    '<label>5. Main-d\'œuvre</label><div class="pj-qte" style="font-size:16px"><button id="dsHm" aria-label="Moins">−</button><b id="dsH" style="min-width:64px;text-align:center;color:var(--navy)"></b><button id="dsHp" aria-label="Plus">+</button><span id="dsHx"></span></div>' +
-    '<label>6. Déplacement</label><div class="chips" id="dsZo"></div><div class="dern" id="dsKm"></div>' +
-    '<div class="cf-tot" id="dsT"></div>' +
-    '<button class="btn" id="dsVoir">Voir le devis</button><div id="dsVu" style="display:flex;flex-direction:column;gap:12px"></div><button class="ret" id="dsRaz" style="align-self:center;border-color:var(--line);color:var(--muted)">Effacer et recommencer</button>';
+  const B = {
+    cab: '<label>1. Cabinet</label><input id="dsCab" list="cabs" value="' + esc(DS.cab) + '" placeholder="Tapez le nom : Dr Marty…" autocomplete="off"><div id="dsCli"></div>',
+    app: '<label>2. Appareils concernés (un ou plusieurs)</label><div id="dsApp"></div>',
+    desc: '<label>' + (DS_GRAND ? '4. Intervention' : '3. Intervention (dictez avec le micro)') + '</label><textarea id="dsDesc" placeholder="Ex. : remplacement de l\'électrovanne d\'eau du fauteuil salle 2">' + esc(DS.desc) + '</textarea>',
+    pie: '<label>' + (DS_GRAND ? 3 : 4) + '. Pièces (une ou plusieurs)</label>', liste: '<div id="dsP"></div>', cher: '<div id="dsPa"></div><input id="dsQ" autocomplete="off"><div id="dsR"></div>',
+    mo: '<label>5. Main-d\'œuvre</label><div class="pj-qte" style="font-size:16px"><button id="dsHm" aria-label="Moins">−</button><b id="dsH" style="min-width:64px;text-align:center;color:var(--navy)"></b><button id="dsHp" aria-label="Plus">+</button><span id="dsHx"></span></div>',
+    dep: '<label>6. Déplacement</label><div class="chips" id="dsZo"></div><div class="dern" id="dsKm"></div>',
+    fin: '<div class="cf-tot" id="dsT"></div><button class="btn" id="dsVoir">Voir le devis</button><div id="dsVu" style="display:flex;flex-direction:column;gap:12px"></div>',
+    raz: '<button class="ret" id="dsRaz" style="align-self:center;border-color:var(--line);color:var(--muted)">Effacer et recommencer</button>' };
+  $('dsZ').innerHTML = DS_GRAND ? '<div class="dspc"><section>' + B.cab + B.app + '</section><section>' + B.pie + B.cher + B.liste + '</section><section>' + B.desc + B.mo + B.dep + B.fin + B.raz + '</section></div>'
+    : B.cab + B.app + B.desc + B.pie + B.liste + B.cher + B.mo + B.dep + B.fin + B.raz;
   $('dsCab').onchange = () => dsChoisir($('dsCab').value);
   $('dsDesc').oninput = () => { DS.desc = $('dsDesc').value; dsChange(); };
-  $('dsQ').oninput = dsCherche;
+  $('dsQ').oninput = dsCherche; if (DS_GRAND) dsClavier();
   $('dsHm').onclick = () => { DS.heures = Math.max(0, DS.heures - .5); dsChange(); dsMaj(); };
   $('dsHp').onclick = () => { DS.heures = Math.min(40, DS.heures + .5); dsChange(); dsMaj(); };
   $('dsZo').onclick = e => { const b = e.target.closest('button'); if (!b) return; DS.zone = b.dataset.z; dsChange(); dsMaj(); };
@@ -158,7 +162,7 @@ function dsChoisir(txt, id) {
 }
 async function dsCharger() {
   const id = DS.cabId; $('dsCli').innerHTML = '<div class="etat">Lecture de la fiche Extrabat…</div>';
-  try { const r = await dsApi('tdv_client', { cabId: id }); if (DS.cabId !== id) return; DS.c = r; dsAjouts(r.ajouts); DS.email = r.essai || DS.email || r.email || ''; DS.zone = DS.zone || r.zone || ''; DS.vip = !!r.vip; dsSauver(); if ($('dsCli')) { dsClient(); dsAppareil(); dsMaj(); } dsMateriel(); }
+  try { const r = await dsApi('tdv_client', { cabId: id }); if (DS.cabId !== id) return; DS.c = r; dsAjouts(r.ajouts); DS.email = r.essai || DS.email || r.email || ''; DS.zone = DS.zone || r.zone || ''; DS.vip = !!r.vip; dsSauver(); if ($('dsCli')) { dsClient(); dsAppareil(); dsMaj(); if (DS_GRAND && !DS.apps.length && $('dsAq')) $('dsAq').focus(); } dsMateriel(); }
   catch (e) { if ($('dsCli')) $('dsCli').innerHTML = '<button class="ret" id="dsRe">↻ Relire la fiche</button>'; if ($('dsRe')) $('dsRe').onclick = dsCharger; dsErreur(e); }
 }
 // Matériel déjà vendu au cabinet (factures, bons de livraison) : proposé « à confirmer », lu après la fiche pour ne pas la ralentir
@@ -183,15 +187,15 @@ function dsClient() {
 }
 // Appareils : déjà connus du cabinet, sinon type → marque → modèle → n° de série. DS.apps = validés, DS.ed = en cours de saisie.
 function dsAppareil() {
-  const z = $('dsApp'); if (!z) return; const a = DS.ed || (DS.apps.length ? null : {}), btn = 'style="border-color:var(--navy);color:var(--navy)"', connus = (DS.c && DS.c.appareils || []).filter(x => !DS.apps.some(y => y.n && y.n === x.n || y.serie && y.serie === String(x.serie).toUpperCase() && norm(y.marque) === norm(x.marque)));
+  const z = $('dsApp'); if (!z) return; const q0 = $('dsAq'), rap = q0 ? { v: q0.value, f: document.activeElement === q0 } : null; const a = DS.ed || (DS.apps.length ? null : {}), btn = 'style="border-color:var(--navy);color:var(--navy)"', connus = (DS.c && DS.c.appareils || []).filter(x => !DS.apps.some(y => y.n && y.n === x.n || y.serie && y.serie === String(x.serie).toUpperCase() && norm(y.marque) === norm(x.marque)));
   const vendus = (DS.vendus || []).filter(v => !DS.apps.some(y => y.v === v.i || v.serie && y.serie === v.serie));
-  const pose = x => { DS.ed = x; $('err').textContent = ''; dsChange(); dsAppareil(); }, liste = DS.apps.map((x, i) => '<div class="pj-salle" style="display:flex;gap:8px;align-items:center;margin-bottom:8px"><span style="flex:1"><b style="color:var(--navy)">' + esc(x.marque + ' ' + x.modele) + '</b><br><small class="dern">' + (x.serie ? 'N° de série <b>' + esc(x.serie) + '</b>' : '📷 Plaque illisible, photo jointe') + (x.salle ? ' · ' + esc(x.salle) : '') + '</small>' + (x.garantie ? '<br><small style="color:var(--ok);font-weight:700">🛡 Sous garantie jusqu\'au ' + esc(x.garantie) + '</small>' : '') + '</span><button class="ret" data-mo="' + i + '" ' + btn + '>Modifier</button><button data-ot="' + i + '" aria-label="Retirer" style="border:0;background:none;color:var(--ko);font-size:18px">✕</button></div>').join('');
+  const pose = x => { DS.ed = x; $('err').textContent = ''; dsChange(); dsAppareil(); if (DS_GRAND && x) { const c = $('dsAs') || $('dsAl'); if (c) c.focus(); } }, liste = DS.apps.map((x, i) => '<div class="pj-salle" style="display:flex;gap:8px;align-items:center;margin-bottom:8px"><span style="flex:1"><b style="color:var(--navy)">' + esc(x.marque + ' ' + x.modele) + '</b><br><small class="dern">' + (x.serie ? 'N° de série <b>' + esc(x.serie) + '</b>' : '📷 Plaque illisible, photo jointe') + (x.salle ? ' · ' + esc(x.salle) : '') + '</small>' + (x.garantie ? '<br><small style="color:var(--ok);font-weight:700">🛡 Sous garantie jusqu\'au ' + esc(x.garantie) + '</small>' : '') + '</span><button class="ret" data-mo="' + i + '" ' + btn + '>Modifier</button><button data-ot="' + i + '" aria-label="Retirer" style="border:0;background:none;color:var(--ko);font-size:18px">✕</button></div>').join('');
   const brancher = () => {
     z.querySelectorAll('[data-mo]').forEach(b => b.onclick = () => { if (DS.ed && DS.ed.marque && !confirm('Abandonner l\'appareil en cours de saisie ?')) return; pose(Object.assign({}, DS.apps[+b.dataset.mo], { garantie: '' })); });
     z.querySelectorAll('[data-ot]').forEach(b => b.onclick = () => { const x = DS.apps[+b.dataset.ot]; if (!confirm('Retirer ' + dsNomApp(x) + ' de ce devis ?')) return; DS.apps = DS.apps.filter(y => y !== x); if (DS.ed && DS.ed.k === x.k) DS.ed = null; dsChange(); dsAppareil(); dsPieces(); });
     if ($('dsAn')) $('dsAn').onclick = () => pose(null);
   };
-  const garder = x => { if (x.serie && DS.apps.some(y => y.k !== x.k && y.serie === x.serie && norm(y.marque) === norm(x.marque))) { $('err').textContent = 'Ce numéro de série est déjà dans le devis.'; return; } if (!x.k) { x.k = dsId(); DS.apps.push(x); } else DS.apps = DS.apps.map(y => y.k === x.k ? x : y); DS.pa = x.k; $('err').textContent = ''; DS.ed = null; dsChange(); dsAppareil(); dsPieces(); };
+  const garder = x => { if (x.serie && DS.apps.some(y => y.k !== x.k && y.serie === x.serie && norm(y.marque) === norm(x.marque))) { $('err').textContent = 'Ce numéro de série est déjà dans le devis.'; return; } if (!x.k) { x.k = dsId(); DS.apps.push(x); } else DS.apps = DS.apps.map(y => y.k === x.k ? x : y); DS.pa = x.k; $('err').textContent = ''; DS.ed = null; dsChange(); dsAppareil(); dsPieces(); if (DS_GRAND) $('dsQ').focus(); };
   if (!a) {
     z.innerHTML = liste + (DS.apps.length < 10 ? '<button class="ret" id="dsAj" style="border-style:dashed;border-color:var(--navy);color:var(--navy)">+ Ajouter un autre appareil</button>' : ''); brancher();
     if ($('dsAj')) $('dsAj').onclick = () => pose({}); return;
@@ -202,11 +206,14 @@ function dsAppareil() {
   const cadre = h => { z.innerHTML = autres + '<div class="pj-salle">' + h + annuler + '</div>'; brancher(); };
   const lib = (id, ph) => titre('Pas dans la liste ?') + '<div style="display:flex;gap:8px"><input id="' + id + '" placeholder="' + ph + '" autocomplete="off" style="flex:1;min-width:0"><button class="ret" id="dsAo" ' + btn + '>OK</button></div>';
   if (!a.type && !a.marque) {
-    cadre((connus.length ? titre('Déjà connus dans ce cabinet') + connus.map((x, i) => '<button class="ret" data-k="' + i + '" style="display:block;width:100%;text-align:left;margin-bottom:6px;border-color:var(--line);color:var(--text);font-weight:500"><b style="color:var(--navy)">' + esc((x.marque + ' ' + x.modele).trim()) + '</b><br><small>' + esc([x.salle, x.serie ? 'N° ' + x.serie : 'n° de série à relever', x.garantie ? 'sous garantie' : ''].filter(Boolean).join(' · ')) + '</small></button>').join('') : '') +
+    cadre((DS_GRAND ? '<input id="dsAq" autocomplete="off" placeholder="🔎 Marque, modèle ou n° de série : k2 evo"><div id="dsAqr"></div>' : '') + (connus.length ? titre('Déjà connus dans ce cabinet') + connus.map((x, i) => '<button class="ret" data-k="' + i + '" style="display:block;width:100%;text-align:left;margin-bottom:6px;border-color:var(--line);color:var(--text);font-weight:500"><b style="color:var(--navy)">' + esc((x.marque + ' ' + x.modele).trim()) + '</b><br><small>' + esc([x.salle, x.serie ? 'N° ' + x.serie : 'n° de série à relever', x.garantie ? 'sous garantie' : ''].filter(Boolean).join(' · ')) + '</small></button>').join('') : '') +
       (DS.c && (DS.c.ouvrages || []).length ? '<div class="dern">Noté dans Extrabat : ' + esc(DS.c.ouvrages.join(', ')) + '</div>' : '') + dsVendusHtml(vendus, titre) + titre(connus.length || vendus.length ? 'Ou un autre : type de matériel' : 'Type de matériel') + puces(dsTypes().map(t => [t, dsTypeNom(t)]), 't') + lib('dsAl', 'Autre type de matériel'));
     $('dsAo').onclick = () => { const v = $('dsAl').value.trim(); if (v.length < 3) { $('dsAl').focus(); return; } const t = dsTypeConnu(v) || v.charAt(0).toUpperCase() + v.slice(1); pose(Object.assign({}, a, { type: t, categorie: DS_CAT[t] || 'Autre' })); };
-    z.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { const x = connus[+b.dataset.k], y = Object.assign({}, x, { serie: String(x.serie || '').toUpperCase(), type: dsTypeDe(x.categorie, x.modele, x.marque) }); x.marque && x.modele && dsSerieOk(x.serie) ? garder(y) : pose(y); });
-    z.querySelectorAll('[data-vd]').forEach(b => b.onclick = () => { const v = vendus.find(x => x.i === +b.dataset.vd); pose({ v: v.i, marque: v.marque, modele: v.modele, serie: v.serie, aConfirmer: v.serie ? v.source : '', garantie: v.garantie, installeLe: v.le, facture: /^FA/.test(v.source) ? v.source : '', categorie: v.categorie, type: dsTypeDe(v.categorie, v.lib, v.marque) }); });
+    const connu = x => { const y = Object.assign({}, x, { serie: String(x.serie || '').toUpperCase(), type: dsTypeDe(x.categorie, x.modele, x.marque) }); x.marque && x.modele && dsSerieOk(x.serie) ? garder(y) : pose(y); };
+    z.querySelectorAll('[data-k]').forEach(b => b.onclick = () => connu(connus[+b.dataset.k]));
+    const vendu = v => pose({ v: v.i, marque: v.marque, modele: v.modele, serie: v.serie, aConfirmer: v.serie ? v.source : '', garantie: v.garantie, installeLe: v.le, facture: /^FA/.test(v.source) ? v.source : '', categorie: v.categorie, type: dsTypeDe(v.categorie, v.lib, v.marque) });
+    z.querySelectorAll('[data-vd]').forEach(b => b.onclick = () => vendu(vendus.find(x => x.i === +b.dataset.vd)));
+    if ($('dsAq')) dsRapide(connus, vendus, connu, vendu, pose, rap);
     z.querySelectorAll('[data-t]').forEach(b => b.onclick = () => pose(Object.assign({}, a, { type: b.dataset.t, categorie: DS_CAT[b.dataset.t] || 'Autre' }))); return;
   }
   if (!a.marque) {
@@ -260,33 +267,84 @@ async function dsArticles() {
 }
 function dsTrouver(q) {
   const mots = norm(q).split(' ').filter(Boolean), r = norm(q).replace(/ /g, ''); if (!dsArt || r.length < 2) return [];
-  return dsArt.map(a => ({ a, s: a.r && a.r === r ? 3 : a.r && r.length >= 3 && a.r.includes(r) ? 2 : mots.every(m => a.h.includes(' ' + m)) ? 1 : 0 })).filter(x => x.s).sort((x, y) => y.s - x.s || x.a.lib.length - y.a.lib.length).slice(0, 12).map(x => x.a);
+  return dsArt.map(a => ({ a, s: a.r && a.r === r ? 3 : a.r && r.length >= 3 && a.r.includes(r) ? 2 : mots.every(m => a.h.includes(' ' + m)) ? 1 : 0 })).filter(x => x.s).sort((x, y) => y.s - x.s || x.a.lib.length - y.a.lib.length).slice(0, DS_GRAND ? 40 : 12).map(x => x.a);
 }
+let dsL = [], dsN = 0;   // pièces trouvées, et celle montrée en grand sur ordinateur
 function dsCherche() {
-  const q = $('dsQ').value.trim(), z = $('dsR'); if (q.length < 2) { z.innerHTML = ''; return; }
-  const l = dsTrouver(q);
-  z.innerHTML = (dsArt ? '' : '<div class="etat">Chargement de la liste des pièces…</div>') + l.map(a => '<button class="ret" style="display:flex;gap:8px;width:100%;text-align:left;margin-bottom:6px;border-color:var(--line);color:var(--text);font-weight:500" data-a="' + a.id + '">' + dsPh(a.id, 56) + '<span style="flex:1"><b style="color:var(--navy)">' + esc(a.lib) + '</b>' + (a.ref ? '<br><small>' + esc(a.ref) + '</small>' : '') + '</span><b style="white-space:nowrap">' + (a.ttc ? dsEur(a.ttc) : 'sans prix') + '</b></button>').join('') +
+  const q = $('dsQ').value.trim(), z = $('dsR'); dsL = []; dsN = 0; if (q.length < 2) { z.innerHTML = ''; return; }
+  const l = dsL = dsTrouver(q);
+  const lignes = (dsArt ? '' : '<div class="etat">Chargement de la liste des pièces…</div>') + l.map(a => '<button class="ret" style="display:flex;gap:8px;width:100%;text-align:left;margin-bottom:6px;border-color:var(--line);color:var(--text);font-weight:500" data-a="' + a.id + '">' + dsPh(a.id, 56) + '<span style="flex:1;min-width:0;overflow-wrap:anywhere"><b style="color:var(--navy)">' + esc(a.lib) + '</b>' + (a.ref ? '<br><small>' + esc(a.ref) + '</small>' : '') + '</span><b style="white-space:nowrap">' + (a.ttc ? dsEur(a.ttc) : 'sans prix') + '</b></button>').join('') +
     '<button class="ret" id="dsLib" style="border-style:dashed;border-color:var(--navy);color:var(--navy)">+ Ligne libre « ' + esc(q) + ' »</button>';
-  dsPhotos(z); z.querySelectorAll('[data-a]').forEach(b => b.onclick = () => { const a = l.find(x => String(x.id) === b.dataset.a), d = DS.pieces.find(x => x.id === a.id && (DS.apps.length < 2 || x.a === DS.pa)); if (d) d.q++; else DS.pieces.push({ id: a.id, ref: a.ref, lib: a.lib, prix: a.ttc, ttc: '', q: 1, a: DS.pa }); fini(); });
-  $('dsLib').onclick = () => { DS.pieces.push({ id: '', ref: '', lib: q, prix: 0, ttc: '', q: 1, a: DS.pa }); fini(); };
-  const fini = () => { $('dsQ').value = ''; z.innerHTML = ''; dsChange(); dsPieces(); dsMaj(); };
+  z.innerHTML = DS_GRAND && l.length ? '<div class="dspz"><div class="dspl">' + lignes + '</div><div id="dsGr"></div></div>' : lignes;
+  dsPhotos(z); z.querySelectorAll('[data-a]').forEach((b, i) => { b.onclick = () => dsPrendre(l[i]); if (DS_GRAND) b.onmouseenter = () => dsMontrerPiece(i); });
+  if (DS_GRAND && l.length) dsMontrerPiece(0);
+  $('dsLib').onclick = () => { DS.pieces.push({ id: '', ref: '', lib: q, prix: 0, ttc: '', q: 1, a: DS.pa }); dsPieceFin(); };
 }
-// Photo de la pièce : celle d'Extrabat, même ajoutée aujourd'hui, sinon l'image du document à la référence exacte. Rien si aucune n'est sûre.
+function dsPrendre(a) { const d = DS.pieces.find(x => x.id === a.id && (DS.apps.length < 2 || x.a === DS.pa)); if (d) d.q++; else DS.pieces.push({ id: a.id, ref: a.ref, lib: a.lib, prix: a.ttc, ttc: '', q: 1, a: DS.pa }); dsPieceFin(); }
+function dsPieceFin() { $('dsQ').value = ''; $('dsR').innerHTML = ''; dsL = []; dsChange(); dsPieces(); dsMaj(); if (DS_GRAND) $('dsQ').focus(); }
+// Ordinateur : la pièce survolée (ou choisie avec les flèches) est montrée en grand à droite de la liste
+function dsMontrerPiece(i, defiler) {
+  const a = dsL[i], z = $('dsGr'); if (!a || !z) return; dsN = i;
+  document.querySelectorAll('#dsR [data-a]').forEach((b, j) => { b.classList.toggle('vu', j === i); if (defiler && j === i) b.scrollIntoView({ block: 'nearest' }); });
+  if (z.dataset.id === String(a.id)) return; z.dataset.id = a.id;
+  z.innerHTML = '<div class="dsgi"></div><b style="color:var(--navy)">' + esc(a.lib) + '</b><div class="dern">' + esc(a.ref) + '</div><div style="font-size:17px;font-weight:700;margin:4px 0 8px">' + (a.ttc ? dsEur(a.ttc) + ' TTC' : 'Sans prix dans Extrabat') + '</div><button class="btn" id="dsPr">Ajouter la pièce (Entrée)</button>';
+  $('dsPr').onclick = () => dsPrendre(a); z.firstChild.onclick = () => dsZoom(a, true); clearTimeout(dsMontrerPiece.t); dsMontrerPiece.t = setTimeout(() => dsImage(z.firstChild, a.id), 120);
+}
+// Photo en grand : Extrabat, sinon l'image du document, sinon la page où la référence exacte est encadrée. Dit quand il n'y en a pas.
+function dsImage(el, id) {
+  const im = new Image(), leg = t => { if (el.isConnected) el.insertAdjacentHTML('beforeend', '<div class="dern">' + t + '</div>'); }; el.innerHTML = '<div class="etat">Photo…</div>';
+  const poser = t => { if (!el.isConnected) return; el.innerHTML = ''; el.appendChild(im); if (t) leg(t); };
+  im.alt = 'Photo de la pièce'; im.onload = () => poser('');
+  im.onerror = async () => { im.onerror = null; const x = await dsPhDoc(id, true).catch(() => ''); if (!x) { if (el.isConnected) el.innerHTML = '<div class="etat">Pas de photo pour cette pièce.<br>Vérifiez bien la référence.</div>'; return; } im.onload = () => poser(x.page ? 'Pas de photo de la pièce seule : page du document, référence encadrée en rouge.' : 'Image du document à cette référence.'); im.src = x.u; };
+  im.src = SV_PHOTO + id + '.jpg';
+}
+function dsZoom(a, choisir) {
+  const f = document.createElement('div'); f.id = 'dsZm'; f.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(10,20,40,.75);display:flex;align-items:center;justify-content:center;padding:14px';
+  f.innerHTML = '<div role="dialog" aria-label="Photo de la pièce" style="background:#fff;border-radius:14px;padding:14px;width:min(720px,100%);max-height:94vh;overflow:auto;display:flex;flex-direction:column;gap:10px"><div class="dsgi g"></div><div><b style="color:var(--navy);font-size:17px">' + esc(a.lib) + '</b><div class="dern">' + esc(a.ref) + '</div></div>' + (choisir ? '<button class="btn oui">Choisir cette pièce' + (a.ttc ? ' · ' + dsEur(a.ttc) : '') + '</button>' : '') + '<button class="ret non" style="border-color:var(--line);color:var(--muted)">Fermer</button></div>';
+  const echap = e => { if (e.key === 'Escape') { e.preventDefault(); fermer(); } }, fermer = () => { f.remove(); document.removeEventListener('keydown', echap, true); };
+  document.addEventListener('keydown', echap, true); f.onclick = e => { if (e.target === f) fermer(); }; f.querySelector('.non').onclick = fermer; if (choisir) f.querySelector('.oui').onclick = () => { fermer(); dsPrendre(a); };
+  document.body.appendChild(f); dsImage(f.querySelector('.dsgi'), a.id); f.querySelector('button').focus();
+}
+// Ordinateur : flèches et Entrée pour les pièces, Ctrl + Entrée pour voir le devis
+function dsClavier() {
+  $('dsQ').onkeydown = e => {
+    if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && dsL.length) { e.preventDefault(); dsMontrerPiece(Math.max(0, Math.min(dsL.length - 1, dsN + (e.key === 'ArrowDown' ? 1 : -1))), true); }
+    else if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) { e.preventDefault(); if (dsL[dsN]) dsPrendre(dsL[dsN]); }
+    else if (e.key === 'Escape') { $('dsQ').value = ''; dsCherche(); }
+  };
+  $('dsZ').onkeydown = e => { if (e.key !== 'Enter') return; if (e.ctrlKey || e.metaKey) { e.preventDefault(); if ($('dsVoir') && !$('dsVoir').disabled) dsApercu(); } else if (e.target.matches('#dsAs,#dsAr,#dsAl')) { e.preventDefault(); $('dsAo').click(); } };
+}
+// Ordinateur : l'appareil se trouve en tapant, parmi ceux du cabinet puis tout le catalogue
+function dsRapide(connus, vendus, connu, vendu, pose, rap) {
+  const q = $('dsAq'), z = $('dsAqr'); let L = [];
+  q.oninput = () => {
+    const mots = norm(q.value.replace(/\+/g, ' plus ')).split(' ').filter(Boolean); if (norm(q.value).length < 2) { L = []; z.innerHTML = ''; return; }
+    const ok = t => { const h = ' ' + norm(t.replace(/\+/g, ' plus ')) + ' '; return mots.every(m => h.includes(' ' + m) || m.length > 2 && h.replace(/ /g, '').includes(m)); }, M = dsCatalogue();
+    L = connus.filter(x => ok(x.marque + ' ' + x.modele + ' ' + x.serie)).map(x => ({ t: x.marque + ' ' + x.modele, d: 'Ce cabinet · ' + (x.serie ? 'N° ' + x.serie : 'n° à relever'), f: () => connu(x) }))
+      .concat(vendus.filter(x => ok(x.marque + ' ' + x.modele + ' ' + x.serie + ' ' + x.lib)).map(x => ({ t: x.marque + ' ' + x.modele, d: 'Vendu à ce cabinet · ' + (x.serie ? 'N° ' + x.serie : 'n° à relever'), f: () => vendu(x) })))
+      .concat(Object.keys(M).flatMap(k => Object.keys(M[k]).flatMap(t => M[k][t].filter(m => ok(k + ' ' + m)).map(m => ({ t: k + ' ' + m, d: dsTypeNom(t), l: m.length, f: () => pose({ type: t, categorie: DS_CAT[t] || 'Autre', marque: k, modele: m }) })))).sort((x, y) => x.l - y.l)).slice(0, 8);
+    z.innerHTML = L.map((x, i) => '<button class="ret dsq' + (i ? '' : ' vu') + '" data-q="' + i + '"><b>' + esc(x.t.trim()) + '</b><small>' + esc(x.d) + '</small></button>').join('') || '<div class="dern">Rien à ce nom : choisissez le type ci-dessous.</div>';
+    z.querySelectorAll('[data-q]').forEach(b => b.onclick = () => L[+b.dataset.q].f());
+  };
+  q.onkeydown = e => { if (e.key === 'Enter' && !e.ctrlKey && L[0]) { e.preventDefault(); L[0].f(); } };
+  if (rap) { q.value = rap.v; if (rap.v) q.oninput(); if (rap.f) q.focus(); }
+}
+// Photo de la pièce : celle d'Extrabat, même ajoutée aujourd'hui, sinon l'image du document à la référence exacte, sinon « pas de photo ». Toucher la photo l'agrandit, sans choisir la pièce.
 const dsPh = (id, t) => id ? '<span class="dsph" data-ph="' + esc(id) + '" style="flex:0 0 auto;width:' + t + 'px;height:' + t + 'px;display:none"></span>' : '';
 let dsPhBase = null;
 function dsPhotos(z) {
   z.querySelectorAll('[data-ph]').forEach(el => {
     const id = el.dataset.ph, im = new Image(); im.alt = 'Photo de la pièce'; im.style.cssText = 'width:100%;height:100%;object-fit:contain;border-radius:8px;border:1px solid var(--line);background:#fff';
-    im.onload = () => { el.style.display = 'block'; }; im.onerror = async () => { im.onerror = null; const u = await dsPhDoc(id).catch(() => ''); if (u && el.isConnected) im.src = u; };
-    el.innerHTML = ''; el.appendChild(im); im.src = SV_PHOTO + id + '.jpg';
-    if (!el.closest('button')) { el.style.cursor = 'zoom-in'; el.onclick = () => { const g = el.dataset.g ? '' : '1'; el.dataset.g = g; el.style.width = el.style.height = g ? '240px' : '72px'; }; }
+    im.onload = () => { el.innerHTML = ''; el.appendChild(im); el.style.display = 'block'; }; im.onerror = async () => { im.onerror = null; const u = await dsPhDoc(id).catch(() => ''); if (!el.isConnected) return; if (u) im.src = u; else { el.innerHTML = '<span class="dern" style="font-size:11px;line-height:1.2;text-align:center">pas de photo</span>'; el.style.display = 'flex'; el.style.alignItems = el.style.justifyContent = 'center'; } };
+    im.src = SV_PHOTO + id + '.jpg'; const b = el.closest('[data-a]'), a = b ? dsL.find(x => String(x.id) === id) : DS.pieces.find(x => String(x.id) === id);
+    el.style.cursor = 'zoom-in'; el.title = 'Agrandir'; el.onclick = e => { e.stopPropagation(); if (a) dsZoom(a, !!b); };
   });
 }
-async function dsPhDoc(id) {
+async function dsPhDoc(id, page) {
   if (!SV.photos) { dsPhBase = dsPhBase || svLire('p', 'photos').then(e => e ? svDegz(e.gz) : api('sav_partie', { partie: 'photos' }).then(x => { if (!x.ok) throw 0; const gz = svOctets(x.gz); svPoser('p', 'photos', { v: x.v, gz }); return svDegz(gz); })); try { SV.photos = SV.photos || await dsPhBase; } catch (e) { dsPhBase = null; return ''; } }
-  const F = SV.photos, d = F && F.p[id]; if (!d || d[5]) return ''; const k = 'ph|' + F.bins[d[2]] + '|' + d[3]; if (SV.img[k]) return SV.img[k];
+  const F = SV.photos, d = F && F.p[id]; if (!d || d[5] && !page) return ''; const k = 'ph|' + F.bins[d[2]] + '|' + d[3], rendre = async u => !page ? u : !d[5] ? { u } : { page: true, u: SV.img[k + '|' + d[5]] = SV.img[k + '|' + d[5]] || await svEncadrer(u, d[5]) }; if (SV.img[k]) return rendre(SV.img[k]);
   let u8 = await svLire('f', k); if (!u8) { const r = await api('sav_page', { bin: F.bins[d[2]], a: d[3], n: d[4] }); if (!r.ok) return ''; u8 = svOctets(r.b64); svPoser('f', k, u8); }
-  return SV.img[k] = URL.createObjectURL(new Blob([u8], { type: 'image/webp' }));
+  return rendre(SV.img[k] = URL.createObjectURL(new Blob([u8], { type: 'image/webp' })));
 }
 function dsPieces() {
   const plus = DS.apps.length > 1; if (DS.apps.length && !DS.apps.some(a => a.k === DS.pa)) DS.pa = DS.apps[DS.apps.length - 1].k;
