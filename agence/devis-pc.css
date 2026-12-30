@@ -1,0 +1,29 @@
+/* Devis d'intervention sur ordinateur (onglet SAV) : bandeau réduit, trois colonnes qui défilent chacune de leur côté */
+body.dsv header { padding: 6px 20px; } body.dsv header img { width: 34px; height: 34px; } body.dsv header .brand b { font-size: 16px; letter-spacing: 3px; } body.dsv header .brand span { display: none; }
+body.dsv nav { padding: 6px 16px; } body.dsv nav button { padding: 6px 14px; font-size: 13.5px; } body.dsv #sousnav { padding-top: 6px; } body.dsv #rech { display: none; }
+body.dsv main { max-width: 1760px; padding: 8px 16px 12px; }
+.dsx .err { min-height: 0; margin: 0; font-weight: 700; } .dsx .err:not(:empty) { margin: 8px 0; } .dsx .ok { background: #E7F5EC; color: var(--ok); border-radius: 10px; padding: 10px 12px; font-weight: 600; margin: 8px 0; }
+.dsx #dsOng { margin-bottom: 8px; }
+.dsx .chips button { font: inherit; font-size: 13px; border: 1.5px solid var(--line); background: #fff; color: var(--text); border-radius: 16px; padding: 5px 11px; cursor: pointer; } .dsx .chips button small { color: var(--muted); }
+.dsx .chips button:hover, .dsx .ret:hover { border-color: var(--gold) !important; } .dsx .chips button.on { border-color: var(--gold); background: #FFF8E8; font-weight: 700; }
+.dsx .ret { font: inherit; font-size: 13px; font-weight: 700; border: 1.5px solid var(--ok); color: var(--ok); background: #fff; border-radius: 9px; padding: 6px 10px; cursor: pointer; }
+.dsx .ret.vu { border-color: var(--gold) !important; background: #FFF8E8; }
+.dsx .dern, #dsZm .dern { font-size: 12.5px; color: var(--muted); } .dsx .etat, #dsZm .etat { text-align: center; color: var(--muted); padding: 10px; }
+.dsx .btn, #dsZm .btn { width: 100%; }
+.dsx .pj-salle { background: #fff; border: 1.5px solid var(--line); border-radius: 12px; padding: 10px 12px; } .dsx .pj-salle h3 { margin: 0 0 6px; font-size: 15px; color: var(--navy); } .dsx .pj-eq { border-top: 1px solid var(--line); padding: 6px 0; }
+.dsx .pj-qte { display: flex; align-items: center; gap: 8px; color: var(--muted); } .dsx .pj-qte button { width: 30px; height: 30px; border-radius: 8px; border: 1.5px solid var(--line); background: #fff; font-size: 17px; font-weight: 700; color: var(--navy); cursor: pointer; }
+.dsx .pj-sw { display: flex; align-items: center; gap: 8px; } .dsx .pj-sw input { width: 18px; height: 18px; }
+.dsx .cf-tot { background: #0F2347; color: #fff; border-radius: 10px; padding: 10px 12px; font-size: 15px; text-align: right; } .dsx .cf-tot b { color: #E3A72F; font-size: 19px; }
+.dspc { display: grid; grid-template-columns: minmax(300px, 1fr) minmax(460px, 1.7fr) minmax(300px, 1fr); gap: 12px; height: calc(100vh - 212px); min-height: 460px; }
+.dspc > section { background: #FBFCFE; border: 1px solid var(--line); border-radius: 14px; padding: 4px 14px 14px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+.dspc > section > * { flex-shrink: 0; } .dspc > section > label { margin: 10px 0 0; font-size: 13.5px; } .dspc textarea { min-height: 78px; resize: vertical; }
+.dspc > section > #dsVoir { order: 0; }
+#dsQ { font-size: 16px; padding: 11px 13px; }
+.dspz { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(210px, 1fr); gap: 12px; } .dspl { max-height: calc(100vh - 330px); overflow-y: auto; padding-right: 4px; }
+#dsGr { border: 1.5px solid var(--gold); border-radius: 12px; padding: 12px; background: #fff; align-self: start; overflow-wrap: anywhere; }
+.dsgi { text-align: center; } #dsGr .dsgi { height: min(300px, 34vh); display: flex; flex-direction: column; justify-content: center; align-items: center; margin-bottom: 8px; cursor: zoom-in; }
+#dsGr .dsgi img { max-width: 100%; min-height: 0; flex: 1 1 0; object-fit: contain; } .dsgi.g img { max-width: 100%; max-height: 62vh; min-width: min(420px, 100%); object-fit: contain; }
+.dsq { display: flex; width: 100%; justify-content: space-between; gap: 8px; text-align: left; margin-top: 5px; border-color: var(--line) !important; } .dsq b { color: var(--navy); } .dsq small { color: var(--muted); font-weight: 500; text-align: right; }
+.dsx #dsZ:not(:has(.dspc)) { display: grid !important; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); align-items: start; }
+@media (max-width: 1080px) { .dspc { grid-template-columns: 1fr 1fr; height: auto; } .dspc > section { overflow: visible; } .dspz { grid-template-columns: 1fr; } }
+@media (max-width: 700px) { .dspc { grid-template-columns: 1fr; } }
