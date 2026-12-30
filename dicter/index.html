@@ -940,7 +940,7 @@ async function ouvrirDevis(n) {
   let r; try { r = await api('proj_ouvrir', { n }); } catch (e) { alert('Pas de réseau.'); return; }
   if (!r.ok) { alert(r.message); return; }
   const P = r.etat && r.etat.salles ? r.etat : reconstruirePJ(r);
-  P.reprise = r.n; P.exbAvant = r.devis || ''; P.recap = false; P.extrabat = !r.devis;
+  P.reprise = r.n; P.exbAvant = r.devis || ''; P.recap = false; P.extrabat = !r.devis; P.consoEtat = r.conso || ''; if (r.conso) P.conso = false;
   // Ce qui a été ajouté à la main dans la tâche après l'envoi : repris dans la note
   if (r.tacheTexte) { const ajout = String(r.tacheTexte.titre || '').split('\n').slice(1).join('\n').trim(); if (ajout && String(P.note || '').indexOf(ajout) < 0) P.note = (P.note ? P.note + '\n' : '') + ajout; }
   PJ = P; sauverPJ(); afficherDevis(); window.scrollTo(0, 0);
@@ -1156,6 +1156,9 @@ function afficherDevis() {
     '<div class="sec">Envoi au praticien</div>' +
     '<label class="pj-sw"><input type="checkbox" id="jrec"' + (PJ.recap ? ' checked' : '') + '>' + (PJ.reprise ? 'Renvoyer le devis mis à jour' : 'Envoyer le devis') + ' au praticien par e-mail (PDF, financement, documentation)</label>' +
     (PJ.recap ? blocEnvoi() : '') +
+    '<div class="sec">Consommable</div>' +
+    '<label class="pj-sw"><input type="checkbox" id="jconso"' + (PJ.conso ? ' checked' : '') + '>Envoyer le questionnaire consommable (1re installation) au praticien</label>' +
+    '<p style="margin:0;font-size:13px;color:var(--muted)">' + (PJ.consoEtat ? '✓ ' + esc(PJ.consoEtat) + (PJ.conso ? ' · il sera renvoyé' : '') : 'E-mail séparé, envoyé à la validation du devis. Ses réponses partent directement à Jessika.') + '</p>' +
     '<p style="margin:0;font-size:13px;color:var(--muted)">📄 ' + (PJ.reprise && PJ.exbAvant ? 'Une nouvelle version du devis brouillon sera créée dans Extrabat à la validation.' : 'Le devis brouillon est créé dans Extrabat dès la validation.') + '</p>' +
     '<p class="err" id="err"></p><button class="btn" id="jsave">💾 Enregistrer en tâche</button><small style="color:var(--muted);text-align:center;margin-top:-4px">Sans e-mail ni devis Extrabat · vous pourrez continuer à le modifier avant de valider</small><button class="ret" id="jgo" style="align-self:center;border-color:var(--navy);color:var(--navy)">' + (PJ.reprise ? '✓ Valider le devis modifié' : '✓ Valider le devis') + '</button><div id="ok"></div>' +
     (PJ.salles.length || PJ.nom ? '<button class="ret" id="jraz" style="align-self:center;border-color:var(--muted);color:var(--muted)">Nouveau projet (tout effacer)</button>' : '');
@@ -1176,6 +1179,7 @@ function afficherDevis() {
   $('jnom').onchange = () => { if (!PJ.cabinet && (!String(PJ.tel || '').trim() || !String(PJ.email || '').trim()) && String(PJ.nom || '').trim().length >= 3) reprendre({ nom: PJ.nom, prenom: PJ.prenom }); };
   $('jpre').onchange = $('jnom').onchange; champ('jpre', 'prenom'); champ('jtel', 'tel'); champ('jvil', 'ville'); champ('jmail', 'email'); champ('jnote', 'note');
   $('jrec').onchange = e => { PJ.recap = e.target.checked; sauverPJ(); const y = window.scrollY; afficherDevis(); window.scrollTo(0, y); };
+  $('jconso').onchange = e => { PJ.conso = e.target.checked; sauverPJ(); const y = window.scrollY; afficherDevis(); window.scrollTo(0, y); };
   const reEnv = () => { sauverPJ(); const y = window.scrollY; afficherDevis(); window.scrollTo(0, y); };
   if ($('jtu')) $('jtu').onclick = e => { const b = e.target.closest('button'); if (!b) return; PJ.tu = !!b.dataset.tu; reEnv(); };
   if ($('jlieu')) $('jlieu').onclick = e => { const b = e.target.closest('button'); if (!b) return; PJ.lieu = b.dataset.l; reEnv(); };
@@ -1306,9 +1310,10 @@ async function envoyerDevis(enreg) {
   if (!lignes.length) { $('err').textContent = 'Ajoutez une pièce et cochez le matériel.'; return; }
   if (PJ.recap && PJ.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(PJ.email.trim())) { $('err').textContent = 'E-mail invalide.'; return; }
   if (!enreg && PJ.recap && !PJ.email.trim()) { $('err').textContent = 'Indiquez l\'e-mail du praticien pour lui envoyer le devis (ou décochez l\'envoi).'; return; }
+  if (!enreg && PJ.conso && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(PJ.email.trim())) { $('err').textContent = 'Indiquez l\'e-mail du praticien pour lui envoyer le questionnaire consommable (ou décochez la case).'; return; }
   const cab = D && D.cabinets ? D.cabinets.find(c => c.nom === PJ.cabinet) : null;
   const b = $(enreg ? 'jsave' : 'jgo'), lib0 = b.textContent; b.disabled = true; b.textContent = enreg ? 'Enregistrement…' : 'Envoi…';
-  let r; try { r = await api('proj_envoyer', { reprise: PJ.reprise || '', etat: Object.assign({}, PJ, { reprise: '', exbAvant: '' }), cabId: cab ? cab.id : '', cabinet: PJ.cabinet, praticien: { nom: (PJ.nom || PJ.cabinet).trim(), prenom: PJ.prenom, tel: PJ.tel, email: PJ.email.trim(), ville: PJ.ville }, contexte: PJ.contexte, lignes, note: PJ.note, recap: false, envoi: !enreg && PJ.recap && PJ.email.trim() ? { tu: !!PJ.tu, lieu: PJ.lieu || 'Salon ADF', docs: PJ.docs !== false, message: PJ.msgPerso ? PJ.msg : msgType(), sujet: (PJ.tu ? 'Ton devis' : 'Votre devis') + ' Alternative Dentaire' + (PJ.reprise ? ' (mis à jour)' : '') } : null, extrabat: !enreg, financement: { actif: PJ.finActif !== false && !!Number(PJ.finMontant), montantTTC: Number(String(PJ.finMontant || '').replace(',', '.')) || 0 } }); }
+  let r; try { r = await api('proj_envoyer', { reprise: PJ.reprise || '', etat: Object.assign({}, PJ, { reprise: '', exbAvant: '' }), cabId: cab ? cab.id : '', cabinet: PJ.cabinet, praticien: { nom: (PJ.nom || PJ.cabinet).trim(), prenom: PJ.prenom, tel: PJ.tel, email: PJ.email.trim(), ville: PJ.ville }, contexte: PJ.contexte, lignes, note: PJ.note, recap: false, envoi: !enreg && PJ.recap && PJ.email.trim() ? { tu: !!PJ.tu, lieu: PJ.lieu || 'Salon ADF', docs: PJ.docs !== false, message: PJ.msgPerso ? PJ.msg : msgType(), sujet: (PJ.tu ? 'Ton devis' : 'Votre devis') + ' Alternative Dentaire' + (PJ.reprise ? ' (mis à jour)' : '') } : null, extrabat: !enreg, conso: !enreg && !!PJ.conso ? { tu: !!PJ.tu } : null, financement: { actif: PJ.finActif !== false && !!Number(PJ.finMontant), montantTTC: Number(String(PJ.finMontant || '').replace(',', '.')) || 0 } }); }
   catch (e) { b.disabled = false; b.textContent = lib0; $('err').textContent = e.message === 'code' ? 'Session expirée.' : 'Pas de réseau : le projet reste enregistré sur le téléphone, réessayez.'; return; }
   b.disabled = false; b.textContent = lib0;
   if (!r.ok) { $('err').textContent = r.message; return; }
@@ -1316,7 +1321,7 @@ async function envoyerDevis(enreg) {
   // Enregistrer : le devis reste ouvert (en modification) pour pouvoir le compléter ; Envoyer : on repart d'un projet vierge
   if (enreg) { PJ.reprise = r.n || PJ.reprise; if (r.devis) PJ.exbAvant = r.devis; sauverPJ(); afficherDevis(); }
   else { PJ = nouveauPJ(); sauverPJ(); afficherDevis(); }
-  $('ok').innerHTML = '<div class="ok">✓ Projet ' + esc(r.n || '') + ' de ' + esc(nomPj) + (enreg ? ' enregistré' : r.modifie ? ' modifié' : ' envoyé') + (r.tache ? ' · tâche ' + esc(r.tache) : '') + (r.devis ? ' · devis Extrabat créé' : '') + (r.envoi ? ' · devis ' + esc(r.envoi) + ' envoyé au praticien (copie dans ta boîte)' : r.recap ? ' · récapitulatif envoyé' : '') + '</div>' +
+  $('ok').innerHTML = '<div class="ok">✓ Projet ' + esc(r.n || '') + ' de ' + esc(nomPj) + (enreg ? ' enregistré' : r.modifie ? ' modifié' : ' envoyé') + (r.tache ? ' · tâche ' + esc(r.tache) : '') + (r.devis ? ' · devis Extrabat créé' : '') + (r.conso ? ' · questionnaire consommable envoyé' : '') + (r.envoi ? ' · devis ' + esc(r.envoi) + ' envoyé au praticien (copie dans ta boîte)' : r.recap ? ' · récapitulatif envoyé' : '') + '</div>' +
     (r.alertes && r.alertes.length ? '<div class="dern">' + r.alertes.map(a => '<div>' + esc(a) + '</div>').join('') + '</div>' : '');
   $('ok').scrollIntoView({ behavior: 'smooth' });
 }
