@@ -1158,7 +1158,7 @@ function afficherDevis() {
     (PJ.recap ? blocEnvoi() : '') +
     '<div class="sec">Consommable</div>' +
     '<label class="pj-sw"><input type="checkbox" id="jconso"' + (PJ.conso ? ' checked' : '') + '>Envoyer le questionnaire consommable (1re installation) au praticien</label>' +
-    '<p style="margin:0;font-size:13px;color:var(--muted)">' + (PJ.consoEtat ? '✓ ' + esc(PJ.consoEtat) + (PJ.conso ? ' · il sera renvoyé' : '') : 'E-mail séparé, envoyé à la validation du devis. Sa liste remplie part directement à Jessika.') + '</p>' +
+    '<p style="margin:0;font-size:13px;color:var(--muted)">' + (PJ.consoEtat ? '✓ ' + esc(PJ.consoEtat) + (PJ.conso ? ' · il sera renvoyé' : '') : 'E-mail séparé, envoyé à la validation du devis. Ses réponses partent directement à Jessika.') + '</p>' +
     '<p style="margin:0;font-size:13px;color:var(--muted)">📄 ' + (PJ.reprise && PJ.exbAvant ? 'Une nouvelle version du devis brouillon sera créée dans Extrabat à la validation.' : 'Le devis brouillon est créé dans Extrabat dès la validation.') + '</p>' +
     '<p class="err" id="err"></p><button class="btn" id="jsave">💾 Enregistrer en tâche</button><small style="color:var(--muted);text-align:center;margin-top:-4px">Sans e-mail ni devis Extrabat · vous pourrez continuer à le modifier avant de valider</small><button class="ret" id="jgo" style="align-self:center;border-color:var(--navy);color:var(--navy)">' + (PJ.reprise ? '✓ Valider le devis modifié' : '✓ Valider le devis') + '</button><div id="ok"></div>' +
     (PJ.salles.length || PJ.nom ? '<button class="ret" id="jraz" style="align-self:center;border-color:var(--muted);color:var(--muted)">Nouveau projet (tout effacer)</button>' : '');
