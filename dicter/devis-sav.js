@@ -114,7 +114,7 @@ let DS = null, dsArt = null, dsVu = null;
 try { DS = JSON.parse(ls.get('dict_ds') || 'null'); } catch (e) {}
 if (!DS || !DS.demande) DS = dsNouveau();
 if (!Array.isArray(DS.apps)) { DS.apps = DS.app && DS.app.fini && (dsSerieOk(DS.app.serie) || DS.app.photo) ? [Object.assign({ k: dsId() }, DS.app)] : []; DS.ed = null; DS.pa = DS.apps[0] ? DS.apps[0].k : ''; delete DS.app; }
-const dsSauver = () => ls.set('dict_ds', JSON.stringify(DS));
+const dsSauver = () => ls.set(DS.bon ? 'dict_bon' : 'dict_ds', JSON.stringify(DS));   // DS.bon : même formulaire, pour un bon d'intervention (bon-sav.js)
 // Toute modification annule l'aperçu : on n'envoie que ce qui a été vu
 const dsChange = () => { dsVu = null; const z = $('dsVu'); if (z) z.innerHTML = ''; dsSauver(); };
 
@@ -123,10 +123,11 @@ function zoneDevisSav() {
     '<datalist id="cabs">' + CABS.slice(0, 4000).map(c => '<option value="' + esc(c) + '">').join('') + '</datalist>';
 }
 function initDevisSav() {
+  if (DS.bon) { try { DS = JSON.parse(ls.get('dict_ds') || 'null'); } catch (e) { DS = null; } if (!DS || !DS.demande || !Array.isArray(DS.apps)) DS = dsNouveau(); dsVu = null; }
   $('dsOng').onclick = e => { const b = e.target.closest('button'); if (!b) return; document.querySelectorAll('#dsOng button').forEach(x => x.classList.toggle('on', x === b)); $('err').textContent = ''; $('ok').innerHTML = ''; b.dataset.v === 'l' ? dsListe() : dsForm(); };
   dsForm(); dsArticles();
 }
-function dsErreur(e) { if (e && e.message === 'expire') return; if (e && e.message === 'code') { ecranCode('Session expirée : entrez à nouveau votre code.'); return; } if ($('err')) { $('err').textContent = e && e.metier ? e.message : 'Pas de réseau : le devis reste enregistré sur cet appareil, réessayez.'; $('err').scrollIntoView({ block: 'center' }); } }
+function dsErreur(e) { if (e && e.message === 'expire') return; if (e && e.message === 'code') { ecranCode('Session expirée : entrez à nouveau votre code.'); return; } if ($('err')) { $('err').textContent = e && e.metier ? e.message : 'Pas de réseau : ' + (DS.bon ? 'le bon' : 'le devis') + ' reste enregistré sur cet appareil, réessayez.'; $('err').scrollIntoView({ block: 'center' }); } }
 async function dsApi(op, d) { const r = await api(op, d); if (!r.ok) { const e = new Error(r.message || 'Erreur'); e.metier = true; e.r = r; throw e; } return r; }
 
 function dsForm() {
@@ -139,6 +140,7 @@ function dsForm() {
     dep: '<label>6. Déplacement</label><div class="chips" id="dsZo"></div><div class="dern" id="dsKm"></div>',
     fin: '<div class="cf-tot" id="dsT"></div><button class="btn" id="dsVoir">Voir le devis</button><div id="dsVu" style="display:flex;flex-direction:column;gap:12px"></div>',
     raz: '<button class="ret" id="dsRaz" style="align-self:center;border-color:var(--line);color:var(--muted)">Effacer et recommencer</button>' };
+  if (DS.bon) bsTextes(B);
   $('dsZ').innerHTML = DS_GRAND ? '<div class="dspc"><section>' + B.cab + B.app + '</section><section>' + B.pie + B.cher + B.liste + '</section><section>' + B.desc + B.mo + B.dep + B.fin + B.raz + '</section></div>'
     : B.cab + B.app + B.desc + B.pie + B.liste + B.cher + B.mo + B.dep + B.fin + B.raz;
   $('dsCab').onchange = () => dsChoisir($('dsCab').value);
@@ -147,9 +149,9 @@ function dsForm() {
   $('dsHm').onclick = () => { DS.heures = Math.max(0, DS.heures - .5); dsChange(); dsMaj(); };
   $('dsHp').onclick = () => { DS.heures = Math.min(40, DS.heures + .5); dsChange(); dsMaj(); };
   $('dsZo').onclick = e => { const b = e.target.closest('button'); if (!b) return; DS.zone = b.dataset.z; dsChange(); dsMaj(); };
-  $('dsVoir').onclick = dsApercu;
-  $('dsRaz').onclick = () => { if (confirm('Effacer ce devis ?')) { DS = dsNouveau(); dsChange(); dsForm(); } };
-  dsClient(); dsAppareil(); dsPieces(); dsMaj();
+  $('dsVoir').onclick = DS.bon ? bsApercu : dsApercu;
+  $('dsRaz').onclick = () => { if (confirm(DS.bon ? 'Effacer ce bon ?' : 'Effacer ce devis ?')) { DS = DS.bon ? bsNouveau() : dsNouveau(); dsChange(); dsForm(); } };
+  dsClient(); dsAppareil(); dsPieces(); dsMaj(); if (DS.bon) bsForm();
   if (DS.cabId && !DS.c) dsCharger(); else if (DS.c && !DS.vendus) dsMateriel();
 }
 // Cabinet : retrouvé par son nom, puis fiche Extrabat, e-mail et zone
@@ -162,7 +164,7 @@ function dsChoisir(txt, id) {
 }
 async function dsCharger() {
   const id = DS.cabId; $('dsCli').innerHTML = '<div class="etat">Lecture de la fiche Extrabat…</div>';
-  try { const r = await dsApi('tdv_client', { cabId: id }); if (DS.cabId !== id) return; DS.c = r; dsAjouts(r.ajouts); DS.email = r.essai || DS.email || r.email || ''; DS.zone = DS.zone || r.zone || ''; DS.vip = !!r.vip; dsSauver(); if ($('dsCli')) { dsClient(); dsAppareil(); dsMaj(); if (DS_GRAND && !DS.apps.length && $('dsAq')) $('dsAq').focus(); } dsMateriel(); }
+  try { const r = await dsApi('tdv_client', { cabId: id }); if (DS.cabId !== id) return; DS.c = r; dsAjouts(r.ajouts); DS.email = r.essai || DS.email || r.email || ''; DS.zone = DS.zone || r.zone || ''; DS.vip = !!r.vip; dsSauver(); if ($('dsCli')) { dsClient(); dsAppareil(); dsMaj(); if (DS_GRAND && !DS.apps.length && $('dsAq')) $('dsAq').focus(); } if (DS.bon) bsDevis(); dsMateriel(); }
   catch (e) { if ($('dsCli')) $('dsCli').innerHTML = '<button class="ret" id="dsRe">↻ Relire la fiche</button>'; if ($('dsRe')) $('dsRe').onclick = dsCharger; dsErreur(e); }
 }
 // Matériel déjà vendu au cabinet (factures, bons de livraison) : proposé « à confirmer », lu après la fiche pour ne pas la ralentir
@@ -192,10 +194,10 @@ function dsAppareil() {
   const pose = x => { DS.ed = x; $('err').textContent = ''; dsChange(); dsAppareil(); if (DS_GRAND && x) { const c = $('dsAs') || $('dsAl'); if (c) c.focus(); } }, liste = DS.apps.map((x, i) => '<div class="pj-salle" style="display:flex;gap:8px;align-items:center;margin-bottom:8px"><span style="flex:1"><b style="color:var(--navy)">' + esc(x.marque + ' ' + x.modele) + '</b><br><small class="dern">' + (x.serie ? 'N° de série <b>' + esc(x.serie) + '</b>' : '📷 Plaque illisible, photo jointe') + (x.salle ? ' · ' + esc(x.salle) : '') + '</small>' + (x.garantie ? '<br><small style="color:var(--ok);font-weight:700">🛡 Sous garantie jusqu\'au ' + esc(x.garantie) + '</small>' : '') + '</span><button class="ret" data-mo="' + i + '" ' + btn + '>Modifier</button><button data-ot="' + i + '" aria-label="Retirer" style="border:0;background:none;color:var(--ko);font-size:18px">✕</button></div>').join('');
   const brancher = () => {
     z.querySelectorAll('[data-mo]').forEach(b => b.onclick = () => { if (DS.ed && DS.ed.marque && !confirm('Abandonner l\'appareil en cours de saisie ?')) return; pose(Object.assign({}, DS.apps[+b.dataset.mo], { garantie: '' })); });
-    z.querySelectorAll('[data-ot]').forEach(b => b.onclick = () => { const x = DS.apps[+b.dataset.ot]; if (!confirm('Retirer ' + dsNomApp(x) + ' de ce devis ?')) return; DS.apps = DS.apps.filter(y => y !== x); if (DS.ed && DS.ed.k === x.k) DS.ed = null; dsChange(); dsAppareil(); dsPieces(); });
+    z.querySelectorAll('[data-ot]').forEach(b => b.onclick = () => { const x = DS.apps[+b.dataset.ot]; if (!confirm('Retirer ' + dsNomApp(x) + ' de ' + (DS.bon ? 'ce bon' : 'ce devis') + ' ?')) return; DS.apps = DS.apps.filter(y => y !== x); if (DS.ed && DS.ed.k === x.k) DS.ed = null; dsChange(); dsAppareil(); dsPieces(); });
     if ($('dsAn')) $('dsAn').onclick = () => pose(null);
   };
-  const garder = x => { if (x.serie && DS.apps.some(y => y.k !== x.k && y.serie === x.serie && norm(y.marque) === norm(x.marque))) { $('err').textContent = 'Ce numéro de série est déjà dans le devis.'; return; } if (!x.k) { x.k = dsId(); DS.apps.push(x); } else DS.apps = DS.apps.map(y => y.k === x.k ? x : y); DS.pa = x.k; $('err').textContent = ''; DS.ed = null; dsChange(); dsAppareil(); dsPieces(); if (DS_GRAND) $('dsQ').focus(); };
+  const garder = x => { if (x.serie && DS.apps.some(y => y.k !== x.k && y.serie === x.serie && norm(y.marque) === norm(x.marque))) { $('err').textContent = 'Ce numéro de série est déjà dans ' + (DS.bon ? 'le bon.' : 'le devis.'); return; } if (!x.k) { x.k = dsId(); DS.apps.push(x); } else DS.apps = DS.apps.map(y => y.k === x.k ? x : y); DS.pa = x.k; $('err').textContent = ''; DS.ed = null; dsChange(); dsAppareil(); dsPieces(); if (DS_GRAND) $('dsQ').focus(); };
   if (!a) {
     z.innerHTML = liste + (DS.apps.length < 10 ? '<button class="ret" id="dsAj" style="border-style:dashed;border-color:var(--navy);color:var(--navy)">+ Ajouter un autre appareil</button>' : ''); brancher();
     if ($('dsAj')) $('dsAj').onclick = () => pose({}); return;
@@ -354,6 +356,7 @@ function dsPieces() {
   $('dsQ').placeholder = DS.pieces.length ? '➕ Ajouter une autre pièce' : '🔎 Référence ou nom de la pièce';
   $('dsP').innerHTML = DS.pieces.map((p, i) => '<div class="pj-salle" style="margin-bottom:8px"><div style="display:flex;gap:8px;flex-wrap:nowrap">' + dsPh(p.id, 72) + '<span style="flex:1;min-width:0"><b style="color:var(--navy)">' + esc(p.lib) + '</b>' + (p.ref ? '<br><small class="dern">' + esc(p.ref) + '</small>' : '') + '</span><button data-x="' + i + '" aria-label="Retirer" style="border:0;background:none;color:var(--ko);font-size:18px">✕</button></div>' +
     '<div class="pj-qte" style="margin-top:6px"><button data-m="' + i + '" aria-label="Moins">−</button><b>' + p.q + '</b><button data-p="' + i + '" aria-label="Plus">+</button>' + (p.prix ? '<b style="margin-left:auto;color:var(--text)">' + dsEur(p.prix * p.q) + '</b>' : '<input data-t="' + i + '" inputmode="decimal" placeholder="Prix TTC à l\'unité" value="' + esc(p.ttc) + '" style="margin-left:auto;width:170px">') + '</div>' + (plus ? '<div data-i="' + i + '"><div class="dern" style="margin-top:8px' + (dsIdx(p) < 0 ? ';color:var(--ko)' : '') + '">' + (dsIdx(p) < 0 ? 'Pour quel appareil ?' : 'Pour :') + '</div>' + choix(p.a, 'ap') + '</div>' : '') + '</div>').join('');
+  if (DS.bon) bsAucune();
   dsPhotos($('dsP')); const maj = f => e => { f(e); dsChange(); dsPieces(); dsMaj(); };
   $('dsP').querySelectorAll('[data-ap]').forEach(b => b.onclick = maj(() => { DS.pieces[+b.closest('[data-i]').dataset.i].a = DS.apps[+b.dataset.ap].k; }));
   $('dsP').querySelectorAll('[data-x]').forEach(b => b.onclick = maj(() => DS.pieces.splice(+b.dataset.x, 1)));
