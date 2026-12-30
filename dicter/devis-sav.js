@@ -338,7 +338,7 @@ function dsPhotos(z) {
   z.querySelectorAll('[data-ph]').forEach(el => {
     const id = el.dataset.ph, im = new Image(); im.alt = 'Photo de la pièce'; im.style.cssText = 'width:100%;height:100%;object-fit:contain;border-radius:8px;border:1px solid var(--line);background:#fff';
     im.onload = () => { el.innerHTML = ''; el.appendChild(im); el.style.display = 'block'; }; im.onerror = async () => { im.onerror = null; const u = await dsPhDoc(id).catch(() => ''); if (!el.isConnected) return; if (u) im.src = u; else { el.innerHTML = '<span class="dern" style="font-size:11px;line-height:1.2;text-align:center">pas de photo</span>'; el.style.display = 'flex'; el.style.alignItems = el.style.justifyContent = 'center'; } };
-    im.src = SV_PHOTO + id + '.jpg'; const b = el.closest('[data-a]'), a = b ? dsL.find(x => String(x.id) === id) : DS.pieces.find(x => String(x.id) === id);
+    im.src = SV_PHOTO + id + '.jpg'; const b = el.closest('[data-a]'), a = b ? dsL.find(x => String(x.id) === id) : DS.pieces.find(x => String(x.id) === id) || (dsArt || []).find(x => String(x.id) === id);
     el.style.cursor = 'zoom-in'; el.title = 'Agrandir'; el.onclick = e => { e.stopPropagation(); if (a) dsZoom(a, !!b); };
   });
 }
