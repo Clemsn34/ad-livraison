@@ -1707,7 +1707,15 @@ const DEVIS_URL = new URLSearchParams(location.search).get('devis');
 if (DEVIS_OK && window.top !== window && new URLSearchParams(location.search).get('bureau') === 'materiel') { MODE = 'devis'; document.body.classList.add('bureau'); }
 if (DEVIS_URL) { MODE = 'devis'; ls.set('dict_mode', MODE); try { history.replaceState(null, '', location.pathname); } catch (e) {} }
 if (!TOKEN && !ls.get('ag_code')) ecranCode(); else ecranDictee(false);
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+// Nouvelle version : prise tout de suite si on n'a encore rien touché, sinon proposée (les saisies en cours sont gardées sur le téléphone)
+if ('serviceWorker' in navigator) {
+  let touche = false; addEventListener('pointerdown', () => { touche = true; }, { once: true, capture: true });
+  if (navigator.serviceWorker.controller) navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!touche) { location.reload(); return; } if ($('majV')) return;
+    document.body.insertAdjacentHTML('afterbegin', '<button id="majV" style="position:sticky;top:0;z-index:99;width:100%;padding:12px;border:0;background:var(--gold);color:var(--navy);font:inherit;font-weight:700">↻ Nouvelle version : touchez pour mettre à jour</button>'); $('majV').onclick = () => location.reload();
+  });
+  navigator.serviceWorker.register('sw.js').then(r => { document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); }); }).catch(() => {});
+}
 </script>
 </body>
 </html>
