@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0F2347">
+<title>Votre devis · Alternative Dentaire</title>
+<style>
+  :root { --navy: #0F2347; --gold: #E3A72F; --text: #1F2937; --muted: #5A6880; --line: #DCE3EE; --bg: #F4F6FA; --ok: #1E8449; --ko: #C0392B; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; color: var(--text); background: var(--bg); line-height: 1.5; }
+  header { background: var(--navy); border-bottom: 3px solid var(--gold); color: #fff; text-align: center; padding: 20px 16px 18px; }
+  header img { width: 72px; height: 72px; border-radius: 50%; background: #fff; padding: 5px; display: block; margin: 0 auto 8px; }
+  header small { color: var(--gold); letter-spacing: 3px; font-weight: 700; font-size: 12px; }
+  h1 { font-size: 23px; margin: 2px 0 0; }
+  main { max-width: 560px; margin: 0 auto; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+  .card { background: #fff; border: 1.5px solid var(--line); border-radius: 14px; padding: 16px; }
+  .card p { margin: 0 0 10px; } .card p:last-child { margin-bottom: 0; }
+  .l { display: flex; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 15px; } .l span { flex: 1; } .l b { white-space: nowrap; }
+  .l small, .gris { color: var(--muted); }
+  .tot { text-align: right; font-size: 21px; font-weight: 800; color: var(--navy); border-top: 2px solid var(--navy); padding-top: 10px; }
+  label { display: block; font-weight: 700; color: var(--navy); font-size: 15px; }
+  input[type=text] { width: 100%; font: inherit; font-size: 17px; padding: 12px; border: 1.5px solid var(--line); border-radius: 10px; margin: 6px 0 14px; }
+  .acc { display: flex; gap: 12px; align-items: flex-start; font-weight: 500; color: var(--text); } .acc input { width: 24px; height: 24px; flex-shrink: 0; margin: 0; }
+  button { width: 100%; font: inherit; font-size: 17px; font-weight: 700; padding: 14px; border-radius: 12px; border: 2px solid var(--gold); background: var(--navy); color: #fff; cursor: pointer; margin-top: 14px; }
+  button.clair { background: #fff; color: var(--navy); margin-top: 0; } button:disabled { opacity: .6; }
+  .ok { color: var(--ok); font-weight: 700; font-size: 18px; } .ko { color: var(--ko); font-weight: 600; min-height: 1px; margin: 10px 0 0; }
+  footer { text-align: center; color: var(--muted); font-size: 13px; padding: 4px 16px 28px; } a { color: var(--navy); font-weight: 700; }
+</style>
+</head>
+<body>
+<header><img src="../logo-bleu.png" alt=""><small>ALTERNATIVE DENTAIRE</small><h1>Votre devis</h1></header>
+<main id="m"><div class="card"><p>Chargement de votre devis…</p></div></main>
+<footer>10 rue de la Prade, 34880 Lavérune<br><a href="tel:+33469960360">04 69 96 03 60</a> · <a href="mailto:technique@alternativedentaire.fr">technique@alternativedentaire.fr</a></footer>
+<script>
+const EXEC = 'https://script.google.com/macros/s/AKfycbylyfquDSMq2V5u_fq6L0a8N-MNIRzZhmXa1vGSX_h-k6lBg0w4P-QcrAjZzz_y7pw2hQ/exec';
+const $ = i => document.getElementById(i), P = new URLSearchParams(location.search), n = (P.get('n') || '').replace(/[^A-Z0-9-]/gi, ''), k = (P.get('k') || '').replace(/[^a-f0-9]/gi, '');
+const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const eur = v => (Number(v) || 0).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+const TEL = '<a href="tel:+33469960360">04 69 96 03 60</a>';
+async function api(d) {
+  let r; try { r = await (await fetch(EXEC, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ n, k }, d)) })).json(); }
+  catch (e) { throw new Error('Connexion impossible. Vérifiez votre réseau ou appelez-nous au 04 69 96 03 60.'); }
+  if (!r.ok) throw new Error(r.message || 'Erreur, appelez-nous au 04 69 96 03 60.'); return r;
+}
+function devis(d) {
+  return '<div class="card"><p><b>Devis ' + esc(d.n) + '</b> du ' + esc(d.date) + '<br>' + esc(d.cabinet) + '</p><p>' + d.appareils.map(a => '<b>' + esc(a) + '</b>').join('<br>') + '<br>' + esc(d.description).replace(/\n/g, '<br>') + '</p>' +
+    d.lignes.map(l => '<div class="l"><span>' + (l.q > 1 ? l.q + ' × ' : '') + esc(l.lib) + (l.pour ? '<br><small>pour ' + esc(l.pour) + '</small>' : '') + '</span><b>' + (l.offert ? 'OFFERT' : eur(l.ttc)) + '</b></div>').join('') + '<div class="tot">' + eur(d.ttc) + ' TTC</div></div>' +
+    (d.pdf ? '<button class="clair" id="pdf">Voir le devis en PDF</button><p class="ko" id="e2" style="margin:0"></p>' : '');
+}
+const merci = '<div class="card"><p class="ok">✓ Merci, votre devis est validé.</p><p>Vous recevez une confirmation par e-mail. Nous vous contactons pour fixer l\'intervention.</p></div>';
+function montrer(d, fait) {
+  $('m').innerHTML = (fait ? merci : d.etat === 'valide' ? '<div class="card"><p class="ok">✓ Ce devis est validé depuis le ' + esc(d.valide) + '.</p><p>Nous nous occupons de la suite.</p></div>' : '') + devis(d) +
+    (fait || d.etat === 'valide' ? '' : d.etat === 'perime' ? '<div class="card"><p>Ce devis avait une validité d\'un mois. Appelez-nous au ' + TEL + ' pour l\'actualiser.</p></div>' :
+      '<div class="card"><label for="nom">Votre nom</label><input type="text" id="nom" autocomplete="name" placeholder="Dr…"><label class="acc"><input type="checkbox" id="acc"><span><b>Bon pour accord</b> : j\'accepte ce devis, la commande des pièces et l\'intervention.</span></label><p class="ko" id="err"></p><button id="b">Je valide ce devis</button></div>');
+  if ($('pdf')) $('pdf').onclick = async () => {
+    const b = $('pdf'); b.disabled = true; b.textContent = 'Ouverture…'; $('e2').textContent = '';
+    try { const r = await api({ action: 'tdv_pdf' }), a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([Uint8Array.from(atob(r.pdf), c => c.charCodeAt(0))], { type: 'application/pdf' })); a.download = 'Devis ' + n + '.pdf'; a.click(); } catch (e) { $('e2').textContent = e.message; }
+    b.disabled = false; b.textContent = 'Voir le devis en PDF';
+  };
+  if ($('b')) $('b').onclick = async () => {
+    const nom = $('nom').value.trim(), e = $('err'), b = $('b');
+    if (nom.length < 2) { e.textContent = 'Indiquez votre nom.'; $('nom').focus(); return; } if (!$('acc').checked) { e.textContent = 'Cochez « Bon pour accord ».'; return; }
+    e.textContent = ''; b.disabled = true; b.textContent = 'Validation…';
+    try { await api({ action: 'tdv_accord', nom, accord: true }); montrer(d, true); scrollTo({ top: 0, behavior: 'smooth' }); } catch (x) { e.textContent = x.message; b.disabled = false; b.textContent = 'Je valide ce devis'; }
+  };
+}
+(async () => {
+  try { if (!n || !k) throw new Error('Ce lien est incomplet : ouvrez-le avec le bouton « Je valide ce devis » de l\'e-mail.'); montrer(await api({ action: 'tdv_pdf', voir: true })); }
+  catch (e) { $('m').innerHTML = '<div class="card"><p>' + esc(e.message) + '</p><p>Une question ? Appelez-nous au ' + TEL + '.</p></div>'; }
+})();
+</script>
+</body>
+</html>
