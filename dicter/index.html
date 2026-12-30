@@ -65,7 +65,15 @@
   .pj-salle { background: #fff; border: 1.5px solid var(--line); border-radius: 12px; padding: 10px 12px; }
   .pj-salle h3 { margin: 0 0 6px; font-size: 16px; color: var(--navy); display: flex; align-items: center; gap: 8px; }
   .pj-salle h3 button { margin-left: auto; font: inherit; font-size: 13px; border: 0; background: none; color: var(--ko); }
-  .pj-eq { border-top: 1px solid var(--line); padding: 8px 0; }
+  .pj-eq { border-top: 1px solid var(--line); padding: 14px 0; }
+  #pjAp { position: fixed; inset: 0; z-index: 9998; background: rgba(10,20,40,.75); display: flex; align-items: center; justify-content: center; padding: 14px; }
+  #pjAp > div { background: #fff; border-radius: 14px; padding: 16px; width: min(560px, 100%); max-height: 94vh; overflow: auto; display: flex; flex-direction: column; gap: 12px; }
+  #pjAp h3 { margin: 0; color: var(--navy); font-size: 19px; }
+  .pjto { background: #FFF8E8; border: 1.5px solid var(--gold); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; }
+  .pjto b { font-size: 18px; color: var(--navy); overflow-wrap: anywhere; }
+  .pjpdf { display: flex; align-items: center; gap: 10px; text-align: left; margin: 0; padding: 12px; border-color: var(--navy); color: var(--navy); overflow-wrap: anywhere; }
+  .pj-art { display: flex; gap: 10px; border: 1.5px solid var(--gold); border-radius: 12px; background: #fff; padding: 10px; }
+  .pj-lm { display: flex; gap: 8px; width: 100%; text-align: left; margin: 0 0 8px; border-color: var(--line); color: var(--text); font-weight: 500; }
   .pj-eq > label { display: flex; align-items: center; gap: 10px; font-size: 15.5px; font-weight: 600; color: var(--text); margin: 0; }
   .pj-eq > label input { width: 22px; height: 22px; accent-color: var(--navy); flex-shrink: 0; }
   .pj-det { margin: 8px 0 2px 32px; display: flex; flex-direction: column; gap: 6px; }
@@ -920,6 +928,7 @@ if (!PJ) PJ = nouveauPJ();
 function sauverPJ() { ls.set('dict_pj', JSON.stringify(PJ)); }
 async function initDevis() {
   afficherDevis();
+  if (!dsArt) dsArticles().then(() => { const f = document.activeElement; if (dsArt && $('devis') && !(f && /^(INPUT|TEXTAREA)$/.test(f.tagName))) { const y = window.scrollY; afficherDevis(); window.scrollTo(0, y); } }).catch(() => {});
   try { const r = await api('proj_catalogue', {}); if (r.ok) { CAT = r; ls.set('dict_cat', JSON.stringify(r)); afficherDevis(); } }
   catch (e) { if (e.message === 'code') { ecranCode('Session expirée : entrez à nouveau votre code.'); return; } if (!CAT) $('devis').innerHTML = '<p class="err">Pas de réseau : catalogue indisponible.</p>'; }
   // Lien « Rouvrir le devis » depuis une tâche de l'Agence
@@ -978,12 +987,29 @@ function reconstruirePJ(r) {
 }
 // Modèles d'une marque : ceux qui ont un prix (articles Extrabat) passent devant ; plus de 8 → liste déroulante
 function modelesDe(M) { const l = M.modeles.filter(x => x.modele), p = l.filter(x => x.prix); return p.length ? p : l; }
+// Article Extrabat d'une référence : désignation exacte (jamais réécrite), prix du jour et photo, comme dans le Devis SAV
+let pjCodes = null, pjCodesDe = null;
+function pjArt(code) {
+  if (!code || !dsArt) return null;
+  if (pjCodesDe !== dsArt) { pjCodesDe = dsArt; pjCodes = new Map(dsArt.map(a => [a.ref, a])); }
+  return pjCodes.get(String(code)) || null;
+}
+const pjLib = (x, secours) => { const a = pjArt(x && x.code); return a ? a.lib : secours; };
+function pjCarte(x, secours, k) {
+  const a = pjArt(x && x.code);
+  return '<div class="pj-art">' + (a ? dsPh(a.id, 72) : '') + '<span style="flex:1;min-width:0;overflow-wrap:anywhere"><b style="color:var(--navy)">' + esc(a ? a.lib : secours) + '</b>' + (x && x.code ? '<br><small class="dern">' + esc(x.code) + '</small>' : '') + (x && x.prix ? '<br><b>' + eur(x.prix) + ' TTC</b>' : '') + (k ? '<br><button class="ret" data-mch="' + esc(k) + '" style="margin:6px 0 0">Changer</button>' : '') + '</span></div>';
+}
+// Liste des modèles : photo, désignation Extrabat, référence et prix ; au-delà de 8, on cherche en tapant
+function pjLignes(M, k, q) {
+  const mots = norm(q || '').split(' ').filter(Boolean), l = modelesDe(M).filter(x => { const h = ' ' + norm(pjLib(x, '') + ' ' + x.modele + ' ' + (x.code || '')) + ' '; return mots.every(m => h.includes(' ' + m)); }), n = 20;
+  return l.slice(0, n).map(x => { const a = pjArt(x.code); return '<button class="ret pj-lm" data-mo="' + esc(k) + '" data-v="' + esc(x.modele) + '">' + (a ? dsPh(a.id, 56) : '') + '<span style="flex:1;min-width:0;overflow-wrap:anywhere"><b style="color:var(--navy)">' + esc(a ? a.lib : M.marque + ' ' + x.modele) + '</b>' + (x.code ? '<br><small>' + esc(x.code) + '</small>' : '') + '</span>' + (x.prix ? '<b style="white-space:nowrap">' + eur(x.prix) + '</b>' : '') + '</button>'; }).join('') +
+    (l.length > n ? '<div class="dern">' + (l.length - n) + ' autres : précisez la recherche.</div>' : l.length ? '' : '<div class="dern">Rien à ce nom chez ' + esc(M.marque) + '.</div>');
+}
 function blocModeles(M, it, k) {
   const l = modelesDe(M); if (!l.length) return '';
-  const lib = x => x.modele + (x.prix ? ' · ' + eur(x.prix) : '');
-  if (l.length <= 8) return '<div class="chips">' + l.map(x => '<button data-mo="' + esc(k) + '" data-v="' + esc(x.modele) + '" class="' + (it.modele === x.modele ? 'on' : '') + '">' + esc(lib(x)) + '</button>').join('') + '</div>';
-  return '<select data-mos="' + esc(k) + '" style="width:100%;padding:10px;border:1.5px solid ' + (it.modele ? 'var(--gold)' : 'var(--line)') + ';border-radius:10px;font:inherit;background:#fff"><option value="">— Choisir le modèle ' + esc(M.marque) + ' (' + l.length + ') —</option>' +
-    l.map(x => '<option value="' + esc(x.modele) + '"' + (it.modele === x.modele ? ' selected' : '') + '>' + esc(lib(x)) + '</option>').join('') + '</select>';
+  const x = it.modele && M.modeles.find(y => y.modele === it.modele);
+  if (x) return pjCarte(x, M.marque + ' ' + x.modele, k);
+  return (l.length > 8 ? '<input data-mf="' + esc(k) + '" autocomplete="off" placeholder="🔎 Modèle ou référence ' + esc(M.marque) + ' (' + l.length + ')">' : '') + '<div data-ml="' + esc(k) + '">' + pjLignes(M, k, '') + '</div>';
 }
 // ----- Envoi du devis : message personnalisé (tu / vous, lieu de la rencontre) -----
 const LIEUX = ['Salon ADF', 'Showroom', 'Au cabinet', 'Téléphone', 'Autre'];
@@ -1098,6 +1124,7 @@ function blocConfig(M, it, k) {
   const packs = M.modeles.filter(x => x.modele.split(' · ')[0] === chemin).sort((a, b) => rangPack(a.modele) - rangPack(b.modele));
   h += '<div class="cf-t">Pack de base</div><div class="chips">' + packs.map(x => '<button data-mo="' + esc(k) + '" data-v="' + esc(x.modele) + '" class="' + (it.modele === x.modele ? 'on' : '') + '">' + esc(x.modele.split(' · ').slice(1).join(' · ')) + (x.prix ? ' <small>' + eur(x.prix) + '</small>' : '') + '</button>').join('') + '</div>';
   if (!it.modele || it.modele.split(' · ')[0] !== chemin) return h;
+  const choisi = packs.find(x => x.modele === it.modele); if (choisi) h += pjCarte(choisi, M.marque + ' ' + choisi.modele);
   const ops = optConfig(M, chemin);
   h += '<div class="cf-t">Options (prix TTC, + ou − sur le pack)</div>';
   CATS_FAUT.forEach(c => {
@@ -1136,9 +1163,10 @@ function afficherDevis() {
           const M = e.marques.find(x => x.marque === it.marque);
           h += '<div class="pj-det">' +
             (e.marques.length ? '<div class="chips">' + e.marques.map(x => '<button data-mq="' + esc(k) + '" data-v="' + esc(x.marque) + '" class="' + (it.marque === x.marque ? 'on' : '') + '">' + esc(x.marque) + '</button>').join('') + '</div>' : '') +
+            (!e.marques.length && e.code ? pjCarte(e, e.equip) : '') +
             (M && estConfig(M) ? blocConfig(M, it, k) :
             (M ? blocModeles(M, it, k) : '') +
-            (M && M.options && M.options.length ? '<div style="font-size:12px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.05em">Options ' + esc(M.marque) + '</div>' + M.options.map(o => '<label class="pj-opt"><input type="checkbox" data-op="' + esc(k) + '" data-v="' + esc(o.option) + '"' + (it.options.includes(o.option) ? ' checked' : '') + '>' + esc(o.option) + (o.prix ? ' <small style="color:var(--muted);margin-left:auto;white-space:nowrap">+ ' + eur(o.prix) + '</small>' : '') + '</label>').join('') : '')) +
+            (M && M.options && M.options.length ? '<div style="font-size:12px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.05em">Options ' + esc(M.marque) + '</div>' + M.options.map(o => '<label class="pj-opt"><input type="checkbox" data-op="' + esc(k) + '" data-v="' + esc(o.option) + '"' + (it.options.includes(o.option) ? ' checked' : '') + '>' + esc(pjLib(o, o.option)) + (o.prix ? ' <small style="color:var(--muted);margin-left:auto;white-space:nowrap">+ ' + eur(o.prix) + '</small>' : '') + '</label>').join('') : '')) +
             '<input data-mod="' + esc(k) + '" placeholder="' + (e.marques.length ? 'Autre marque / modèle, précision…' : 'Marque, modèle, précision…') + '" value="' + esc(it.note) + '">' +
             '<div class="pj-qte">Quantité <button data-q="' + esc(k) + '" data-d="-1">−</button><b>' + it.qte + '</b><button data-q="' + esc(k) + '" data-d="1">+</button>' +
             '<label class="pj-opt" style="margin-left:auto;color:' + (it.offert ? 'var(--ok)' : 'var(--muted)') + ';font-weight:700"><input type="checkbox" data-off="' + esc(k) + '"' + (it.offert ? ' checked' : '') + ' style="accent-color:var(--ok)">Offert</label></div></div>';
@@ -1160,7 +1188,7 @@ function afficherDevis() {
     '<label class="pj-sw"><input type="checkbox" id="jconso"' + (PJ.conso ? ' checked' : '') + '>Envoyer le questionnaire consommable (1re installation) au praticien</label>' +
     '<p style="margin:0;font-size:13px;color:var(--muted)">' + (PJ.consoEtat ? '✓ ' + esc(PJ.consoEtat) + (PJ.conso ? ' · il sera renvoyé' : '') : 'E-mail séparé, envoyé à la validation du devis. Ses réponses partent directement à Jessika.') + '</p>' +
     '<p style="margin:0;font-size:13px;color:var(--muted)">📄 ' + (PJ.reprise && PJ.exbAvant ? 'Une nouvelle version du devis brouillon sera créée dans Extrabat à la validation.' : 'Le devis brouillon est créé dans Extrabat dès la validation.') + '</p>' +
-    '<p class="err" id="err"></p><button class="btn" id="jsave">💾 Enregistrer en tâche</button><small style="color:var(--muted);text-align:center;margin-top:-4px">Sans e-mail ni devis Extrabat · vous pourrez continuer à le modifier avant de valider</small><button class="ret" id="jgo" style="align-self:center;border-color:var(--navy);color:var(--navy)">' + (PJ.reprise ? '✓ Valider le devis modifié' : '✓ Valider le devis') + '</button><div id="ok"></div>' +
+    '<p class="err" id="err"></p><button class="ret" id="jvoir" style="align-self:stretch;border-color:var(--gold);color:var(--navy);padding:12px;font-size:16px">👁 Voir les PDF</button><button class="btn" id="jsave">💾 Enregistrer en tâche</button><small style="color:var(--muted);text-align:center;margin-top:-4px">Sans e-mail ni devis Extrabat · vous pourrez continuer à le modifier avant de valider</small><button class="ret" id="jgo" style="align-self:center;border-color:var(--navy);color:var(--navy)">' + (PJ.recap ? '👁 Voir les PDF puis envoyer' : PJ.reprise ? '✓ Valider le devis modifié' : '✓ Valider le devis') + '</button><div id="ok"></div>' +
     (PJ.salles.length || PJ.nom ? '<button class="ret" id="jraz" style="align-self:center;border-color:var(--muted);color:var(--muted)">Nouveau projet (tout effacer)</button>' : '');
   z.innerHTML = h;
   const champ = (id, cle) => { const el = $(id); el.oninput = () => { PJ[cle] = el.value; sauverPJ(); }; };
@@ -1202,13 +1230,20 @@ function afficherDevis() {
   z.querySelectorAll('[data-on]').forEach(b => b.onchange = () => { it(b.dataset.on).on = b.checked; sauverPJ(); afficherDevis(); });
   z.querySelectorAll('[data-mq]').forEach(b => b.onclick = () => { const i = it(b.dataset.mq); if (i.marque === b.dataset.v) { i.marque = ''; } else { i.marque = b.dataset.v; } i.modele = ''; i.options = []; sauverPJ(); afficherDevis(); });
   z.querySelectorAll('[data-gm]').forEach(b => b.onclick = () => { const i = it(b.dataset.gm), v = b.dataset.v; i.gamme = gammeDe(i) === v ? v.split(' › ').slice(0, -1).join(' › ') : v; i.modele = ''; i.options = []; sauverPJ(); afficherDevis(); });
-  z.querySelectorAll('[data-mos]').forEach(b => b.onchange = () => { const i = it(b.dataset.mos); i.modele = b.value; sauverPJ(); const y = window.scrollY; afficherDevis(); window.scrollTo(0, y); });
-  z.querySelectorAll('[data-mo]').forEach(b => b.onclick = () => { const i = it(b.dataset.mo); i.modele = i.modele === b.dataset.v ? '' : b.dataset.v; sauverPJ(); afficherDevis(); });
+  const rendu = () => { const y = window.scrollY; sauverPJ(); afficherDevis(); window.scrollTo(0, y); };
+  z.querySelectorAll('[data-mch]').forEach(b => b.onclick = () => { const i = it(b.dataset.mch); i.modele = ''; i.options = []; rendu(); });
+  const choixMo = zone => zone.querySelectorAll('[data-mo]').forEach(b => b.onclick = () => { const i = it(b.dataset.mo); i.modele = i.modele === b.dataset.v ? '' : b.dataset.v; rendu(); });
+  z.querySelectorAll('[data-mf]').forEach(b => b.oninput = () => {
+    const k = b.dataset.mf, S = PJ.salles[+k.slice(0, k.indexOf('|'))], e = eqDe(S.piece, k.slice(k.indexOf('|') + 1)), l = b.nextElementSibling;
+    l.innerHTML = pjLignes(e.marques.find(x => x.marque === it(k).marque), k, b.value); choixMo(l); dsPhotos(l);
+  });
+  choixMo(z); dsPhotos(z);
   z.querySelectorAll('[data-op]').forEach(b => b.onchange = () => { const i = it(b.dataset.op); i.options = i.options.filter(x => x !== b.dataset.v); if (b.checked) i.options.push(b.dataset.v); sauverPJ(); if (/ \[.+\]$/.test(b.dataset.v)) { const y = window.scrollY; afficherDevis(); window.scrollTo(0, y); } });
   z.querySelectorAll('[data-off]').forEach(b => b.onchange = () => { it(b.dataset.off).offert = b.checked; sauverPJ(); afficherDevis(); });
   z.querySelectorAll('[data-mod]').forEach(b => b.oninput = () => { it(b.dataset.mod).note = b.value; sauverPJ(); });
   z.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { const i = it(b.dataset.q); i.qte = Math.max(1, Math.min(99, i.qte + +b.dataset.d)); sauverPJ(); afficherDevis(); });
-  $('jgo').onclick = () => envoyerDevis(false);
+  $('jgo').onclick = () => PJ.recap ? apercuDevis(true) : envoyerDevis(false);
+  $('jvoir').onclick = () => apercuDevis(false);
   $('jsave').onclick = () => envoyerDevis(true);
   if ($('jfin')) { $('jfin').oninput = () => { PJ.finMontant = $('jfin').value; sauverPJ(); majFin(); }; $('jfinon').onchange = e => { PJ.finActif = e.target.checked; sauverPJ(); }; majFin(); }
   if ($('jraz')) $('jraz').onclick = () => { if (!confirm('Effacer ce projet et en commencer un nouveau ?')) return; PJ = nouveauPJ(); sauverPJ(); afficherDevis(); };
@@ -1302,18 +1337,43 @@ function majFin() {
   if (M < 1000 || M > 500000) { z.innerHTML = '<div>Montant hors barème (1 000 à 500 000 € TTC).</div>'; return; }
   z.innerHTML = (M < 10000 ? [36, 48, 60] : [60, 72, 84, 96]).map(m => { const l = finLoyer(F, M, m); return l ? '<div style="display:flex"><span style="flex:1">' + m + ' mois</span><b>' + eur(l) + ' TTC / mois</b></div>' : ''; }).join('');
 }
-async function envoyerDevis(enreg) {
+// Ce qui part au serveur, pour l'aperçu comme pour l'envoi : les mêmes données, donc les mêmes PDF
+function donneesDevis(enreg) {
   const lignes = [];
   PJ.salles.forEach(S => Object.entries(S.items).forEach(([eq, i]) => { if (i.on) lignes.push({ piece: S.piece, salle: S.salle, equip: eq, marque: i.marque, modele: i.modele, options: i.options, qte: i.qte, note: i.note, offert: !!i.offert }); }));
   $('err').textContent = '';
-  if (!(PJ.nom || PJ.cabinet).trim()) { $('err').textContent = 'Indiquez le praticien ou le cabinet.'; return; }
-  if (!lignes.length) { $('err').textContent = 'Ajoutez une pièce et cochez le matériel.'; return; }
-  if (PJ.recap && PJ.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(PJ.email.trim())) { $('err').textContent = 'E-mail invalide.'; return; }
-  if (!enreg && PJ.recap && !PJ.email.trim()) { $('err').textContent = 'Indiquez l\'e-mail du praticien pour lui envoyer le devis (ou décochez l\'envoi).'; return; }
-  if (!enreg && PJ.conso && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(PJ.email.trim())) { $('err').textContent = 'Indiquez l\'e-mail du praticien pour lui envoyer le questionnaire consommable (ou décochez la case).'; return; }
+  if (!(PJ.nom || PJ.cabinet).trim()) { $('err').textContent = 'Indiquez le praticien ou le cabinet.'; return null; }
+  if (!lignes.length) { $('err').textContent = 'Ajoutez une pièce et cochez le matériel.'; return null; }
+  if (PJ.recap && PJ.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(PJ.email.trim())) { $('err').textContent = 'E-mail invalide.'; return null; }
+  if (!enreg && PJ.recap && !PJ.email.trim()) { $('err').textContent = 'Indiquez l\'e-mail du praticien pour lui envoyer le devis (ou décochez l\'envoi).'; return null; }
+  if (!enreg && PJ.conso && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(PJ.email.trim())) { $('err').textContent = 'Indiquez l\'e-mail du praticien pour lui envoyer le questionnaire consommable (ou décochez la case).'; return null; }
   const cab = D && D.cabinets ? D.cabinets.find(c => c.nom === PJ.cabinet) : null;
+  return { reprise: PJ.reprise || '', etat: Object.assign({}, PJ, { reprise: '', exbAvant: '' }), cabId: cab ? cab.id : '', cabinet: PJ.cabinet, praticien: { nom: (PJ.nom || PJ.cabinet).trim(), prenom: PJ.prenom, tel: PJ.tel, email: PJ.email.trim(), ville: PJ.ville }, contexte: PJ.contexte, lignes, note: PJ.note, recap: false, envoi: !enreg && PJ.recap && PJ.email.trim() ? { tu: !!PJ.tu, lieu: PJ.lieu || 'Salon ADF', docs: PJ.docs !== false, message: PJ.msgPerso ? PJ.msg : msgType(), sujet: (PJ.tu ? 'Ton devis' : 'Votre devis') + ' Alternative Dentaire' + (PJ.reprise ? ' (mis à jour)' : '') } : null, extrabat: !enreg, conso: !enreg && !!PJ.conso ? { tu: !!PJ.tu } : null, financement: { actif: PJ.finActif !== false && !!Number(PJ.finMontant), montantTTC: Number(String(PJ.finMontant || '').replace(',', '.')) || 0 } };
+}
+// Aperçu : les PDF tels qu'ils partiront et l'adresse du praticien. Rien n'est créé ni envoyé avant « Envoyer ».
+async function apercuDevis(envoi) {
+  const d = donneesDevis(false); if (!d) return;
+  const b = $(envoi ? 'jgo' : 'jvoir'), lib0 = b.textContent, avant = JSON.stringify(d); b.disabled = true; b.textContent = 'Préparation des PDF…';
+  let r; try { r = await api('proj_apercu', d); } catch (e) { r = { message: e.message === 'code' ? 'Session expirée.' : 'Pas de réseau : aperçu impossible, rien n\'est parti.' }; }
+  if (b.isConnected) { b.disabled = false; b.textContent = lib0; }
+  if (!r.ok || !(r.pdfs || []).length) { if ($('err')) $('err').textContent = (r.message || 'Aperçu impossible.') + (/rien n'est parti/i.test(r.message || '') ? '' : ' Rien n\'est parti.'); return; }
+  if (!$('devis')) return;
+  const f = document.createElement('div'); f.id = 'pjAp';
+  f.innerHTML = '<div role="dialog" aria-label="Aperçu avant envoi"><h3>' + (envoi ? 'Avant l\'envoi, vérifiez' : 'Aperçu') + '</h3>' +
+    (envoi ? '<div class="pjto"><small>Sera envoyé à</small><b>' + esc(PJ.email.trim()) + '</b><span>' + esc([PJ.prenom, PJ.nom || PJ.cabinet].filter(Boolean).join(' ')) + '</span></div>' : '<div class="dern">Rien n\'est envoyé ni créé dans Extrabat.</div>') +
+    r.pdfs.map((p, i) => '<button class="ret pjpdf" data-pdf="' + i + '"><span style="font-size:24px">📄</span><span style="flex:1"><b>' + esc(p.titre) + '</b><br><small>' + esc(p.nom) + '</small></span><b>Ouvrir</b></button>').join('') +
+    (r.ttc ? '<div class="cf-tot">Total : <b>' + eur(r.ttc) + ' TTC</b></div>' : '') + (r.alertes || []).map(x => '<div class="dern">⚠ ' + esc(x) + '</div>').join('') +
+    (envoi ? '<button class="btn oui">Envoyer à ' + esc(PJ.email.trim()) + '</button>' : '') + '<button class="ret non" style="border-color:var(--navy);color:var(--navy)">' + (envoi ? 'Ne pas envoyer, modifier' : 'Fermer') + '</button></div>';
+  const fermer = () => { f.remove(); r.pdfs.forEach(p => { if (p.u) URL.revokeObjectURL(p.u); }); };
+  f.querySelectorAll('[data-pdf]').forEach(x => x.onclick = () => { const p = r.pdfs[+x.dataset.pdf]; p.u = p.u || URL.createObjectURL(new Blob([svOctets(p.b64)], { type: 'application/pdf' })); const a = document.createElement('a'); a.href = p.u; a.target = '_blank'; if (/Android|iPhone|iPad/i.test(navigator.userAgent)) a.download = p.nom; a.click(); });
+  f.querySelector('.non').onclick = fermer;
+  if (envoi) f.querySelector('.oui').onclick = () => { fermer(); if (JSON.stringify(donneesDevis(false)) !== avant) { $('err').textContent = 'Le devis a changé depuis l\'aperçu : refaites l\'aperçu.'; return; } envoyerDevis(false, r.ttc); };
+  document.body.appendChild(f); f.querySelector('button').focus();
+}
+async function envoyerDevis(enreg, totalVu) {
+  const d = donneesDevis(enreg); if (!d) return; if (totalVu != null) d.totalVu = totalVu;
   const b = $(enreg ? 'jsave' : 'jgo'), lib0 = b.textContent; b.disabled = true; b.textContent = enreg ? 'Enregistrement…' : 'Envoi…';
-  let r; try { r = await api('proj_envoyer', { reprise: PJ.reprise || '', etat: Object.assign({}, PJ, { reprise: '', exbAvant: '' }), cabId: cab ? cab.id : '', cabinet: PJ.cabinet, praticien: { nom: (PJ.nom || PJ.cabinet).trim(), prenom: PJ.prenom, tel: PJ.tel, email: PJ.email.trim(), ville: PJ.ville }, contexte: PJ.contexte, lignes, note: PJ.note, recap: false, envoi: !enreg && PJ.recap && PJ.email.trim() ? { tu: !!PJ.tu, lieu: PJ.lieu || 'Salon ADF', docs: PJ.docs !== false, message: PJ.msgPerso ? PJ.msg : msgType(), sujet: (PJ.tu ? 'Ton devis' : 'Votre devis') + ' Alternative Dentaire' + (PJ.reprise ? ' (mis à jour)' : '') } : null, extrabat: !enreg, conso: !enreg && !!PJ.conso ? { tu: !!PJ.tu } : null, financement: { actif: PJ.finActif !== false && !!Number(PJ.finMontant), montantTTC: Number(String(PJ.finMontant || '').replace(',', '.')) || 0 } }); }
+  let r; try { r = await api('proj_envoyer', d); }
   catch (e) { b.disabled = false; b.textContent = lib0; $('err').textContent = e.message === 'code' ? 'Session expirée.' : 'Pas de réseau : le projet reste enregistré sur le téléphone, réessayez.'; return; }
   b.disabled = false; b.textContent = lib0;
   if (!r.ok) { $('err').textContent = r.message; return; }
