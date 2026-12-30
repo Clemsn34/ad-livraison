@@ -87,7 +87,11 @@ function montrer(d, fait) {
     $('bas').classList.remove('vu'); try { await api({ action: 'tdv_accord', nom, accord: true }); montrer(d, true); scrollTo({ top: 0, behavior: 'smooth' }); } catch (x) { e.textContent = x.message; b.disabled = false; b.textContent = '✓ Je valide ce devis'; }
   };
 }
-(async () => {
+// ?q= : questionnaire consommable de première installation (questionnaire/app.js), sur la même page du site
+if (P.get('q')) {
+  const s = document.createElement('script'); s.src = 'https://clemsn34.github.io/ad-livraison/questionnaire/app.js?v=1';
+  s.onerror = () => { $('m').innerHTML = '<div class="card"><p>Chargement impossible, réessayez ou appelez-nous au ' + TEL + '.</p></div>'; }; $('m').innerHTML = '<div class="card"><p>Chargement…</p></div>'; document.body.appendChild(s);
+} else (async () => {
   try { if (!n || !k) throw new Error('Ce lien est incomplet : ouvrez-le avec le bouton « Je valide ce devis » de l\'e-mail.'); montrer(await api({ action: 'tdv_pdf', voir: true })); }
   catch (e) { $('m').innerHTML = '<div class="card"><p>' + esc(e.message) + '</p><p>Une question ? Appelez-nous au ' + TEL + '.</p></div>'; }
 })();
