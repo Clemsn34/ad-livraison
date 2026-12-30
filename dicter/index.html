@@ -728,7 +728,7 @@ function svPieces(an, r) {
   if (!r.length) return '<div class="sec">Pièces et articles Extrabat</div><div class="vide">Rien dans les articles Extrabat à ce nom.</div>';
   const n = SV.tout === 'pieces' ? 200 : 6;
   return '<div class="sec">Pièces et articles Extrabat (' + r.length + ')</div>' + r.slice(0, n).map(y => { const x = P.pieces[y[1]]; return '<div class="card"><div class="row" style="align-items:flex-start"><div style="flex:1;min-width:0"><b style="overflow-wrap:anywhere">' + esc(x[1]) + '</b><div class="meta">' + (x[7] ? 'Réf. fabricant <b>' + esc(x[7]) + '</b> · Extrabat ' + esc(x[0]) : 'Réf. <b>' + esc(x[0]) + '</b>') + ' · ' + esc(P.familles[x[3]].replace(/ \/ ?$/, '')) + '</div><div class="prix" style="margin-top:4px">' + svPrix(x[2], x[5]) + '</div></div><div class="ph" data-i="' + y[1] + '"></div></div><div class="phl meta"></div>' +
-      '<div class="toolbar" style="margin:8px 0 0">' + (x[4] ? '<button class="btn-light" data-i="' + y[1] + '" onclick="svInfos(this)">ℹ️ Stock et infos</button>' : '') + '<button class="btn-light" onclick="svCommander(' + y[1] + ')">⚙️ Demander</button></div><div class="inf"></div></div>'; }).join('') +
+      '<div class="toolbar" style="margin:8px 0 0">' + (x[4] ? '<button class="btn-light" data-i="' + y[1] + '" onclick="svInfos(this)">ℹ️ Stock et infos</button>' : '') + '<button class="btn-light" onclick="svCommander(' + y[1] + ')">⚙️ Demander</button>' + (x[4] && !x[8] ? '<label class="btn-light" style="cursor:pointer">📷 Ajouter la photo<input type="file" accept="image/*" hidden onchange="svPhotoPrendre(this,' + y[1] + ')"></label>' : '') + '</div><div class="inf"></div></div>'; }).join('') +
     (r.length > n ? '<button class="btn-light" onclick="SV.tout=\'pieces\';svAffiche()">Voir ' + (Math.min(r.length, 200) - n) + ' autres articles</button>' : '') + '<p class="meta">Prix de vente Extrabat, relevés le ' + esc(P.maj) + '. « Stock et infos » donne le prix du moment.</p>';
 }
 // Photo de la pièce : celle d'Extrabat, sinon l'image d'un document où figure sa référence EXACTE. Rien d'autre : une photo ressemblante ferait commander la mauvaise pièce.
@@ -740,11 +740,34 @@ function svPhotos(z) {
     const doc = async () => {
       el.innerHTML = lg.innerHTML = ''; const F = SV.photos, d = F && F.p[x[4]]; if (!d) return; const k = 'ph|' + F.bins[d[2]] + '|' + d[3]; let im = SV.img[k];
       if (!im) { let u8 = await svLire('f', k); if (!u8) { try { const r = await api('sav_page', { bin: F.bins[d[2]], a: d[3], n: d[4] }); if (r.ok) { u8 = svOctets(r.b64); svPoser('f', k, u8); } } catch (e) {} } if (!u8) return; im = SV.img[k] = URL.createObjectURL(new Blob([u8], { type: 'image/webp' })); }
-      if (el.isConnected) poser(im, 'Image du document « ' + esc(F.docs[d[0]][1].replace(/\.pdf$/i, '')) + ' », page ' + d[1] + ', à la référence exacte ' + esc(x[7] || x[0]));
+      const de = ' du document « ' + esc(F.docs[d[0]][1].replace(/\.pdf$/i, '')) + ' »', rf = esc(x[7] || x[0]);
+      if (d[5]) { const kc = k + '|' + d[5]; try { im = SV.img[kc] || (SV.img[kc] = await svEncadrer(im, d[5])); } catch (e) { return; } }
+      if (el.isConnected) poser(im, d[5] ? '<b>Pas de photo de la pièce seule.</b> Page ' + d[1] + de + ' : la référence exacte ' + rf + ' y est encadrée en rouge' : 'Image' + de + ', page ' + d[1] + ', à la référence exacte ' + rf);
     };
     if (!x[8]) { doc(); return; }
-    poser(SV_PHOTO + x[4] + '.jpg', 'Photo Extrabat'); el.querySelector('img').onerror = doc;
+    poser(typeof x[8] === 'string' ? x[8] : SV_PHOTO + x[4] + '.jpg', typeof x[8] === 'string' ? '<b style="color:var(--ok)">✓ Photo ajoutée dans Extrabat</b>' : 'Photo Extrabat'); el.querySelector('img').onerror = doc;
   });
+}
+// Page entière d'un document : la référence cherchée est encadrée (position en millièmes de la page)
+async function svEncadrer(src, q) {
+  const im = new Image(); im.src = src; await im.decode(); const c = document.createElement('canvas'), L = c.width = im.naturalWidth, H = c.height = im.naturalHeight, g = c.getContext('2d');
+  g.drawImage(im, 0, 0); g.strokeStyle = '#e00000'; g.lineWidth = Math.max(3, L / 250); const m = L / 120; g.strokeRect(q[0] * L / 1000 - m, q[1] * H / 1000 - m, q[2] * L / 1000 + 2 * m, q[3] * H / 1000 + 2 * m);
+  return URL.createObjectURL(await new Promise(r => c.toBlob(r, 'image/jpeg', .85)));
+}
+// Pas de photo dans Extrabat : le technicien prend la pièce en photo, confirme, et la photo part dans la fiche article (jamais de remplacement)
+async function svPhotoPrendre(inp, i) {
+  const f = inp.files[0], z = inp.closest('.card').querySelector('.inf'), x = SV.pieces.pieces[i]; inp.value = ''; if (!f) return;
+  z.innerHTML = '<div class="meta" style="margin-top:8px">Préparation de la photo…</div>'; let r;
+  try { r = await reduirePhoto(f); } catch (e) { z.innerHTML = '<div class="meta" style="margin-top:8px;color:var(--ko)">Photo illisible : reprenez-la.</div>'; return; }
+  const src = 'data:image/jpeg;base64,' + r.base64;
+  z.innerHTML = '<div style="margin-top:8px"><img alt="Photo prise" style="max-width:100%;max-height:300px;border-radius:8px;display:block"><p style="margin:8px 0">Est-ce bien la pièce <b>' + esc(x[1]) + '</b>, réf. <b>' + esc(x[7] || x[0]) + '</b> ? La photo sera ajoutée à sa fiche dans Extrabat.</p><div class="toolbar" style="margin:0"><button class="btn-light oui">✓ Oui, ajouter</button><button class="btn-light non">Annuler</button></div><div class="meta et"></div></div>';
+  z.querySelector('img').src = src; z.querySelector('.non').onclick = () => { z.innerHTML = ''; };
+  z.querySelector('.oui').onclick = async e => {
+    const b = e.target, et = z.querySelector('.et'); b.disabled = true; et.textContent = 'Envoi dans Extrabat…'; let a;
+    try { a = await api('sav_photo_ajouter', { id: x[4], b64: r.base64, source: 'Photo prise et confirmée par le technicien' }); } catch (k) { a = { message: 'Pas de réseau : la photo n\'est pas partie. Réessayez.' }; }
+    if (!a.ok && !a.deja) { et.innerHTML = '<span style="color:var(--ko)">' + esc(a.message) + '</span>'; b.disabled = false; return; }
+    x[8] = a.ok ? src : 1; svAffiche();
+  };
 }
 // Fiche en direct d'Extrabat : prix du moment, stock, fournisseur, description
 async function svInfos(b) {
