@@ -1,7 +1,7 @@
 // ----- Bon d'intervention fait chez le client, à partir du rendez-vous SAV d'Extrabat -----
 // Même formulaire que le devis SAV (devis-sav.js, DS.bon = ce qui est propre au bon), gardé à part sur le téléphone.
 // Le serveur (BonInter.gs) écrit le rapport dans le rendez-vous, crée le bon de livraison et range le PDF signé.
-const bsNouveau = () => Object.assign(dsNouveau(), { bon: { rdv: null, aucune: false, vues: '', devis: '', nom: '', envoyer: false, mot: '', defaut: '', photos: [] } });
+const bsNouveau = () => Object.assign(dsNouveau(), { bon: { rdv: null, aucune: false, vues: '', devis: '', nom: '', envoyer: false, mot: '', defaut: '', photos: [], sig: '', sigR: 0, sigDe: '' } });
 const bsJour = d => d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
 let bsJ = '', bsRdvs = null, bsProposes = null, bsEssai = '';
 const zoneBonSav = () => zoneDevisSav().replace('+ Nouveau devis', '+ Nouveau bon').replace('📋 Mes devis', '📋 Bons faits');
@@ -78,9 +78,9 @@ function bsPhotos() {
     $('err').textContent = ''; const B = DS.bon;
     for (const f of [...e.target.files].slice(0, 4 - l.length)) {
       try {
-        const u = URL.createObjectURL(f), im = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = u; }), k = Math.min(1, 1200 / Math.max(im.width, im.height)), c = document.createElement('canvas');
+        const u = URL.createObjectURL(f), im = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = u; }), k = Math.min(1, 1100 / Math.max(im.width, im.height)), c = document.createElement('canvas');
         c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u);
-        if (DS.bon === B) l.push({ d: c.toDataURL('image/jpeg', .72), r: Math.round(c.height / c.width * 1000) / 1000 });
+        if (DS.bon === B) l.push({ d: c.toDataURL('image/jpeg', .68), r: Math.round(c.height / c.width * 1000) / 1000 });
       } catch (x) { $('err').textContent = 'Photo illisible par le téléphone : reprenez-la.'; }
     }
     if (DS.bon === B) { dsChange(); bsPhotos(); }
@@ -102,7 +102,7 @@ async function bsApercu() {
   if ($('dsQ').value.trim()) { dire('Une pièce est en cours de recherche : choisissez-la dans la liste ou effacez la recherche.'); return; }
   if (!DS.pieces.length && !DS.bon.aucune) { dire('Ajoutez les pièces posées, ou touchez « Aucune pièce posée ».'); return; }
   const seule = DS.pieces.find(p => dsIdx(p) < 0); if (seule) { dire('Indiquez pour quel appareil est la pièce « ' + seule.lib + ' ».'); return; }
-  if (!(DS.bon.photos || []).length) { dire('Prenez une photo de l\'intervention terminée : elle est jointe au bon.'); return; }
+  if (!(DS.bon.photos || []).length) { dire('Prenez une photo de l\'intervention terminée : elle est jointe au bon.'); const z = $('bsPh'); if (!$('bsPm')) z.insertAdjacentHTML('afterbegin', '<p class="err" id="bsPm" style="margin:0 0 8px">Il manque la photo du travail terminé.</p>'); z.scrollIntoView({ block: 'center' }); return; }
   b.disabled = true; b.textContent = 'Lecture dans Extrabat…'; const avant = JSON.stringify(bsDonnees());
   try { const r = await dsApi('bi_apercu', bsDonnees()); if (DS.bon && JSON.stringify(bsDonnees()) === avant && $('dsVu')) { dsVu = r; bsMontrer(); } } catch (e) { dsErreur(e); }
   if ($('dsVoir')) { b.disabled = false; b.textContent = 'Vérifier et faire signer'; }
@@ -116,22 +116,27 @@ function bsMontrer() {
   bsVoile(true); $('dsVu').innerHTML = '<button class="ret" id="bsX" style="align-self:flex-start;border-color:var(--navy);color:var(--navy)">‹ Modifier</button><div class="pj-salle"><h3>' + esc(r.cabinet) + '</h3><div style="font-weight:700;margin-bottom:6px">' + esc(r.titre) + '</div><div style="font-size:15px;white-space:pre-line">' + esc(DS.desc.trim()) + '</div><div class="dern" style="margin-top:8px"><b>Pièces posées</b></div>' + (pcs || '<div class="pj-eq" style="font-size:15px">Aucune</div>') +
     '<div class="pj-eq" style="font-size:15px">Temps passé : <b>' + (DS.heures ? String(DS.heures).replace('.', ',') + ' h' : 'non compté') + '</b> · Déplacement : <b>' + (DS.zone ? esc(DS_ZN[DS.zone] || DS.zone) : 'non compté') + '</b></div><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">' + n.photos.map(p => '<img src="' + p.d + '" alt="Photo de l\'intervention" style="height:120px;border-radius:10px">').join('') + '</div></div>' +
     '<details class="pj-salle"><summary style="font-weight:700;color:var(--navy);cursor:pointer">Prix, pour vous seulement</summary>' + r.lignes.map(l => '<div class="pj-eq" style="display:flex;gap:8px;font-size:14.5px"><span style="flex:1">' + (l.q > 1 ? l.q + ' × ' : '') + esc(l.lib) + '</span><b style="white-space:nowrap">' + (l.offert ? 'OFFERT' : dsEur(l.ttc)) + '</b></div>').join('') + '<div class="cf-tot" style="margin-top:8px"><b>' + dsEur(r.ttc) + ' TTC</b></div></details>' +
-    '<label>Nom de la personne qui signe</label><input id="bsN" value="' + esc(n.nom) + '" autocomplete="off" autocapitalize="words" placeholder="Ex. : Dr Marty"><label>Signature</label><canvas id="bsS" style="width:100%;height:190px;background:#fff;border:1.5px solid var(--line);border-radius:12px;touch-action:none"></canvas><button class="ret" id="bsE" style="align-self:flex-end;border-color:var(--line);color:var(--muted)">Effacer la signature</button>' +
+    '<label>Nom de la personne qui signe</label><input id="bsN" value="' + esc(n.nom) + '" autocomplete="off" autocapitalize="words" placeholder="Ex. : Dr Marty"><label>Signature</label><canvas id="bsS" style="width:100%;height:190px;background:#fff;border:1.5px solid var(--line);border-radius:12px;touch-action:none"></canvas><div class="dern" id="bsSm"></div><button class="ret" id="bsE" style="align-self:flex-end;border-color:var(--line);color:var(--muted)">Effacer la signature</button>' +
     '<label class="pj-sw"><input type="checkbox" id="bsM"' + (n.envoyer ? ' checked' : '') + '> Envoyer le bon signé par e-mail</label><input id="bsMa" type="email" inputmode="email" autocapitalize="none" value="' + esc(DS.email) + '" placeholder="E-mail du praticien"' + (n.envoyer ? '' : ' hidden') + '>' +
     '<button class="btn" id="bsGo">Enregistrer dans Extrabat</button>';
   $('bsX').onclick = () => { bsVoile(false); dsChange(); $('dsVoir').scrollIntoView({ block: 'center' }); };
-  bsSigner(); $('bsE').onclick = () => { const c = $('bsS'); c.getContext('2d').clearRect(0, 0, c.width, c.height); bsSig.vide = true; };
+  bsSigner(); $('bsE').onclick = () => { const c = $('bsS'); c.getContext('2d').clearRect(0, 0, c.width, c.height); bsSig.vide = true; bsSig.long = 0; n.sig = ''; dsSauver(); bsSigMot(); };
   $('bsN').oninput = () => { n.nom = $('bsN').value; dsSauver(); }; $('bsMa').oninput = () => { DS.email = $('bsMa').value.trim(); dsSauver(); };
   $('bsM').onchange = () => { n.envoyer = $('bsM').checked; $('bsMa').hidden = !n.envoyer; dsSauver(); };
   $('bsGo').onclick = bsCreer; $('dsVu').scrollIntoView();
 }
 function bsSigner() {
   const c = $('bsS'), k = 2; c.width = c.clientWidth * k; c.height = c.clientHeight * k; const x = c.getContext('2d'); x.scale(k, k); x.lineWidth = 2.6; x.lineCap = x.lineJoin = 'round'; x.strokeStyle = '#1A1A1A'; bsSig = { vide: true, trace: false, long: 0 };
+  // Signature déjà donnée : gardée avec la saisie, redessinée au retour sur cet écran
+  if (DS.bon.sig) { bsSig.vide = false; const im = new Image(), g = DS.bon.sig; im.onload = () => { if (DS.bon && DS.bon.sig === g) { x.globalCompositeOperation = 'destination-over'; x.drawImage(im, 0, 0, c.clientWidth, c.clientWidth * DS.bon.sigR); x.globalCompositeOperation = 'source-over'; } }; im.src = g; }
+  bsSigMot();
   const pos = e => { const b = c.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
   c.onpointerdown = e => { e.preventDefault(); try { c.setPointerCapture(e.pointerId); } catch (z) {} bsSig.trace = pos(e); x.beginPath(); x.moveTo(...bsSig.trace); };
   c.onpointermove = e => { if (!bsSig.trace) return; const p = pos(e); bsSig.long += Math.hypot(p[0] - bsSig.trace[0], p[1] - bsSig.trace[1]); bsSig.trace = p; x.lineTo(...p); x.stroke(); if (bsSig.long > 25) bsSig.vide = false; };
-  c.onpointerup = c.onpointercancel = () => { bsSig.trace = false; };
+  c.onpointerup = c.onpointercancel = () => { bsSig.trace = false; if (bsSig.vide) return; const s = bsImage(); DS.bon.sig = s.signature; DS.bon.sigR = s.sigRatio; DS.bon.sigDe = JSON.stringify(bsDonnees()); dsSauver(); bsSigMot(); };
 }
+// Le bon a changé depuis la signature : on la garde, mais on le dit
+function bsSigMot() { const z = $('bsSm'), n = DS.bon; if (!z) return; const ch = n.sig && n.sigDe !== JSON.stringify(bsDonnees()); z.style.color = ch ? '#8A5A00' : ''; z.textContent = !n.sig ? '' : ch ? 'Signature gardée. Le bon a changé depuis : montrez-le au praticien avant d\'enregistrer.' : '✓ Signature gardée, même si vous revenez en arrière.'; }
 function bsImage() { const c = $('bsS'), v = document.createElement('canvas'); v.width = 600; v.height = Math.round(600 * c.height / c.width); const x = v.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, v.width, v.height); x.drawImage(c, 0, 0, v.width, v.height); return { signature: v.toDataURL('image/png'), sigRatio: v.height / v.width }; }
 async function bsCreer() {
   if (!dsVu) return; const dire = m => dsErreur({ metier: true, message: m }), n = DS.bon, b = $('bsGo'); $('err').textContent = '';
