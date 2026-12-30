@@ -31,7 +31,7 @@ const DS_MOD = {
   'Degré K': { E: 'LOLé 2|Albédo N8|Candela' }, 'Oudin': { E: "R'Media|R'Libre|Risorius|Olism|O'méDia" }, 'Zenium': { E: 'Chrom-NT|Prism|Ora' },
   'MGF': { A: 'Prime 1|Prime 2|Prime 3|Prime M 24/7|Prime S|Tandem Prime 100/30|Tandem Prime 100/50|CS 50/15|Sky 50/15|Genesi' },
   'Tecnodent': { F: 'Sting|Sting 115|Linda|Linda II|Linda 3|Linda Evo|Linda Next|ECO 19|T1000|Pluto|Venus' },
-  'Intercontidental': { O: 'Meuble de cabinet|Meuble de stérilisation' }, 'Dental Art': { O: 'Meuble de cabinet|Meuble de stérilisation' }, 'Support Design': { O: '' },
+  'Intercontidental': { O: 'Meuble de cabinet|Meuble de stérilisation' }, 'Dental Art': { O: 'Meuble de cabinet|Meuble de stérilisation' }, 'Support Design': { O: '' }, 'Ferlain': { O: '' },
   // ----- autres marques rencontrées en dépannage -----
   '3Shape': { C: 'Trios|Trios 3|Trios 4|Trios 5' },
   'A-dec': { F: '200|300|400|500|Performer' },
@@ -73,7 +73,6 @@ const DS_MOD = {
   'Ushio': { O: 'TheraBeam SuperOsseo' }, 'Velopex': { I: 'Aquacare simple|Aquacare Twin' }, 'Visiodent': { R: 'RSV5' }, 'Vita': { O: 'Vacumat|Smart Fire' },
   'W&H': { S: 'Lisa|Lina|Assistina|Assistina Twin|Seal|Seal²', I: 'Implantmed|Piezomed|Proxeo' }, 'Zeiss': { O: 'Microscope' }, 'Zilfor': { F: 'Cart|Ortho Cart|Amico Box' },
 };
-const DS_AUTRES = Object.keys(DS_MOD).indexOf('3Shape');   // avant : marques distribuées, après : autres, par ordre alphabétique
 // Un vrai numéro : au moins 3 caractères, un chiffre, pas une suite du même signe
 const dsSerieOk = v => { const x = String(v || '').replace(/[^a-z0-9]/gi, ''); return x.length >= 3 && /\d/.test(x) && !/^(.)\1+$/.test(x); };
 const dsModeles = mq => { const o = DS_MOD[Object.keys(DS_MOD).find(k => norm(k) === norm(mq))] || {}, l = []; Object.keys(o).forEach(k => o[k].split('|').filter(Boolean).forEach(x => l.push([k, x]))); return l; };
@@ -159,9 +158,9 @@ function dsAppareil() {
     h += '<input id="dsAl" placeholder="🔎 Chercher la marque" autocomplete="off"><div id="dsAq" style="margin-top:8px"></div>';
     z.innerHTML = h;
     z.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { const x = connus[+b.dataset.k], ok = x.marque && x.modele; pose(Object.assign({}, x, { fini: !!(ok && dsSerieOk(x.serie)) })); });
-    const M = Object.keys(DS_MOD), lister = () => {
+    const M = Object.keys(DS_MOD).sort((x, y) => x.localeCompare(y, 'fr', { sensitivity: 'base' })), lister = () => {
       const q = $('dsAl').value.trim(), k = norm(q), ok = x => !k || (' ' + norm(x)).includes(' ' + k) || norm(x).replace(/ /g, '').includes(k.replace(/ /g, '')), g = (t, l) => l.length ? '<div class="dern" style="margin:6px 0 4px">' + t + '</div><div class="chips">' + l.map(x => '<button data-v="' + esc(x) + '"><span style="color:var(--muted)">☐</span> ' + esc(x) + '</button>').join('') + '</div>' : '';
-      $('dsAq').innerHTML = g('Nos marques', M.slice(0, DS_AUTRES).filter(ok)) + g('Autres marques', M.slice(DS_AUTRES).filter(ok).sort((x, y) => x.localeCompare(y, 'fr'))) + (q.length > 1 && !M.some(x => norm(x) === k) ? '<button class="ret" data-v="' + esc(q) + '" style="margin-top:8px;border-style:dashed;border-color:var(--navy);color:var(--navy)">+ Autre marque « ' + esc(q) + ' »</button>' : '<div class="dern" style="margin-top:6px">Pas dans la liste ? Écrivez la marque dans la recherche.</div>');
+      $('dsAq').innerHTML = g('Marques, de A à Z', M.filter(ok)) + (q.length > 1 && !M.some(x => norm(x) === k) ? '<button class="ret" data-v="' + esc(q) + '" style="margin-top:8px;border-style:dashed;border-color:var(--navy);color:var(--navy)">+ Autre marque « ' + esc(q) + ' »</button>' : '<div class="dern" style="margin-top:6px">Pas dans la liste ? Écrivez la marque dans la recherche.</div>');
     };
     $('dsAl').oninput = lister; lister();
     $('dsAq').onclick = e => { const b = e.target.closest('button'); if (b) pose({ marque: b.dataset.v, modele: '', serie: '', salle: '', categorie: '' }); };

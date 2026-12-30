@@ -2198,7 +2198,7 @@ function reduirePhotoBrute(file) {
   const PC_SUIV = { 'À commander': ['Commandée'], 'Commandée': ['Reçue'], 'Reçue': ['En casier', 'Changée chez le client'], 'Changée chez le client': ['Ancienne pièce renvoyée'], 'Ancienne pièce renvoyée': ['Clôturé – avoir reçu', 'Clôturé – refusé par le fournisseur'], 'En casier': ['Changée chez le client'] };
   const PC_DELAI = { 'À commander': 2, 'Commandée': 10, 'Reçue': 2, 'En casier': 14, 'Changée chez le client': 5, 'Ancienne pièce renvoyée': 30 };
   const PC_QUI = { 'À commander': 'Bureau : commander la pièce', 'Commandée': 'Attente du fournisseur', 'Reçue': 'Bureau : mettre la pièce dans le casier du praticien', 'En casier': 'Technicien : prendre la pièce et intervenir', 'Changée chez le client': 'Bureau : renvoyer l\'ancienne pièce', 'Ancienne pièce renvoyée': 'Bureau : suivre l\'avoir' };
-  const PC_FRS = ['Airel Quetin', 'Belmont', 'Carestream', 'Dürr Dental', 'Cattani', 'Melag', 'NSK', 'Acteon', 'Bien-Air', 'EMS', 'Miglionico', 'XO Care', 'Owandy', 'Vatech', 'Euronda', 'Faro', 'Gamasonic', 'Meunier Carus', 'Autre'];
+  const PC_FRS = ['Acteon', 'Airel Quetin', 'Belmont', 'Bien-Air', 'Carestream', 'Cattani', 'Degré K', 'DentalArt', 'Dexis', 'Dürr Dental', 'EMS', 'Euronda', 'Faro', 'Ferlain', 'Gamasonic', 'Intercontidental', 'Melag', 'Meunier Carus', 'Miglionico', 'NSK', 'Oudin', 'Owandy', 'Support Design', 'Vatech', 'XO Care', 'Zenium', 'Autre'];
   const PC_TYPES = ['Carte électronique', 'Alimentation', 'Moteur', 'Pompe', 'Électrovanne', 'Capteur / sonde', 'Résistance', 'Clavier / écran', 'Câble / cordon', 'Joint / filtre', 'Vérin', 'Compresseur', 'Tube RX / capteur RX', 'Autre'];
   const pcFini = o => o.mode === 'Vente' && o.statut === 'Changée chez le client';   // pièce vendue : rien à renvoyer
   const pcRetard = o => !pcFini(o) && PC_DELAI[o.statut] !== undefined && o.depuis !== null && o.depuis > PC_DELAI[o.statut];
@@ -3536,7 +3536,7 @@ function reduirePhotoBrute(file) {
   // « Demander » : ouvre la fiche « Retours pièces » déjà remplie avec la référence
   function svCommander(i) {
     const x = SV.pieces.pieces[i], an = svAnalyse(SV.q); pcPre = { cabinet: '', panne: an.code ? 'Code ' + an.code : '', tacheOrigine: '' }; pcNouv = true; pcFiltre = ''; aller('pieces');
-    let n = 0; const t = setInterval(() => { const r = document.getElementById('pnRf'); if (r) { clearInterval(t); r.value = x[0]; document.getElementById('pnDs').value = x[1]; const f = PC_FRS.find(y => svA(' ' + svN(x[1]) + ' ', svN(y).split(' ')[0])); if (f) document.getElementById('pnFr').value = f; document.getElementById('pnCab').focus(); } else if (++n > 60) clearInterval(t); }, 150);
+    let n = 0; const t = setInterval(() => { const r = document.getElementById('pnRf'); if (r) { clearInterval(t); r.value = x[0]; document.getElementById('pnDs').value = x[1]; const f = PC_FRS.find(y => !/^(Support|Dental|Degré)/.test(y) && svA(' ' + svN(x[1]) + ' ', svN(y).split(' ')[0])); if (f) document.getElementById('pnFr').value = f; document.getElementById('pnCab').focus(); } else if (++n > 60) clearInterval(t); }, 150);
   }
   // Image de la page : petite image toute prête (base), sinon la page est lue dans le PDF
   async function svPage(b) {

@@ -785,7 +785,7 @@ async function svInfos(b) {
 function svCommander(i) {
   const x = SV.pieces.pieces[i], an = svAnalyse(SV.q); svRetenir(SV.q);
   if (!PF) { try { PF = JSON.parse(ls.get('dict_pf') || 'null'); } catch (e) {} } if (!PF) PF = nouveauPF();
-  PF.reference = x[7] || x[0]; PF.designation = x[1]; PF.type = ''; PF.fournisseur = P_FRS.find(y => svA(' ' + svN(x[1]) + ' ', svN(y).split(' ')[0])) || ''; if (an.code && !PF.panne) PF.panne = 'Code ' + an.code;
+  PF.reference = x[7] || x[0]; PF.designation = x[1]; PF.type = ''; PF.fournisseur = P_FRS.find(y => !/^(Support|Dental|Degré)/.test(y) && svA(' ' + svN(x[1]) + ' ', svN(y).split(' ')[0])) || ''; if (an.code && !PF.panne) PF.panne = 'Code ' + an.code;
   ls.set('dict_pf', JSON.stringify(PF)); MODE = 'piece'; ls.set('dict_mode', MODE); arreter(); ecranDictee(false);
   document.querySelector('#pVue [data-v="nouveau"]').click(); window.scrollTo(0, 0);
 }
@@ -1513,7 +1513,7 @@ function bonInstr(x, w) {
 }
 
 // ----- Retours de pièces détachées (garantie ou échange standard) -----
-const P_FRS = ['Airel Quetin', 'Belmont', 'Carestream', 'Dürr Dental', 'Cattani', 'Melag', 'NSK', 'Acteon', 'Bien-Air', 'EMS', 'Miglionico', 'XO Care', 'Owandy', 'Vatech', 'Euronda', 'Faro', 'Gamasonic', 'Meunier Carus', 'Autre'];
+const P_FRS = ['Acteon', 'Airel Quetin', 'Belmont', 'Bien-Air', 'Carestream', 'Cattani', 'Degré K', 'DentalArt', 'Dexis', 'Dürr Dental', 'EMS', 'Euronda', 'Faro', 'Ferlain', 'Gamasonic', 'Intercontidental', 'Melag', 'Meunier Carus', 'Miglionico', 'NSK', 'Oudin', 'Owandy', 'Support Design', 'Vatech', 'XO Care', 'Zenium', 'Autre'];
 const P_TYPES = ['Carte électronique', 'Alimentation', 'Moteur', 'Pompe', 'Électrovanne', 'Capteur / sonde', 'Résistance', 'Clavier / écran', 'Câble / cordon', 'Joint / filtre', 'Vérin', 'Compresseur', 'Tube RX / capteur RX', 'Autre'];
 const P_ETAPES = ['À commander', 'Commandée', 'Reçue', 'En casier', 'Changée chez le client', 'Ancienne pièce renvoyée', 'Clôturé – avoir reçu', 'Clôturé – refusé par le fournisseur'];
 const P_SUIV = { 'À commander': ['Commandée'], 'Commandée': ['Reçue'], 'Reçue': ['En casier', 'Changée chez le client'], 'En casier': ['Changée chez le client'], 'Changée chez le client': ['Ancienne pièce renvoyée'], 'Ancienne pièce renvoyée': ['Clôturé – avoir reçu', 'Clôturé – refusé par le fournisseur'] };
