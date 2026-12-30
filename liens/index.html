@@ -102,7 +102,7 @@
       prenom: m.length > 1 ? m[0] : '', nom: m.length > 1 ? m.slice(1).join(' ') : nom, portable: tel, email: mail, cabinet: '', ville: $('ville').value.trim() };
     let r = null; try { r = await (await fetch(EXEC, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(req) })).json(); } catch (x) {}
     if (!r || !r.ok) { b.disabled = false; b.textContent = 'Envoyer'; return e((r && r.message) || 'L\'envoi n\'a pas marché. Réessayez, ou appelez le 04 69 96 03 60.'); }
-    $('f').innerHTML = '<h2>C\'est envoyé</h2><p>Merci, votre demande est bien arrivée. Nous vous rappelons rapidement, du lundi au vendredi de 9h à 17h.</p>';
+    $('f').innerHTML = '<h2>C\'est envoyé</h2><p>Merci, votre demande est bien arrivée. Nous revenons vers vous rapidement.</p>';
   });
 </script>
 </body>
