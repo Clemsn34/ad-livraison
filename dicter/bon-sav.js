@@ -1,9 +1,9 @@
 // ----- Bon d'intervention fait chez le client, à partir du rendez-vous SAV d'Extrabat -----
 // Même formulaire que le devis SAV (devis-sav.js, DS.bon = ce qui est propre au bon), gardé à part sur le téléphone.
 // Le serveur (BonInter.gs) écrit le rapport dans le rendez-vous, crée le bon de livraison et range le PDF signé.
-const bsNouveau = () => Object.assign(dsNouveau(), { bon: { rdv: null, aucune: false, vues: '', devis: '', nom: '', envoyer: false, mot: '', defaut: '', photos: [], sig: '', sigR: 0, sigDe: '' } });
+const bsNouveau = () => Object.assign(dsNouveau(), { bon: { rdv: null, aucune: false, vues: '', devis: '', cmd: null, cmdNon: false, nom: '', envoyer: false, mot: '', defaut: '', photos: [], sig: '', sigR: 0, sigDe: '' } });
 const bsJour = d => d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
-let bsJ = '', bsRdvs = null, bsProposes = null, bsEssai = '';
+let bsJ = '', bsRdvs = null, bsProposes = null, bsCmds = null, bsEssai = '';
 const zoneBonSav = () => zoneDevisSav().replace('+ Nouveau devis', '+ Nouveau bon').replace('📋 Mes devis', '📋 Bons faits');
 function initBonSav() {
   if (!DS.bon) { try { DS = JSON.parse(ls.get('dict_bon') || 'null'); } catch (e) { DS = null; } if (!DS || !DS.demande || !DS.bon || !Array.isArray(DS.apps)) DS = bsNouveau(); dsVu = null; }
@@ -45,20 +45,32 @@ function bsPrendre(x, le) {
   const c = x.cabId && D && D.cabinets ? D.cabinets.find(y => y.id === x.cabId) : null; $('dsCab').value = c ? c.nom : x.client;
   if (x.cabId) dsChoisir(c ? c.nom : x.client, x.cabId); else dsChoisir(x.client);
 }
-// Devis validé par le client : ses pièces, son temps et son appareil se reprennent d'un geste
+// Commande de l'agence en cours, sinon devis validé : pièces, temps et déplacement se reprennent d'un geste
 async function bsDevis() {
-  const id = DS.cabId, z = $('bsD'); bsProposes = null; if (!z || !id || DS.bon.devis) { bsMontrerDevis(); return; }
-  try { const r = await dsApi('bi_devis', { cabId: id }); if (DS.bon && DS.cabId === id) { bsProposes = r.devis; bsMontrerDevis(); } } catch (e) {}
+  const id = DS.cabId, z = $('bsD'); bsProposes = bsCmds = null; if (!z || !id || DS.bon.devis || DS.bon.cmd) { bsMontrerDevis(); return; }
+  try { const r = await dsApi('bi_devis', { cabId: id }); if (DS.bon && DS.cabId === id) { bsProposes = r.devis; bsCmds = r.commandes || []; bsMontrerDevis(); } } catch (e) {}
 }
+const bsQuoi = l => l.map(p => (p.q > 1 ? p.q + ' × ' : '') + p.lib).join(', ');
 function bsMontrerDevis() {
-  const z = $('bsD'); if (!z || !DS.bon) return;
-  if (DS.bon.devis) { z.innerHTML = '<div class="ok">Pièces reprises du devis ' + esc(DS.bon.devis) + '. Corrigez ce qui a changé sur place.</div>'; return; }
-  z.innerHTML = (bsProposes || []).map((d, i) => '<button class="ret" data-d="' + i + '" style="display:block;width:100%;text-align:left;margin-top:6px"><b>Reprendre le devis ' + esc(d.n) + '</b><br><small style="font-weight:500;color:var(--muted)">' + esc('Validé le ' + d.le + ' · ' + (d.pieces.map(p => (p.q > 1 ? p.q + ' × ' : '') + p.lib).join(', ') || d.description)) + '</small></button>').join('');
+  const z = $('bsD'), n = DS.bon; if (!z || !n) return; const large = 'style="display:block;width:100%;text-align:left;margin-top:6px"', petit = t => '<br><small style="font-weight:500;color:var(--muted)">' + esc(t) + '</small>';
+  if (n.cmd) {
+    z.innerHTML = '<div class="ok" style="display:flex;gap:8px;align-items:flex-start"><span style="flex:1">Pièces reprises de la commande ' + esc(n.cmd.code) + '. Retirez ce qui n\'est pas posé, ajoutez le reste : Bruno saura quoi corriger.</span><button class="ret" id="bsCx" style="border-color:var(--navy);color:var(--navy)">Changer</button></div>';
+    $('bsCx').onclick = () => { if (!confirm('Ne plus utiliser cette commande ? Ses pièces seront retirées du bon.')) return; n.cmd = null; DS.pieces = []; DS.heures = 0; dsChange(); dsForm(); }; return;
+  }
+  if (n.devis) { z.innerHTML = '<div class="ok">Pièces reprises du devis ' + esc(n.devis) + '. Corrigez ce qui a changé sur place.</div>'; return; }
+  const cs = bsCmds || [];
+  z.innerHTML = (cs.length ? '<div style="font-weight:700;color:var(--navy);margin-top:10px">Commande en cours pour ce cabinet : est-ce cette intervention ?</div>' + cs.map((c, i) => '<button class="ret" data-c="' + i + '" ' + large + '><b>' + esc(c.titre || 'Commande ' + c.code) + '</b>' + petit(c.code + ' du ' + c.le + (c.bon ? ' · déjà utilisée pour le bon ' + c.bon : '')) + (c.pieces.length ? petit(bsQuoi(c.pieces)) : '') + '</button>').join('') + '<div class="chips" style="margin-top:6px"><button id="bsCn" class="' + (n.cmdNon ? 'on' : '') + '">' + (n.cmdNon ? '✓ ' : '') + 'Aucune de ces commandes</button></div>' : '') +
+    (bsProposes || []).map((d, i) => '<button class="ret" data-d="' + i + '" ' + large + '><b>Reprendre le devis ' + esc(d.n) + '</b>' + petit('Validé le ' + d.le + ' · ' + (bsQuoi(d.pieces) || d.description)) + '</button>').join('');
+  if ($('bsCn')) $('bsCn').onclick = () => { n.cmdNon = !n.cmdNon; $('err').textContent = ''; dsChange(); bsMontrerDevis(); };
+  z.querySelectorAll('[data-c]').forEach(b => b.onclick = () => {
+    const c = cs[+b.dataset.c]; if (DS.pieces.length && !confirm('Remplacer les pièces déjà saisies par celles de la commande ?')) return;
+    n.cmd = { id: c.id, code: c.code }; n.cmdNon = n.aucune = false; DS.pieces = c.pieces.map(p => ({ id: p.id, ref: p.ref, lib: p.lib, prix: p.prix, ttc: String(p.ttc), q: p.q, a: DS.pa || '' })); DS.heures = c.heures; if (c.zone) DS.zone = c.zone; $('err').textContent = ''; dsChange(); dsForm();
+  });
   z.querySelectorAll('[data-d]').forEach(b => b.onclick = () => {
     const d = bsProposes[+b.dataset.d]; if ((DS.pieces.length || DS.apps.length) && !confirm('Remplacer les appareils et les pièces déjà saisis par ceux du devis ?')) return;
     DS.apps = d.appareils.filter(a => dsSerieOk(a.serie)).map(a => Object.assign({ k: dsId() }, a)); DS.ed = null; DS.pa = DS.apps[0] ? DS.apps[0].k : '';
     const lu = d.appareils.map(a => { const x = DS.apps.find(y => y.serie === a.serie && y.marque === a.marque); return x ? x.k : ''; });
-    DS.pieces = d.pieces.map(p => ({ id: p.id, ref: p.ref, lib: p.lib, prix: p.prix, ttc: String(p.ttc), q: p.q, a: lu[p.app] || DS.pa })); DS.heures = d.heures; if (d.zone) DS.zone = d.zone; DS.bon.aucune = false; DS.bon.devis = d.n; dsChange(); dsForm();
+    DS.pieces = d.pieces.map(p => ({ id: p.id, ref: p.ref, lib: p.lib, prix: p.prix, ttc: String(p.ttc), q: p.q, a: lu[p.app] || DS.pa })); DS.heures = d.heures; if (d.zone) DS.zone = d.zone; n.aucune = false; n.devis = d.n; dsChange(); dsForm();
   });
 }
 // Docteur, salle ou couleur : repris dans le titre, et gardé avec l'appareil s'il n'avait pas encore de repère
@@ -92,7 +104,7 @@ function bsAucune() {
   z.innerHTML = DS.pieces.length ? '' : '<div class="chips"><button id="bsAu" class="' + (DS.bon.aucune ? 'on' : '') + '">' + (DS.bon.aucune ? '✓ ' : '') + 'Aucune pièce posée</button></div>';
   if ($('bsAu')) $('bsAu').onclick = () => { DS.bon.aucune = !DS.bon.aucune; $('err').textContent = ''; dsChange(); bsAucune(); };
 }
-const bsDonnees = () => Object.assign(dsDonnees(), { rdv: DS.bon.rdv ? DS.bon.rdv.id : '', aucunePiece: DS.bon.aucune, devis: DS.bon.devis, motBruno: (DS.bon.mot || '').trim(), defaut: (DS.bon.defaut || '').trim() });
+const bsDonnees = () => Object.assign(dsDonnees(), { rdv: DS.bon.rdv ? DS.bon.rdv.id : '', aucunePiece: DS.bon.aucune, devis: DS.bon.devis, commande: DS.bon.cmd ? DS.bon.cmd.id : '', sansCommande: !!DS.bon.cmdNon, motBruno: (DS.bon.mot || '').trim(), defaut: (DS.bon.defaut || '').trim() });
 async function bsApercu() {
   const b = $('dsVoir'), dire = m => dsErreur({ metier: true, message: m }); $('err').textContent = ''; $('ok').innerHTML = '';
   if (!DS.c || !DS.c.lie) { dire(DS.cabId ? 'Reliez d\'abord le cabinet à sa fiche Extrabat.' : 'Choisissez le rendez-vous ou le cabinet.'); return; }
@@ -104,7 +116,7 @@ async function bsApercu() {
   const seule = DS.pieces.find(p => dsIdx(p) < 0); if (seule) { dire('Indiquez pour quel appareil est la pièce « ' + seule.lib + ' ».'); return; }
   if (!(DS.bon.photos || []).length) { dire('Prenez une photo de l\'intervention terminée : elle est jointe au bon.'); const z = $('bsPh'); if (!$('bsPm')) z.insertAdjacentHTML('afterbegin', '<p class="err" id="bsPm" style="margin:0 0 8px">Il manque la photo du travail terminé.</p>'); z.scrollIntoView({ block: 'center' }); return; }
   b.disabled = true; b.textContent = 'Lecture dans Extrabat…'; const avant = JSON.stringify(bsDonnees());
-  try { const r = await dsApi('bi_apercu', bsDonnees()); if (DS.bon && JSON.stringify(bsDonnees()) === avant && $('dsVu')) { dsVu = r; bsMontrer(); } } catch (e) { dsErreur(e); }
+  try { const r = await dsApi('bi_apercu', bsDonnees()); if (DS.bon && JSON.stringify(bsDonnees()) === avant && $('dsVu')) { dsVu = r; bsMontrer(); } } catch (e) { dsErreur(e); if (e.r && e.r.commandes) { if (!bsCmds || !bsCmds.length) await bsDevis(); if ($('bsD')) $('bsD').scrollIntoView({ block: 'center' }); } }
   if ($('dsVoir')) { b.disabled = false; b.textContent = 'Vérifier et faire signer'; }
 }
 // Écran tendu au client : le formulaire (prix, mot pour Bruno) est masqué dessous
@@ -115,7 +127,7 @@ function bsMontrer() {
   const r = dsVu, n = DS.bon, pcs = DS.pieces.map(p => '<div class="pj-eq" style="font-size:15px"><b>' + p.q + ' ×</b> ' + esc(p.lib) + (p.ref ? ' <small class="dern">' + esc(p.ref) + '</small>' : '') + '</div>').join('');
   bsVoile(true); $('dsVu').innerHTML = '<button class="ret" id="bsX" style="align-self:flex-start;border-color:var(--navy);color:var(--navy)">‹ Modifier</button><div class="pj-salle"><h3>' + esc(r.cabinet) + '</h3><div style="font-weight:700;margin-bottom:6px">' + esc(r.titre) + '</div><div style="font-size:15px;white-space:pre-line">' + esc(DS.desc.trim()) + '</div><div class="dern" style="margin-top:8px"><b>Pièces posées</b></div>' + (pcs || '<div class="pj-eq" style="font-size:15px">Aucune</div>') +
     '<div class="pj-eq" style="font-size:15px">Temps passé : <b>' + (DS.heures ? String(DS.heures).replace('.', ',') + ' h' : 'non compté') + '</b> · Déplacement : <b>' + (DS.zone ? esc(DS_ZN[DS.zone] || DS.zone) : 'non compté') + '</b></div><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">' + n.photos.map(p => '<img src="' + p.d + '" alt="Photo de l\'intervention" style="height:120px;border-radius:10px">').join('') + '</div></div>' +
-    '<details class="pj-salle"><summary style="font-weight:700;color:var(--navy);cursor:pointer">Prix, pour vous seulement</summary>' + r.lignes.map(l => '<div class="pj-eq" style="display:flex;gap:8px;font-size:14.5px"><span style="flex:1">' + (l.q > 1 ? l.q + ' × ' : '') + esc(l.lib) + '</span><b style="white-space:nowrap">' + (l.offert ? 'OFFERT' : dsEur(l.ttc)) + '</b></div>').join('') + '<div class="cf-tot" style="margin-top:8px"><b>' + dsEur(r.ttc) + ' TTC</b></div></details>' +
+    '<details class="pj-salle"><summary style="font-weight:700;color:var(--navy);cursor:pointer">' + (r.commande ? 'Commande, pour vous seulement' : 'Prix, pour vous seulement') + '</summary>' + (r.commande ? '<div style="font-size:14.5px">Les prix restent ceux de la commande ' + esc(r.commande) + '. ' + (r.ecarts.length ? 'Bruno la corrigera ainsi :<br>' + r.ecarts.map(x => '• ' + esc(x)).join('<br>') : 'Tout est posé comme prévu.') + '</div>' : r.lignes.map(l => '<div class="pj-eq" style="display:flex;gap:8px;font-size:14.5px"><span style="flex:1">' + (l.q > 1 ? l.q + ' × ' : '') + esc(l.lib) + '</span><b style="white-space:nowrap">' + (l.offert ? 'OFFERT' : dsEur(l.ttc)) + '</b></div>').join('') + '<div class="cf-tot" style="margin-top:8px"><b>' + dsEur(r.ttc) + ' TTC</b></div>') + '</details>' +
     '<label>Nom de la personne qui signe</label><input id="bsN" value="' + esc(n.nom) + '" autocomplete="off" autocapitalize="words" placeholder="Ex. : Dr Marty"><label>Signature</label><canvas id="bsS" style="width:100%;height:190px;background:#fff;border:1.5px solid var(--line);border-radius:12px;touch-action:none"></canvas><div class="dern" id="bsSm"></div><button class="ret" id="bsE" style="align-self:flex-end;border-color:var(--line);color:var(--muted)">Effacer la signature</button>' +
     '<label class="pj-sw"><input type="checkbox" id="bsM"' + (n.envoyer ? ' checked' : '') + '> Envoyer le bon signé par e-mail</label><input id="bsMa" type="email" inputmode="email" autocapitalize="none" value="' + esc(DS.email) + '" placeholder="E-mail du praticien"' + (n.envoyer ? '' : ' hidden') + '>' +
     '<button class="btn" id="bsGo">Enregistrer dans Extrabat</button>';
@@ -150,13 +162,13 @@ async function bsCreer() {
   } catch (e) { dsErreur(e); if (e.r && e.r.prixChange) { dsVu = null; $('dsVu').innerHTML = ''; bsVoile(false); } else if ($('bsGo')) { b.disabled = false; b.textContent = 'Enregistrer dans Extrabat'; } }   // la signature reste à l'écran
 }
 function bsFait(r) {
-  $('ok').innerHTML = '<div class="ok">✓ Bon ' + esc(r.n) + ' de ' + esc(r.cabinet) + ' enregistré et signé' + (r.rdv ? '<br>✓ Rapport et lien du bon signé dans le rendez-vous SAV' : '') + (r.bl ? '<br>' + (r.manque.some(x => /bon de livraison/.test(x)) ? '' : '✓ Bon de livraison dans Extrabat (' + dsEur(r.ttc) + ' TTC)') : '<br>Rien à facturer, pas de bon de livraison') + (r.tache ? '<br>✓ Tâche créée pour ' + esc(r.tache) + (bsEssai && r.tache !== 'Bruno' ? ' (essai : pas chez Bruno)' : '') : '') + (r.email ? '<br>✓ Envoyé à ' + esc(r.email) : '') + '</div>' +
+  $('ok').innerHTML = '<div class="ok">✓ Bon ' + esc(r.n) + ' de ' + esc(r.cabinet) + ' enregistré et signé' + (r.rdv ? '<br>✓ Rapport et lien du bon signé dans le rendez-vous SAV' : '') + (r.commande ? '<br>✓ Commande ' + esc(r.commande) + ' à transformer en bon par Bruno' : r.bl ? '<br>' + (r.manque.some(x => /bon de livraison/.test(x)) ? '' : '✓ Bon de livraison dans Extrabat (' + dsEur(r.ttc) + ' TTC)') : '<br>Rien à facturer, pas de bon de livraison') + (r.tache ? '<br>✓ Tâche créée pour ' + esc(r.tache) + (bsEssai && r.tache !== 'Bruno' ? ' (essai : pas chez Bruno)' : '') : '') + (r.email ? '<br>✓ Envoyé à ' + esc(r.email) : '') + '</div>' +
     (r.manque.length ? '<p class="err">À noter : ' + esc(r.manque.join(', ')) + '.' + (r.reprise ? ' Le bon est gardé, touchez « Terminer » dans « Bons faits ».' : '') + '</p>' : '');
   $('ok').scrollIntoView({ block: 'center' });
 }
 async function bsListe() {
   $('dsZ').innerHTML = '<div class="etat">Chargement…</div>'; let r; try { r = await dsApi('bi_liste'); } catch (e) { $('dsZ').innerHTML = ''; dsErreur(e); return; }
   if (!document.querySelector('#dsOng [data-v="l"].on') || MODE !== 'bon') return;
-  $('dsZ').innerHTML = r.bons.map(d => '<div class="pj-salle"><div style="display:flex;gap:8px"><b style="flex:1;color:var(--navy)">' + esc(d.cabinet) + '</b><b style="white-space:nowrap">' + (d.bl === 'aucun' ? 'sans facturation' : dsEur(d.ttc)) + '</b></div><div class="dern">' + esc(d.n + ' · ' + d.le + ' · ' + d.par) + '<br><b>' + esc(d.titre) + '</b><br>' + esc(d.rapport) + '</div><div style="font-size:14px;margin-top:4px;color:' + (d.manque.length ? 'var(--ko)' : 'var(--ok)') + '">' + (d.manque.length ? '⚠ ' + esc(d.manque.join(', ')) : '✓ Tout est dans Extrabat') + '</div>' + (d.reprise ? '<button class="ret" data-f="' + esc(d.demande) + '" style="margin-top:6px">Terminer</button>' : '') + '</div>').join('') || '<div class="etat">Aucun bon pour l\'instant.</div>';
+  $('dsZ').innerHTML = r.bons.map(d => '<div class="pj-salle"><div style="display:flex;gap:8px"><b style="flex:1;color:var(--navy)">' + esc(d.cabinet) + '</b><b style="white-space:nowrap">' + (/^commande /.test(d.bl) ? esc(d.bl) : d.bl === 'aucun' ? 'sans facturation' : dsEur(d.ttc)) + '</b></div><div class="dern">' + esc(d.n + ' · ' + d.le + ' · ' + d.par) + '<br><b>' + esc(d.titre) + '</b><br>' + esc(d.rapport) + '</div><div style="font-size:14px;margin-top:4px;color:' + (d.manque.length ? 'var(--ko)' : 'var(--ok)') + '">' + (d.manque.length ? '⚠ ' + esc(d.manque.join(', ')) : '✓ Tout est dans Extrabat') + '</div>' + (d.reprise ? '<button class="ret" data-f="' + esc(d.demande) + '" style="margin-top:6px">Terminer</button>' : '') + '</div>').join('') || '<div class="etat">Aucun bon pour l\'instant.</div>';
   $('dsZ').querySelectorAll('[data-f]').forEach(b => b.onclick = async () => { b.disabled = true; b.textContent = 'En cours…'; $('err').textContent = ''; try { const x = await dsApi('bi_creer', { demande: b.dataset.f, reprise: true }); bsFait(x); bsListe(); } catch (e) { b.disabled = false; b.textContent = 'Terminer'; dsErreur(e); } });
 }
