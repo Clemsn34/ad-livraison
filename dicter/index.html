@@ -1294,7 +1294,7 @@ function estimationTTC() {
   let brut = 0, net = 0, sans = 0, opt = 0;
   PJ.salles.forEach(S => Object.entries(S.items).forEach(([eq, i]) => { if (!i.on) return; const c = calcLigne(S.piece, eq, i); opt += c.hors; if (c.sans) sans++; if (i.enOption) { opt += c.net; return; } brut += c.brut; net += c.net; }));
   brut = cts(brut); net = cts(net);
-  const v = remNombre(PJ.remise), remG = !v ? 0 : (PJ.remise || {}).t !== '€' ? cts(net * Math.min(v, 100) / 100) : Math.min(v, net);
+  const v = remNombre(PJ.remise), remG = !v ? 0 : (PJ.remise || {}).t !== '€' ? Math.round(net * Math.min(v, 100)) / 100 : Math.min(v, net);
   return { ttc: cts(net - remG), brut, remA: cts(brut - net), remG, sans, opt: cts(opt) };
 }
 function remTexte(piece, eq, i) { const c = calcLigne(piece, eq, i); if (!remNombre(i.remise)) return ''; return !c.brut ? 'Pas de prix au catalogue : remise sans effet.' : '<s>' + eur(c.brut) + '</s> <b>' + eur(c.net) + ' TTC</b>' + ((i.options || []).some(o => i.enOption || !(i.optHors || []).includes(o)) ? ' options comprises' : ''); }

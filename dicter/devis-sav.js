@@ -352,7 +352,7 @@ async function dsPhDoc(id, page) {
 const remNombre = x => { const v = Number(String((x || {}).v || '').replace(/\s/g, '').replace(',', '.')); return v > 0 ? v : 0; }, cts = v => Math.round(v * 100) / 100;
 const remChamp = (attr, lib, x, suite) => '<div class="pj-rem"><span>' + lib + '</span><input ' + attr + ' inputmode="decimal" placeholder="0" aria-label="' + lib + '" value="' + esc((x || {}).v || '') + '"><button data-t="%" class="' + ((x || {}).t !== '€' ? 'on' : '') + '">%</button><button data-t="€" class="' + ((x || {}).t === '€' ? 'on' : '') + '">€</button></div>' + suite;
 const dsGerant = () => { try { return !DS.bon && !!D.voitTout; } catch (e) { return false; } };
-const dsRemis = (t, x) => { const v = remNombre(x); return !v ? t : (x || {}).t !== '€' ? cts(t * (1 - Math.min(v, 100) / 100)) : cts(t - Math.min(v, t)); };
+const dsRemis = (t, x) => { const v = remNombre(x); return !v ? t : (x || {}).t !== '€' ? cts(t - Math.round(t * Math.min(v, 100)) / 100) : cts(t - Math.min(v, t)); };
 const dsRemEnvoi = x => dsGerant() && remNombre(x) ? { v: remNombre(x), t: x.t || '%' } : null;
 function dsRemBrancher(z, objet) {
   z.querySelectorAll('.pj-rem').forEach(b => { const i = b.querySelector('input'), o = objet(i), pose = t => { o.remise = { v: i.value, t }; dsChange(); dsMaj(); };
