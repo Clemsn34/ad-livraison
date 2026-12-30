@@ -82,7 +82,7 @@ let DS = null, dsArt = null, dsVu = null;
 try { DS = JSON.parse(ls.get('dict_ds') || 'null'); } catch (e) {}
 if (!DS || !DS.demande) DS = dsNouveau();
 if (!DS.cmd) DS.cmd = dsCmdVide();
-if (DS.app === undefined || DS.app && DS.app.fini && !dsSerieOk(DS.app.serie)) DS.app = null;
+if (DS.app === undefined || DS.app && DS.app.fini && !dsSerieOk(DS.app.serie) && !DS.app.photo) DS.app = null;
 const dsSauver = () => ls.set('dict_ds', JSON.stringify(DS));
 // Toute modification annule l'aperçu : on n'envoie que ce qui a été vu
 const dsChange = () => { dsVu = null; const z = $('dsVu'); if (z) z.innerHTML = ''; dsSauver(); };
@@ -151,7 +151,7 @@ function dsAppareil() {
   const z = $('dsApp'); if (!z) return; const a = DS.app, connus = DS.c && DS.c.appareils || [], btn = 'style="border-color:var(--navy);color:var(--navy)"';
   const pose = x => { DS.app = x; dsChange(); dsAppareil(); };
   if (a && a.fini) {
-    z.innerHTML = '<div class="pj-salle" style="display:flex;gap:8px;align-items:center"><span style="flex:1"><b style="color:var(--navy)">' + esc(a.marque + ' ' + a.modele) + '</b><br><small class="dern">N° de série <b>' + esc(a.serie) + '</b>' + (a.salle ? ' · ' + esc(a.salle) : '') + '</small>' + (a.garantie ? '<br><small style="color:var(--ok);font-weight:700">🛡 Sous garantie jusqu\'au ' + esc(a.garantie) + '</small>' : '') + '</span><button class="ret" id="dsAm" ' + btn + '>Modifier</button></div>';
+    z.innerHTML = '<div class="pj-salle" style="display:flex;gap:8px;align-items:center"><span style="flex:1"><b style="color:var(--navy)">' + esc(a.marque + ' ' + a.modele) + '</b><br><small class="dern">' + (a.serie ? 'N° de série <b>' + esc(a.serie) + '</b>' : '📷 Plaque illisible, photo jointe') + (a.salle ? ' · ' + esc(a.salle) : '') + '</small>' + (a.garantie ? '<br><small style="color:var(--ok);font-weight:700">🛡 Sous garantie jusqu\'au ' + esc(a.garantie) + '</small>' : '') + '</span><button class="ret" id="dsAm" ' + btn + '>Modifier</button></div>';
     $('dsAm').onclick = () => pose(Object.assign({}, a, { fini: false, garantie: '' })); return;
   }
   let h = '';
@@ -179,12 +179,20 @@ function dsAppareil() {
     $('dsAo').onclick = () => { const v = $('dsAl').value.trim(), t = $('dsAt').value; if (!v || !t) { $('dsAl').focus(); $('err').textContent = 'Appareil : indiquez le modèle et le type.'; return; } $('err').textContent = ''; pose(Object.assign({}, a, { modele: v, categorie: DS_CAT[t] })); };
     return;
   }
-  z.innerHTML = h + '<label>N° de série : obligatoire (étiquette de l\'appareil)</label><input id="dsAs" value="' + esc(a.serie) + '" autocapitalize="characters" autocomplete="off" placeholder="SN, S/N, N° série…"><label>Salle ou repère (facultatif)</label><input id="dsAr" value="' + esc(a.salle) + '" placeholder="Ex. : salle 2"><button class="btn" id="dsAo" style="margin-top:10px;font-size:16px;padding:10px">Valider l\'appareil</button></div>';
-  const fin = serie => pose(Object.assign({}, a, { serie, salle: $('dsAr').value.trim(), fini: true }));
+  z.innerHTML = h + '<label>N° de série : obligatoire (étiquette de l\'appareil)</label><input id="dsAs" value="' + esc(a.serie) + '" autocapitalize="characters" autocomplete="off" placeholder="SN, S/N, N° série…"><label>Salle ou repère (facultatif)</label><input id="dsAr" value="' + esc(a.salle) + '" placeholder="Ex. : salle 2"><button class="btn" id="dsAo" style="margin-top:10px;font-size:16px;padding:10px">Valider l\'appareil</button><button class="ret" id="dsAp" style="margin-top:8px;border-color:var(--navy);color:var(--navy)">📷 Plaque illisible ou absente : photo</button><input type="file" id="dsAf" accept="image/*" capture="environment" hidden></div>';
+  const fin = (serie, photo) => pose(Object.assign({}, a, { serie, photo: photo || '', salle: $('dsAr').value.trim(), fini: true }));
   $('dsAb').onclick = () => pose(Object.assign({}, a, { modele: '', n: '' }));
-  $('dsAo').onclick = () => { const v = $('dsAs').value.trim().toUpperCase(); if (!dsSerieOk(v)) { $('dsAs').focus(); $('err').textContent = 'Numéro de série obligatoire : recopiez celui de l\'étiquette.'; return; } $('err').textContent = ''; fin(v); };
+  $('dsAp').onclick = () => $('dsAf').click();
+  $('dsAf').onchange = async () => {
+    const f = $('dsAf').files[0]; if (!f) return; $('err').textContent = '';
+    try {
+      const u = URL.createObjectURL(f), im = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = u; }), k = Math.min(1, 1400 / Math.max(im.width, im.height)), c = document.createElement('canvas');
+      c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u); fin('', c.toDataURL('image/jpeg', .75));
+    } catch (e) { $('err').textContent = 'Photo illisible par le téléphone : reprenez-la.'; }
+  };
+  $('dsAo').onclick = () => { const v = $('dsAs').value.trim().toUpperCase(); if (!dsSerieOk(v)) { $('dsAs').focus(); $('err').textContent = 'Numéro de série obligatoire. Plaque illisible ? Prenez une photo.'; return; } $('err').textContent = ''; fin(v); };
 }
-const dsAppEnvoi = () => DS.app && DS.app.fini ? { n: DS.app.n || '', marque: DS.app.marque, modele: DS.app.modele, serie: DS.app.serie, salle: DS.app.salle, categorie: DS.app.categorie } : null;
+const dsAppEnvoi = () => DS.app && DS.app.fini ? { n: DS.app.n || '', marque: DS.app.marque, modele: DS.app.modele, serie: DS.app.serie, photo: DS.app.photo ? '1' : '', salle: DS.app.salle, categorie: DS.app.categorie } : null;
 // Pièces : liste des articles Extrabat gardée sur l'appareil (même base que la recherche SAV)
 async function dsArticles() {
   if (dsArt) return;
@@ -236,7 +244,7 @@ const dsCmdForm = (c, connu) => '<div class="dern">Appareil : <b>' + esc(connu) 
   '<label class="pj-sw" style="margin-top:8px"><input type="checkbox" data-c="urgent"' + (c.urgent ? ' checked' : '') + '> 🚨 Cabinet à l\'arrêt</label><label class="pj-sw" style="margin-top:8px"><input type="checkbox" data-c="accord"' + (c.accord ? ' checked' : '') + '> Le praticien est d\'accord pour commander</label>';
 const dsCmdLier = (z, c, f) => z.querySelectorAll('[data-c]').forEach(i => i.oninput = () => { c[i.dataset.c] = i.type === 'checkbox' ? i.checked : i.value; if (f) f(); });
 const dsCmdManque = c => c.panne.trim().length < 3 ? 'Commande : décrivez la panne.' : !c.accord ? 'Commande : cochez l\'accord du praticien.' : '';
-const dsAppNom = () => DS.app && DS.app.fini ? DS.app.marque + ' ' + DS.app.modele + (DS.app.serie ? ' · n° ' + DS.app.serie : '') : '';
+const dsAppNom = () => DS.app && DS.app.fini ? DS.app.marque + ' ' + DS.app.modele + (DS.app.serie ? ' · n° ' + DS.app.serie : ' · plaque illisible, photo') : '';
 async function dsApercu() {
   const b = $('dsVoir'); $('err').textContent = ''; $('ok').innerHTML = '';
   if (!DS.c || !DS.c.lie) { dsErreur({ metier: true, message: DS.cabId ? 'Reliez d\'abord le cabinet à sa fiche Extrabat.' : 'Choisissez le cabinet.' }); return; }
@@ -255,7 +263,7 @@ function dsMontrer() {
   $('dsPdf').onclick = () => { const u = URL.createObjectURL(new Blob([Uint8Array.from(atob(r.pdf), c => c.charCodeAt(0))], { type: 'application/pdf' })), a = document.createElement('a'); a.href = u; a.target = '_blank'; a.download = 'Aperçu devis.pdf'; a.click(); setTimeout(() => URL.revokeObjectURL(u), 60000); };
   $('dsMail').oninput = () => { DS.email = $('dsMail').value.trim(); dsSauver(); };
   if ($('dsCmdOn')) {
-    const voir = () => { $('dsCmd').innerHTML = DS.cmd.on ? dsCmdForm(DS.cmd, dsAppNom()) + '<div class="dern" style="margin-top:6px">Séverine reçoit la demande tout de suite et passe la commande au fournisseur.</div>' : ''; dsCmdLier($('dsCmd'), DS.cmd, dsSauver); };
+    const voir = () => { $('dsCmd').innerHTML = DS.cmd.on ? dsCmdForm(DS.cmd, dsAppNom()) + '<div class="dern" style="margin-top:6px">Bruno reçoit la demande tout de suite et passe la commande au fournisseur.</div>' : ''; dsCmdLier($('dsCmd'), DS.cmd, dsSauver); };
     $('dsCmdOn').onchange = e => { DS.cmd.on = e.target.checked; dsSauver(); voir(); }; voir();
   }
   $('dsGo').onclick = () => dsCreer(true); $('dsSans').onclick = () => dsCreer(false);
@@ -267,7 +275,7 @@ async function dsCreer(envoyer) {
   const cmd = DS.cmd.on && DS.pieces.length ? DS.cmd : null; if (cmd && dsCmdManque(cmd)) { dsErreur({ metier: true, message: dsCmdManque(cmd) }); return; }
   const bs = [$('dsGo'), $('dsSans')]; bs.forEach(b => b.disabled = true); $(envoyer ? 'dsGo' : 'dsSans').textContent = 'Création dans Extrabat…';
   try {
-    const r = await dsApi('tdv_creer', Object.assign(dsDonnees(), { demande: DS.demande, email: DS.email, envoyer, totalVu: dsVu.ttc, commande: cmd || undefined }));
+    const r = await dsApi('tdv_creer', Object.assign(dsDonnees(), { appareil: Object.assign(dsAppEnvoi(), { photo: DS.app.photo || '' }), demande: DS.demande, email: DS.email, envoyer, totalVu: dsVu.ttc, commande: cmd || undefined }));
     DS = dsNouveau(); dsVu = null; dsSauver(); dsForm(); if (navigator.vibrate) navigator.vibrate(60);
     $('ok').innerHTML = '<div class="ok">✓ Devis ' + esc(r.n) + ' de ' + esc(r.cabinet) + ' (' + dsEur(r.ttc) + ' TTC) créé dans Extrabat' + (r.envoye ? ' et envoyé à ' + esc(r.email) : '') + (r.commandes && r.commandes.length ? '<br>📦 Commande demandée au bureau : ' + esc(r.commandes.join(', ')) : '') + '</div>' + (r.alerteCommande ? '<p class="err">' + esc(r.alerteCommande) + ' Refaites la demande depuis « Mes devis ».</p>' : '') + (r.alerte ? '<p class="err">' + esc(r.alerte) + ' Renvoyez-le depuis « Mes devis ».</p>' : '');
     $('ok').scrollIntoView({ block: 'center' });
