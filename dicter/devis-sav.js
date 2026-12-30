@@ -7,33 +7,33 @@ const dsPrix = v => Number(String(v == null ? '' : v).replace(/\s/g, '').replace
 const dsNouveau = () => ({ cab: '', cabId: '', c: null, desc: '', pieces: [], heures: 1, zone: '', vip: false, email: '', demande: dsId(), apps: [], ed: null, pa: '' });
 const dsId = () => (window.crypto && crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 14));
 // Appareil : marque, puis modèle rangé par type (catégories de « Parc installé »). Modèles tirés du catalogue Extrabat MATÉRIEL.
-const DS_CAT = { F: 'Fauteuil / unit', E: 'Éclairage / scialytique', R: 'Radio intra-orale / capteur', P: 'Panoramique / cône beam', C: 'Scanner intra-oral / CFAO', S: 'Stérilisation (autoclave, thermodésinfecteur)', A: 'Compresseur / aspiration', K: 'Compresseur / aspiration', I: 'Instruments rotatifs (turbine, contre-angle, moteur)', M: 'Autre', O: 'Autre' };
+const DS_CAT = { F: 'Fauteuil / unit', E: 'Éclairage / scialytique', R: 'Radio intra-orale / capteur', P: 'Panoramique / cône beam', C: 'Scanner intra-oral / CFAO', S: 'Stérilisation (autoclave, thermodésinfecteur)', A: 'Compresseur / aspiration', K: 'Compresseur / aspiration', I: 'Instruments rotatifs (turbine, contre-angle, moteur)', M: 'Mobilier', T: 'Mobilier', O: 'Autre' };
 // Types montrés au technicien, de A à Z, « Autre » à la fin
-const DS_TYPES = { A: 'Aspiration', S: 'Autoclave / stérilisation', K: 'Compresseur', E: 'Éclairage', F: 'Fauteuil / unit', I: 'Instruments / moteurs / détartreurs', M: 'Mobilier', P: 'Panoramique / cône beam', R: 'Radio intra-orale / capteur', C: 'Scanner intra-oral / CFAO', O: 'Autre' }, DS_ORDRE = ['A', 'S', 'K', 'E', 'F', 'I', 'M', 'P', 'R', 'C', 'O'];
+const DS_TYPES = { A: 'Aspiration', S: 'Autoclave / stérilisation', K: 'Compresseur', E: 'Éclairage', F: 'Fauteuil / unit', I: 'Instruments / moteurs / détartreurs', M: 'Mobilier', P: 'Panoramique / cône beam', R: 'Radio intra-orale / capteur', C: 'Scanner intra-oral / CFAO', T: 'Selle / Tabouret', O: 'Autre' }, DS_ORDRE = ['A', 'S', 'K', 'E', 'F', 'I', 'M', 'P', 'R', 'C', 'T', 'O'];
 const DS_MOD = {
-  'Airel Quetin': { F: 'K2|K2 ONE|K2 EVO|K2 EVO.2|K2 NEO|K2 NEO.2|PE9|PE9 ONE|PE9 EVO.2|PE9 NEO.2|PE9 ORTHO|PE8|PE8+|PE8 ONE|PE8 TWIN|PE7|PE5|Pacific|Pacific 3 NEO|Cart DRIVE|Cart EVO|Cart NEO 2' },
-  'Belmont': { F: 'Clesta II|Clesta Eurus|Eurus S1|Eurus S4|Eurus S6|Eurus S8|S8 Swing|Cleo 2|Clair|Progres|Contour|Cart Eurus', E: 'Scialytique Eurus|AL902|AL920|ALD212W' },
+  'Airel Quetin': { F: 'K2|K2 ONE|K2 EVO|K2 EVO.2|K2 NEO|K2 NEO.2|PE9|PE9 ONE|PE9 EVO.2|PE9 NEO.2|PE9 ORTHO|PE8|PE8+|PE8 ONE|PE8 TWIN|PE7|PE5|Pacific|Pacific 3 NEO|Cart DRIVE|Cart EVO|Cart NEO 2', T: 'Selle Harley|Siège Syncro|Siège Assist' },
+  'Belmont': { F: 'Clesta II|Clesta Eurus|Eurus S1|Eurus S4|Eurus S6|Eurus S8|S8 Swing|Cleo 2|Clair|Progres|Contour|Cart Eurus', E: 'Scialytique Eurus|AL902|AL920|ALD212W', T: 'Tabouret Belstool' },
   'Carestream': { P: 'CS 8100|CS 8100SC|CS 8100 3D|CS 8100SC 3D|CS 8200 3D|CS 8200 3D Access|CS 8200 3D Neo|CS 8200SC 3D|CS 9000 3D|K8000', R: 'CS 2100|CS 2200|CS 2200 Irix|RVG 5200|RVG 6200|CS 7200|CS 7600|CS 1200|CS 1300|CS 1500' },
   'Cattani': { K: 'AC100|AC200|AC200Q|AC310', A: 'Turbo Smart Cube|Turbo Smart 2 postes|Micro Smart Cube|Turbo Jet 1|Turbo Jet 2|Tecno Jet|Uni Jet 75|Aspi Jet 6|Aspi Jet 7|Aspi Jet 8|Aspi Jet 9' },
   'Dürr Dental': { K: 'Tornado T1|Compresseur T2|Compresseur Duo|Compresseur Duo Tandem|Compresseur Trio|Compresseur Quattro Tandem|Power Tower', A: 'Tyscor VS 2|VS 300 S|VS 600|VS 900 S|VS 1200 S|VSA 300 S|VSA 600 S|VSA 900 S|VSA 1200 S|V 300 S|V 600|V 900 S|V 1200 S|VC 65|Power Tower|Récupérateur CA 1|Récupérateur CA 2|Récupérateur CA 4|CAS 1', R: 'VistaIntra|VistaScan Mini Easy|VistaScan Mini Plus|VistaScan Mini View' },
   'Melag': { S: 'Vacuclave 118|Vacuclave 123|Vacuclave 323|Vacuklav 23 B+|Vacuklav 24 B+|Vacuklav 30 B+|Vacuklav 31 B+|Vacuklav 40 B+|Vacuklav 41 B+|Vacuklav 44 B+|Cliniclave 45|MELAtherm 10|MELAseal 100+|MELAseal 200|MELAseal 300|MELAseal Pro|MELAdem 40|MELAdem 47' },
   'NSK': { S: 'iClave 18|iClave 24|iClave+ 18|iClave+ 24|iCare|iCare+|Seal|Demin30', I: 'Surgic Pro|Surgic Pro 2|VarioSurg|Varios 170|Varios 970|Varios Combi Pro|Endo-Mate TC2|NLX Nano' },
-  'Acteon': { P: 'X-Mind Prime 3D|X-Mind Trium|X-Mind Optima 3D', R: 'X-Mind Unity|X-Mind DC|Sopix 1|Sopix 2|PSPIX 2|C20', I: 'Newtron P5|Newtron Booster|Suprasson P5|Piezotome|Servotome|Mini LED' },
+  'Acteon': { P: 'X-Mind Prime 3D|X-Mind Trium|X-Mind Optima 3D', R: 'X-Mind Unity|X-Mind DC|Sopix 1|Sopix 2|PSPIX 2', I: 'Newtron P5|Newtron Booster|Suprasson P5|Piezotome|Servotome|Mini LED' },
   'Faro': { S: 'Nisea 18|Nisea 23', E: 'Alya|Alya Plus|Maia|Eva|Siderea|Poly' },
-  'Miglionico': { F: 'Nice One|Nice Glass|NG|NG Flex|NT|NT Flex|N1L|G60|P19T' },
+  'Miglionico': { F: 'Nice One|Nice Glass|NG|NG Flex|NT|NT Flex|N1L|G60|P19T', T: 'Selle Wild|Tabouret Planet' },
   'XO Care': { F: 'XO Flex|XO Flow' },
   'Owandy': { P: 'I-Max|I-Max 3D', R: 'Kristal-X|Capteur Visteo|Capteur One|Capteur Opteo|RX Portable' },
   'Vatech': { P: 'PaX-i Plus|PaX-i SC|PaX-i3D Smart|PaX-i3D Smart 2|PaX-i3D Green 2|PaX-i3D Green X', R: 'EzRay Air W|EzRay Air P|EzRay Premium|EzSensor Classic|EzSensor HD|EzSensor Wave|VSP', C: 'EzScan' },
   'Dexis': { C: 'CS 3800|CS 3800W|Imprevo' },
   'Gamasonic': { S: 'Sonomatic SNC17E|Sonomatic SNC17ED|SNC17 Slide|Sonocleaner|Cyclonic 13 L|Cyclonic 17 L' },
   'Euronda': { S: 'E9|E10|Euroseal|Euroseal Infinity|Aquafilter' },
-  'Meunier Carus': { F: 'Paso|Bali|Ibiza|DSA 2000L|DSA 2500|Table ergologique', E: 'Elio SC' },
+  'Meunier Carus': { F: 'Paso|Bali|Ibiza|DSA 2000L|DSA 2500|Table ergologique', E: 'Elio SC', T: 'Selle Poney|Selle MINI Poney|Siège Amazone|Siège Camargue|Siège ergonomique MC' },
   'EMS': { I: 'Airflow Prophylaxis Master|Airflow Handy|Piezon Master 700' },
   'Bien-Air': { I: 'MX2|MCX' },
   'Degré K': { E: 'LOLé 2|Albédo N8|Candela' }, 'Oudin': { E: "R'Media|R'Libre|Risorius|Olism|O'méDia" }, 'Zenium': { E: 'Chrom-NT|Prism|Ora' },
   'MGF': { K: 'Prime 1|Prime 2|Prime 3|Prime M 24/7|Prime S|Tandem Prime 100/30|Tandem Prime 100/50|CS 50/15|Sky 50/15|Genesi' },
   'Tecnodent': { F: 'Sting|Sting 115|Linda|Linda II|Linda 3|Linda Evo|Linda Next|ECO 19|T1000|Pluto|Venus' },
-  'Intercontidental': { M: 'Meuble de cabinet|Meuble de stérilisation' }, 'Dental Art': { M: 'Meuble de cabinet|Meuble de stérilisation' }, 'Support Design': { M: '' }, 'Ferlain': { M: '', O: '' },
+  'Intercontidental': { M: 'Meuble de cabinet|Meuble de stérilisation' }, 'Dental Art': { M: 'Meuble de cabinet|Meuble de stérilisation' }, 'Support Design': { T: 'Selle Perfect Classic|Selle Perfect Advanced|Selle Perfect Lite|Selle Perfect Lite Advanced|Selle Perfect Lite Hybrid|Selle Classic Mini|Siège Support|Tabouret Prisma' }, 'Ferlain': { M: '', O: '' },
   // ----- autres marques rencontrées en dépannage -----
   '3Shape': { C: 'Trios|Trios 3|Trios 4|Trios 5' },
   'A-dec': { F: '200|300|400|500|Performer' },
@@ -67,13 +67,13 @@ const DS_MOD = {
   'Neos': { I: 'Micromoteur Premium' }, 'Newstar': { S: '' }, 'OMS': { F: 'Duke|Universal|Virtuosus' },
   "Oxy'Pharm": { S: 'Nocospray 2|Alpha Clean 18|Alpha Clean 27' }, 'Pelton & Crane': { F: 'Spirit 1500|Spirit 1800|Spirit 3000', E: 'Helios|LF II|LF III' },
   'Planmeca': { F: 'Compact i|Compact i5|Compact i Touch|Compact S|Sovereign|Sovereign Classic', P: 'ProMax|ProMax 3D|ProOne', R: 'ProX|Intra|ProSensor', C: 'PlanScan|Emerald' },
-  'Renfert': { O: 'Dustex|Silent Compact|Basic Eco' }, 'Reverberi': { S: 'Pratika|Pratika Eco|Pratika B Eco|Matika|Full Clave' }, 'Ritter': { F: '' },
+  'Renfert': { A: 'Silent Compact', O: 'Dustex|Basic Eco' }, 'Reverberi': { S: 'Pratika|Pratika Eco|Pratika B Eco|Matika|Full Clave' }, 'Ritter': { F: '' },
   'Saratoga': { O: 'Smily|Smily Plus' }, 'Schick': { I: 'C1|C2|C3|Qube' }, 'SciCan': { S: 'Statim 2000|Statim 5000|Hydrim C51wd|Hydrim M2|Statmatic|Bravo' },
   'Sirona / Dentsply': { F: 'C2+|C3+|C4+|C5+|C6+|C8+|M1|M1+|Sinius|Teneo|Intego', P: 'XG 3D|XG 5|Galileos|Orthophos Plus|Orthophos SL|Orthophos 5', R: 'Heliodent DS|Heliodent Vario|Heliodent Plus|Xios', S: 'DAC Universal|DAC Professional', C: 'Cerec 2|Cerec 3|Cerec AC|Omnicam|Primescan|MC XL' },
   'Steelco': { S: 'DS 50|DS 50 DRS|DS 50 DRSD' }, 'Stern Weber': { F: 'S190|S200|S220 TR|S280 TRC|S300|S320 TR|S380 TRC|300 P' },
   'Tecno-Gaz': { S: 'Onyx B|Europa B|Hygene A5|Pura Plus', A: 'Kyri DSS', F: 'Kyri Evo' }, 'Ugin': { A: 'Pompe à vide', O: 'Four' },
   'Ushio': { O: 'TheraBeam SuperOsseo' }, 'Velopex': { I: 'Aquacare simple|Aquacare Twin' }, 'Visiodent': { R: 'RSV5' }, 'Vita': { O: 'Vacumat|Smart Fire' },
-  'W&H': { S: 'Lisa|Lina|Assistina|Assistina Twin|Seal|Seal²', I: 'Implantmed|Piezomed|Proxeo' }, 'Zeiss': { O: 'Microscope' }, 'Zilfor': { F: 'Cart|Ortho Cart|Amico Box' },
+  'W&H': { S: 'Lisa|Lina|Assistina|Assistina Twin|Seal|Seal²', I: 'Implantmed|Piezomed|Proxeo' }, 'Zeiss': { O: 'Microscope' }, 'Zilfor': { F: 'Cart|Ortho Cart', O: 'Amico Box' },
 };
 // Un vrai numéro : au moins 3 caractères, un chiffre, pas une suite du même signe
 const dsSerieOk = v => { const x = String(v || '').replace(/[^a-z0-9]/gi, ''); return x.length >= 3 && /\d/.test(x) && !/^(.)\1+$/.test(x); };
@@ -81,6 +81,10 @@ const dsSerieOk = v => { const x = String(v || '').replace(/[^a-z0-9]/gi, ''); r
 let DS_AJ = []; try { DS_AJ = JSON.parse(ls.get('dict_ds_mod') || '[]'); } catch (e) {}
 const dsAjouts = l => { if (Array.isArray(l)) { DS_AJ = l; ls.set('dict_ds_mod', JSON.stringify(l)); } };
 const dsCol = x => norm(String(x).replace(/\+/g, ' plus ')).replace(/ /g, '');   // « S8 swing » = « S8 Swing » = « s8-swing »
+// Types : la liste, puis ceux écrits à la main (leur nom sert de code) ; « tabouret » retrouve « Selle / Tabouret »
+const dsTypeNom = t => DS_TYPES[t] || t, dsTypes = () => { const p = [...new Set(DS_AJ.map(x => x[0]))].filter(t => !DS_TYPES[t]); return DS_ORDRE.filter(t => t !== 'O').concat(p).sort((x, y) => dsTypeNom(x).localeCompare(dsTypeNom(y), 'fr', { sensitivity: 'base' })).concat('O'); };
+const dsTypeConnu = v => { const u = x => dsCol(x).replace(/[sx]$/, ''), k = u(v); return dsTypes().find(t => u(dsTypeNom(t)) === k || dsTypeNom(t).split('/').some(y => u(y) === k)); };
+const dsTypeDe = (cat, lib, mq) => cat === 'Mobilier' ? (/selle\b|tabouret|si[eè]ge/i.test(lib) ? 'T' : 'M') : DS_ORDRE.find(t => DS_CAT[t] === cat && (!mq || dsMarques(t).includes(mq))) || DS_ORDRE.find(t => DS_CAT[t] === cat) || 'O';
 const dsMarqueConnue = v => Object.keys(DS_MOD).concat(DS_AJ.map(x => x[1])).find(k => dsCol(k) === dsCol(v));
 function dsCatalogue() {
   const M = {}; Object.keys(DS_MOD).forEach(k => { M[k] = {}; Object.keys(DS_MOD[k]).forEach(t => { M[k][t] = DS_MOD[k][t].split('|').filter(Boolean); }); });
@@ -196,17 +200,18 @@ function dsAppareil() {
   const puces = (l, at) => '<div class="chips">' + l.map(x => '<button data-' + at + '="' + esc(x[0]) + '">' + esc(x[1]) + '</button>').join('') + '</div>', titre = t => '<div class="dern" style="margin:8px 0 4px"><b>' + t + '</b></div>';
   const chemin = (nom, retour) => '<div style="display:flex;gap:8px;align-items:center"><b style="flex:1;color:var(--navy)">' + esc(nom) + '</b><button class="ret" id="dsAb" ' + btn + '>‹ ' + retour + '</button></div>';
   const cadre = h => { z.innerHTML = autres + '<div class="pj-salle">' + h + annuler + '</div>'; brancher(); };
+  const lib = (id, ph) => titre('Pas dans la liste ?') + '<div style="display:flex;gap:8px"><input id="' + id + '" placeholder="' + ph + '" autocomplete="off" style="flex:1;min-width:0"><button class="ret" id="dsAo" ' + btn + '>OK</button></div>';
   if (!a.type && !a.marque) {
     cadre((connus.length ? titre('Déjà connus dans ce cabinet') + connus.map((x, i) => '<button class="ret" data-k="' + i + '" style="display:block;width:100%;text-align:left;margin-bottom:6px;border-color:var(--line);color:var(--text);font-weight:500"><b style="color:var(--navy)">' + esc((x.marque + ' ' + x.modele).trim()) + '</b><br><small>' + esc([x.salle, x.serie ? 'N° ' + x.serie : 'n° de série à relever', x.garantie ? 'sous garantie' : ''].filter(Boolean).join(' · ')) + '</small></button>').join('') : '') +
-      (DS.c && (DS.c.ouvrages || []).length ? '<div class="dern">Noté dans Extrabat : ' + esc(DS.c.ouvrages.join(', ')) + '</div>' : '') + dsVendusHtml(vendus, titre) + titre(connus.length || vendus.length ? 'Ou un autre : type de matériel' : 'Type de matériel') + puces(DS_ORDRE.map(t => [t, DS_TYPES[t]]), 't'));
-    z.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { const x = connus[+b.dataset.k], y = Object.assign({}, x, { serie: String(x.serie || '').toUpperCase(), type: DS_ORDRE.find(t => DS_CAT[t] === x.categorie) || 'O' }); x.marque && x.modele && dsSerieOk(x.serie) ? garder(y) : pose(y); });
-    z.querySelectorAll('[data-vd]').forEach(b => b.onclick = () => { const v = vendus.find(x => x.i === +b.dataset.vd); pose({ v: v.i, marque: v.marque, modele: v.modele, serie: v.serie, aConfirmer: v.serie ? v.source : '', garantie: v.garantie, installeLe: v.le, facture: /^FA/.test(v.source) ? v.source : '', categorie: v.categorie, type: DS_ORDRE.find(t => DS_CAT[t] === v.categorie && (!v.marque || dsMarques(t).includes(v.marque))) || DS_ORDRE.find(t => DS_CAT[t] === v.categorie) || (v.categorie === 'Mobilier' ? 'M' : 'O') }); });
-    z.querySelectorAll('[data-t]').forEach(b => b.onclick = () => pose(Object.assign({}, a, { type: b.dataset.t, categorie: DS_CAT[b.dataset.t] }))); return;
+      (DS.c && (DS.c.ouvrages || []).length ? '<div class="dern">Noté dans Extrabat : ' + esc(DS.c.ouvrages.join(', ')) + '</div>' : '') + dsVendusHtml(vendus, titre) + titre(connus.length || vendus.length ? 'Ou un autre : type de matériel' : 'Type de matériel') + puces(dsTypes().map(t => [t, dsTypeNom(t)]), 't') + lib('dsAl', 'Autre type de matériel'));
+    $('dsAo').onclick = () => { const v = $('dsAl').value.trim(); if (v.length < 3) { $('dsAl').focus(); return; } const t = dsTypeConnu(v) || v.charAt(0).toUpperCase() + v.slice(1); pose(Object.assign({}, a, { type: t, categorie: DS_CAT[t] || 'Autre' })); };
+    z.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { const x = connus[+b.dataset.k], y = Object.assign({}, x, { serie: String(x.serie || '').toUpperCase(), type: dsTypeDe(x.categorie, x.modele, x.marque) }); x.marque && x.modele && dsSerieOk(x.serie) ? garder(y) : pose(y); });
+    z.querySelectorAll('[data-vd]').forEach(b => b.onclick = () => { const v = vendus.find(x => x.i === +b.dataset.vd); pose({ v: v.i, marque: v.marque, modele: v.modele, serie: v.serie, aConfirmer: v.serie ? v.source : '', garantie: v.garantie, installeLe: v.le, facture: /^FA/.test(v.source) ? v.source : '', categorie: v.categorie, type: dsTypeDe(v.categorie, v.lib, v.marque) }); });
+    z.querySelectorAll('[data-t]').forEach(b => b.onclick = () => pose(Object.assign({}, a, { type: b.dataset.t, categorie: DS_CAT[b.dataset.t] || 'Autre' }))); return;
   }
-  const lib = (id, ph) => titre('Pas dans la liste ?') + '<div style="display:flex;gap:8px"><input id="' + id + '" placeholder="' + ph + '" autocomplete="off" style="flex:1;min-width:0"><button class="ret" id="dsAo" ' + btn + '>OK</button></div>';
   if (!a.marque) {
     const M = dsMarquesTri(a.type);
-    cadre(chemin(DS_TYPES[a.type], 'Type') + titre('Marque') + puces(M.map(x => [x, x]), 'v') + lib('dsAl', 'Autre marque'));
+    cadre(chemin(dsTypeNom(a.type), 'Type') + (M.length ? titre('Marque') + puces(M.map(x => [x, x]), 'v') : '') + lib('dsAl', 'Autre marque'));
     $('dsAb').onclick = () => pose(Object.assign({}, a, { type: '', categorie: '' }));
     const prendre = v => pose(Object.assign({}, a, { marque: v }));
     z.querySelectorAll('[data-v]').forEach(b => b.onclick = () => prendre(b.dataset.v));
@@ -214,7 +219,7 @@ function dsAppareil() {
   }
   if (!a.modele) {
     const l = dsModeles(a.marque, a.type);
-    cadre(chemin((a.type ? DS_TYPES[a.type] + ' · ' : '') + a.marque, 'Marque') + (l.length ? titre('Modèle') + puces(l.map(x => [x, x]), 'm') : '') + lib('dsAl', 'Modèle lu sur l\'appareil'));
+    cadre(chemin((a.type ? dsTypeNom(a.type) + ' · ' : '') + a.marque, 'Marque') + (l.length ? titre('Modèle') + puces(l.map(x => [x, x]), 'm') : '') + lib('dsAl', 'Modèle lu sur l\'appareil'));
     $('dsAb').onclick = () => pose(Object.assign({}, a, { marque: '', n: '' }));
     z.querySelectorAll('[data-m]').forEach(b => b.onclick = () => pose(Object.assign({}, a, { modele: b.dataset.m, libre: false })));
     $('dsAo').onclick = () => { const v = $('dsAl').value.trim(); if (!v) { $('dsAl').focus(); return; } const k = dsModeles(a.marque, a.type).find(x => dsCol(x) === dsCol(v)); pose(Object.assign({}, a, { modele: k || v, libre: !k })); }; return;
