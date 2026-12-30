@@ -1,7 +1,7 @@
 // ----- Bon d'intervention fait chez le client, à partir du rendez-vous SAV d'Extrabat -----
 // Même formulaire que le devis SAV (devis-sav.js, DS.bon = ce qui est propre au bon), gardé à part sur le téléphone.
 // Le serveur (BonInter.gs) écrit le rapport dans le rendez-vous, crée le bon de livraison et range le PDF signé.
-const bsNouveau = () => Object.assign(dsNouveau(), { bon: { rdv: null, aucune: false, vues: '', devis: '', nom: '', envoyer: false, mot: '', defaut: '' } });
+const bsNouveau = () => Object.assign(dsNouveau(), { bon: { rdv: null, aucune: false, vues: '', devis: '', nom: '', envoyer: false, mot: '', defaut: '', photos: [] } });
 const bsJour = d => d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
 let bsJ = '', bsRdvs = null, bsProposes = null, bsEssai = '';
 const zoneBonSav = () => zoneDevisSav().replace('+ Nouveau devis', '+ Nouveau bon').replace('📋 Mes devis', '📋 Bons faits');
@@ -15,9 +15,9 @@ function bsTextes(B) {
   B.cab = '<label>1. Rendez-vous SAV</label><div id="bsR"></div>' + B.cab.replace('1. Cabinet', 'Cabinet') + '<div id="bsD"></div>';
   B.app += '<div id="bsP"></div>'; B.desc = '<label>3. Panne ou défaut, en quelques mots</label><input id="bsF" maxlength="60" autocomplete="off" value="' + esc(DS.bon.defaut || '') + '" placeholder="Ex. : un cordon qui fuit"><div class="dern">Sert au titre, toujours écrit pareil : « SAV sur fauteuil Belmont TB Compass n° 12345 (Dr Marty, fauteuil bleu) pour un cordon qui fuit ».</div>' + B.desc.replace(/<label>.*?<\/label>/, '<label>4. Rapport d\'intervention (dictez avec le micro)</label>').replace(/placeholder="[^"]*"/, 'placeholder="Ex. : électrovanne d\'eau remplacée, essais faits, fauteuil remis en service"');
   B.pie = '<label>5. Quelles pièces avez-vous posées ?</label>'; B.cher += '<div id="bsA"></div>';
-  B.mo = B.mo.replace('5. Main-d\'œuvre', '6. Temps passé'); B.dep = B.dep.replace('6. ', '7. '); B.fin = '<label>8. Un mot pour Bruno avant la facturation ? (facultatif)</label><textarea id="bsB" style="min-height:64px" maxlength="500" placeholder="Ex. : pièce sous garantie, ne pas facturer le déplacement">' + esc(DS.bon.mot || '') + '</textarea><div class="dern">Le client ne le voit pas : ni à la signature, ni sur le bon signé.</div>' + B.fin.replace('Voir le devis', 'Vérifier et faire signer');
+  B.mo = B.mo.replace('5. Main-d\'œuvre', '6. Temps passé'); B.dep = B.dep.replace('6. ', '7. '); B.fin = '<label>8. Photo de l\'intervention terminée (obligatoire)</label><div id="bsPh"></div>' + '<label>9. Un mot pour Bruno avant la facturation ? (facultatif)</label><textarea id="bsB" style="min-height:64px" maxlength="500" placeholder="Ex. : pièce sous garantie, ne pas facturer le déplacement">' + esc(DS.bon.mot || '') + '</textarea><div class="dern">Le client ne le voit pas : ni à la signature, ni sur le bon signé.</div>' + B.fin.replace('Voir le devis', 'Vérifier et faire signer');
 }
-function bsForm() { bsVoile(false); $('dsH').style.minWidth = '64px'; bsRdv(); bsAucune(); if (!bsRdvs) bsChargerRdv(); if (DS.cabId && DS.c) bsDevis(); $('bsF').oninput = () => { DS.bon.defaut = $('bsF').value; dsChange(); }; $('bsB').oninput = () => { DS.bon.mot = $('bsB').value; dsChange(); }; }
+function bsForm() { bsVoile(false); $('dsH').style.minWidth = '64px'; bsRdv(); bsAucune(); bsPhotos(); if (!bsRdvs) bsChargerRdv(); if (DS.cabId && DS.c) bsDevis(); $('bsF').oninput = () => { DS.bon.defaut = $('bsF').value; dsChange(); }; $('bsB').oninput = () => { DS.bon.mot = $('bsB').value; dsChange(); }; }
 async function bsChargerRdv() {
   const j = bsJ; bsRdvs = null; bsRdv();
   try { const r = await dsApi('bi_rdv', { jour: j }); if (bsJ !== j) return; bsRdvs = r.rdv; bsEssai = r.essai || ''; } catch (e) { if (bsJ !== j) return; bsRdvs = false; dsErreur(e); }
@@ -67,6 +67,25 @@ function bsReperes() {
   z.innerHTML = DS.apps.map((a, i) => '<label>Docteur, salle ou couleur' + (DS.apps.length > 1 ? ' : ' + esc(a.marque + ' ' + a.modele) : '') + ' (facultatif)</label><input data-rp="' + i + '" maxlength="60" autocomplete="off" value="' + esc(a.salle || '') + '" placeholder="Ex. : Dr Marty, fauteuil bleu" style="margin:8px 0">').join('');
   z.querySelectorAll('[data-rp]').forEach(x => x.oninput = () => { DS.apps[+x.dataset.rp].salle = x.value.trim(); dsChange(); });
 }
+// Photo du travail fini, prise avant de partir : 1 à 4, jointes au bon signé. Réduites sur le téléphone. d = image, r = hauteur / largeur
+function bsPhotos() {
+  const z = $('bsPh'); if (!z) return; const l = DS.bon.photos = DS.bon.photos || [], bt = 'style="border-color:var(--navy);color:var(--navy)"';
+  z.innerHTML = (l.length ? '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px">' + l.map((p, i) => '<span style="position:relative"><img src="' + p.d + '" alt="Photo ' + (i + 1) + '" style="height:110px;border-radius:10px;border:1px solid var(--line);display:block"><button data-px="' + i + '" aria-label="Retirer la photo" style="position:absolute;top:4px;right:4px;width:30px;height:30px;border:0;border-radius:15px;background:#fff;color:var(--ko);font-size:16px">✕</button></span>').join('') + '</div>' : '') +
+    (l.length < 4 ? '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="ret" id="bsPp" ' + bt + '>📷 ' + (l.length ? 'Autre photo' : 'Prendre la photo') + '</button><button class="ret" id="bsPg" ' + bt + '>Choisir dans la galerie</button></div>' : '') + '<div class="dern" style="margin-top:6px">Elle est jointe au bon signé. Aucun patient ni écran de patient sur la photo.</div><input type="file" id="bsP1" accept="image/*" capture="environment" hidden><input type="file" id="bsP2" accept="image/*" multiple hidden>';
+  z.querySelectorAll('[data-px]').forEach(b => b.onclick = () => { l.splice(+b.dataset.px, 1); dsChange(); bsPhotos(); });
+  if ($('bsPp')) { $('bsPp').onclick = () => $('bsP1').click(); $('bsPg').onclick = () => $('bsP2').click(); }
+  $('bsP1').onchange = $('bsP2').onchange = async e => {
+    $('err').textContent = ''; const B = DS.bon;
+    for (const f of [...e.target.files].slice(0, 4 - l.length)) {
+      try {
+        const u = URL.createObjectURL(f), im = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = u; }), k = Math.min(1, 1200 / Math.max(im.width, im.height)), c = document.createElement('canvas');
+        c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u);
+        if (DS.bon === B) l.push({ d: c.toDataURL('image/jpeg', .72), r: Math.round(c.height / c.width * 1000) / 1000 });
+      } catch (x) { $('err').textContent = 'Photo illisible par le téléphone : reprenez-la.'; }
+    }
+    if (DS.bon === B) { dsChange(); bsPhotos(); }
+  };
+}
 // Réponse obligatoire : des pièces, ou « aucune »
 function bsAucune() {
   bsReperes(); const z = $('bsA'); if (!z) return; if (DS.pieces.length) DS.bon.aucune = false;
@@ -83,6 +102,7 @@ async function bsApercu() {
   if ($('dsQ').value.trim()) { dire('Une pièce est en cours de recherche : choisissez-la dans la liste ou effacez la recherche.'); return; }
   if (!DS.pieces.length && !DS.bon.aucune) { dire('Ajoutez les pièces posées, ou touchez « Aucune pièce posée ».'); return; }
   const seule = DS.pieces.find(p => dsIdx(p) < 0); if (seule) { dire('Indiquez pour quel appareil est la pièce « ' + seule.lib + ' ».'); return; }
+  if (!(DS.bon.photos || []).length) { dire('Prenez une photo de l\'intervention terminée : elle est jointe au bon.'); return; }
   b.disabled = true; b.textContent = 'Lecture dans Extrabat…'; const avant = JSON.stringify(bsDonnees());
   try { const r = await dsApi('bi_apercu', bsDonnees()); if (DS.bon && JSON.stringify(bsDonnees()) === avant && $('dsVu')) { dsVu = r; bsMontrer(); } } catch (e) { dsErreur(e); }
   if ($('dsVoir')) { b.disabled = false; b.textContent = 'Vérifier et faire signer'; }
@@ -94,7 +114,7 @@ let bsSig = { vide: true };
 function bsMontrer() {
   const r = dsVu, n = DS.bon, pcs = DS.pieces.map(p => '<div class="pj-eq" style="font-size:15px"><b>' + p.q + ' ×</b> ' + esc(p.lib) + (p.ref ? ' <small class="dern">' + esc(p.ref) + '</small>' : '') + '</div>').join('');
   bsVoile(true); $('dsVu').innerHTML = '<button class="ret" id="bsX" style="align-self:flex-start;border-color:var(--navy);color:var(--navy)">‹ Modifier</button><div class="pj-salle"><h3>' + esc(r.cabinet) + '</h3><div style="font-weight:700;margin-bottom:6px">' + esc(r.titre) + '</div><div style="font-size:15px;white-space:pre-line">' + esc(DS.desc.trim()) + '</div><div class="dern" style="margin-top:8px"><b>Pièces posées</b></div>' + (pcs || '<div class="pj-eq" style="font-size:15px">Aucune</div>') +
-    '<div class="pj-eq" style="font-size:15px">Temps passé : <b>' + (DS.heures ? String(DS.heures).replace('.', ',') + ' h' : 'non compté') + '</b> · Déplacement : <b>' + (DS.zone ? esc(DS_ZN[DS.zone] || DS.zone) : 'non compté') + '</b></div></div>' +
+    '<div class="pj-eq" style="font-size:15px">Temps passé : <b>' + (DS.heures ? String(DS.heures).replace('.', ',') + ' h' : 'non compté') + '</b> · Déplacement : <b>' + (DS.zone ? esc(DS_ZN[DS.zone] || DS.zone) : 'non compté') + '</b></div><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">' + n.photos.map(p => '<img src="' + p.d + '" alt="Photo de l\'intervention" style="height:120px;border-radius:10px">').join('') + '</div></div>' +
     '<details class="pj-salle"><summary style="font-weight:700;color:var(--navy);cursor:pointer">Prix, pour vous seulement</summary>' + r.lignes.map(l => '<div class="pj-eq" style="display:flex;gap:8px;font-size:14.5px"><span style="flex:1">' + (l.q > 1 ? l.q + ' × ' : '') + esc(l.lib) + '</span><b style="white-space:nowrap">' + (l.offert ? 'OFFERT' : dsEur(l.ttc)) + '</b></div>').join('') + '<div class="cf-tot" style="margin-top:8px"><b>' + dsEur(r.ttc) + ' TTC</b></div></details>' +
     '<label>Nom de la personne qui signe</label><input id="bsN" value="' + esc(n.nom) + '" autocomplete="off" autocapitalize="words" placeholder="Ex. : Dr Marty"><label>Signature</label><canvas id="bsS" style="width:100%;height:190px;background:#fff;border:1.5px solid var(--line);border-radius:12px;touch-action:none"></canvas><button class="ret" id="bsE" style="align-self:flex-end;border-color:var(--line);color:var(--muted)">Effacer la signature</button>' +
     '<label class="pj-sw"><input type="checkbox" id="bsM"' + (n.envoyer ? ' checked' : '') + '> Envoyer le bon signé par e-mail</label><input id="bsMa" type="email" inputmode="email" autocapitalize="none" value="' + esc(DS.email) + '" placeholder="E-mail du praticien"' + (n.envoyer ? '' : ' hidden') + '>' +
@@ -120,7 +140,7 @@ async function bsCreer() {
   if (n.envoyer && !/^[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+$/.test(DS.email)) { dire('Indiquez l\'e-mail du praticien.'); return; }
   b.disabled = true; b.textContent = 'Enregistrement dans Extrabat…';
   try {
-    const r = await dsApi('bi_creer', Object.assign(bsDonnees(), { appareils: dsAppsEnvoi(true), demande: DS.demande, rapportVu: n.vues, signataire: n.nom.trim(), envoyer: n.envoyer, email: DS.email, totalVu: dsVu.ttc }, bsImage()));
+    const r = await dsApi('bi_creer', Object.assign(bsDonnees(), { appareils: dsAppsEnvoi(true), demande: DS.demande, photos: n.photos, rapportVu: n.vues, signataire: n.nom.trim(), envoyer: n.envoyer, email: DS.email, totalVu: dsVu.ttc }, bsImage()));
     DS = bsNouveau(); dsVu = null; bsRdvs = null; dsSauver(); dsForm(); if (navigator.vibrate) navigator.vibrate(60); bsFait(r);
   } catch (e) { dsErreur(e); if (e.r && e.r.prixChange) { dsVu = null; $('dsVu').innerHTML = ''; bsVoile(false); } else if ($('bsGo')) { b.disabled = false; b.textContent = 'Enregistrer dans Extrabat'; } }   // la signature reste à l'écran
 }
