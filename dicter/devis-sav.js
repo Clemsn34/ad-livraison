@@ -138,7 +138,7 @@ function dsForm() {
     pie: '<label>' + (DS_GRAND ? 3 : 4) + '. Pièces (une ou plusieurs)</label>', liste: '<div id="dsP"></div>', cher: '<div id="dsPa"></div><input id="dsQ" autocomplete="off"><div id="dsR"></div>',
     mo: '<label>5. Main-d\'œuvre</label><div class="pj-qte" style="font-size:16px"><button id="dsHm" aria-label="Moins">−</button><b id="dsH" style="min-width:64px;text-align:center;color:var(--navy)"></b><button id="dsHp" aria-label="Plus">+</button><span id="dsHx"></span></div>',
     dep: '<label>6. Déplacement</label><div class="chips" id="dsZo"></div><div class="dern" id="dsKm"></div>',
-    fin: '<div class="cf-tot" id="dsT"></div><button class="btn" id="dsVoir">Voir le devis</button><div id="dsVu" style="display:flex;flex-direction:column;gap:12px"></div>',
+    fin: '<div id="dsRem" hidden></div><div class="cf-tot" id="dsT"></div><button class="btn" id="dsVoir">Voir le devis</button><div id="dsVu" style="display:flex;flex-direction:column;gap:12px"></div>',
     raz: '<button class="ret" id="dsRaz" style="align-self:center;border-color:var(--line);color:var(--muted)">Effacer et recommencer</button>' };
   if (DS.bon) bsTextes(B);
   $('dsZ').innerHTML = DS_GRAND ? '<div class="dspc"><section>' + B.cab + B.app + '</section><section>' + B.pie + B.cher + B.liste + '</section><section>' + B.desc + B.mo + B.dep + B.fin + B.raz + '</section></div>'
@@ -348,6 +348,16 @@ async function dsPhDoc(id, page) {
   let u8 = await svLire('f', k); if (!u8) { const r = await api('sav_page', { bin: F.bins[d[2]], a: d[3], n: d[4] }); if (!r.ok) return ''; u8 = svOctets(r.b64); svPoser('f', k, u8); }
   return rendre(SV.img[k] = URL.createObjectURL(new Blob([u8], { type: 'image/webp' })));
 }
+// Remises en % ou en euros (Devis matériel et Devis SAV), réservées au gérant : le serveur les refuse aux autres
+const remNombre = x => { const v = Number(String((x || {}).v || '').replace(/\s/g, '').replace(',', '.')); return v > 0 ? v : 0; }, cts = v => Math.round(v * 100) / 100;
+const remChamp = (attr, lib, x, suite) => '<div class="pj-rem"><span>' + lib + '</span><input ' + attr + ' inputmode="decimal" placeholder="0" aria-label="' + lib + '" value="' + esc((x || {}).v || '') + '"><button data-t="%" class="' + ((x || {}).t !== '€' ? 'on' : '') + '">%</button><button data-t="€" class="' + ((x || {}).t === '€' ? 'on' : '') + '">€</button></div>' + suite;
+const dsGerant = () => { try { return !DS.bon && !!D.voitTout; } catch (e) { return false; } };
+const dsRemis = (t, x) => { const v = remNombre(x); return !v ? t : (x || {}).t !== '€' ? cts(t - Math.round(t * Math.min(v, 100)) / 100) : cts(t - Math.min(v, t)); };
+const dsRemEnvoi = x => dsGerant() && remNombre(x) ? { v: remNombre(x), t: x.t || '%' } : null;
+function dsRemBrancher(z, objet) {
+  z.querySelectorAll('.pj-rem').forEach(b => { const i = b.querySelector('input'), o = objet(i), pose = t => { o.remise = { v: i.value, t }; dsChange(); dsMaj(); };
+    i.oninput = () => pose((o.remise || {}).t || '%'); b.querySelectorAll('button').forEach(x => x.onclick = () => { b.querySelectorAll('button').forEach(y => y.classList.toggle('on', y === x)); pose(x.dataset.t); }); });
+}
 function dsPieces() {
   const plus = DS.apps.length > 1; if (DS.apps.length && !DS.apps.some(a => a.k === DS.pa)) DS.pa = DS.apps[DS.apps.length - 1].k;
   if (DS.apps.length === 1) DS.pieces.forEach(p => { p.a = DS.apps[0].k; });
@@ -355,8 +365,9 @@ function dsPieces() {
   $('dsPa').innerHTML = plus ? '<div class="dern">La prochaine pièce est pour :</div>' + choix(DS.pa, 'pa') : ''; $('dsPa').querySelectorAll('[data-pa]').forEach(b => b.onclick = () => { DS.pa = DS.apps[+b.dataset.pa].k; dsSauver(); dsPieces(); });
   $('dsQ').placeholder = DS.pieces.length ? '➕ Ajouter une autre pièce' : '🔎 Référence ou nom de la pièce';
   $('dsP').innerHTML = DS.pieces.map((p, i) => '<div class="pj-salle" style="margin-bottom:8px"><div style="display:flex;gap:8px;flex-wrap:nowrap">' + dsPh(p.id, 72) + '<span style="flex:1;min-width:0"><b style="color:var(--navy)">' + esc(p.lib) + '</b>' + (p.ref ? '<br><small class="dern">' + esc(p.ref) + '</small>' : '') + '</span><button data-x="' + i + '" aria-label="Retirer" style="border:0;background:none;color:var(--ko);font-size:18px">✕</button></div>' +
-    '<div class="pj-qte" style="margin-top:6px"><button data-m="' + i + '" aria-label="Moins">−</button><b>' + p.q + '</b><button data-p="' + i + '" aria-label="Plus">+</button>' + (p.prix ? '<b style="margin-left:auto;color:var(--text)">' + dsEur(p.prix * p.q) + '</b>' : '<input data-t="' + i + '" inputmode="decimal" placeholder="Prix TTC à l\'unité" value="' + esc(p.ttc) + '" style="margin-left:auto;width:170px">') + '</div>' + (plus ? '<div data-i="' + i + '"><div class="dern" style="margin-top:8px' + (dsIdx(p) < 0 ? ';color:var(--ko)' : '') + '">' + (dsIdx(p) < 0 ? 'Pour quel appareil ?' : 'Pour :') + '</div>' + choix(p.a, 'ap') + '</div>' : '') + (DS.bon ? bsSerie(p, i) : '') + '</div>').join('');
+    '<div class="pj-qte" style="margin-top:6px"><button data-m="' + i + '" aria-label="Moins">−</button><b>' + p.q + '</b><button data-p="' + i + '" aria-label="Plus">+</button>' + (p.prix ? '<b style="margin-left:auto;color:var(--text)">' + dsEur(p.prix * p.q) + '</b>' : '<input data-t="' + i + '" inputmode="decimal" placeholder="Prix TTC à l\'unité" value="' + esc(p.ttc) + '" style="margin-left:auto;width:170px">') + '</div>' + (dsGerant() ? remChamp('data-remp="' + i + '"', 'Remise', p.remise, '<div class="pj-remr" data-remt="' + i + '"></div>') : '') + (plus ? '<div data-i="' + i + '"><div class="dern" style="margin-top:8px' + (dsIdx(p) < 0 ? ';color:var(--ko)' : '') + '">' + (dsIdx(p) < 0 ? 'Pour quel appareil ?' : 'Pour :') + '</div>' + choix(p.a, 'ap') + '</div>' : '') + (DS.bon ? bsSerie(p, i) : '') + '</div>').join('');
   if (DS.bon) { bsAucune(); bsSeries(); }
+  dsRemBrancher($('dsP'), i => DS.pieces[+i.dataset.remp]);
   dsPhotos($('dsP')); const maj = f => e => { f(e); dsChange(); dsPieces(); dsMaj(); };
   $('dsP').querySelectorAll('[data-ap]').forEach(b => b.onclick = maj(() => { DS.pieces[+b.closest('[data-i]').dataset.i].a = DS.apps[+b.dataset.ap].k; }));
   $('dsP').querySelectorAll('[data-x]').forEach(b => b.onclick = maj(() => DS.pieces.splice(+b.dataset.x, 1)));
@@ -369,10 +380,14 @@ function dsMaj() {
   $('dsH').textContent = String(DS.heures).replace('.', ',') + ' h'; $('dsHx').textContent = c ? (off ? 'OFFERT' : dsEur(DS.heures * 2 * c.mo) + ' TTC') : '';
   $('dsZo').innerHTML = zs.length ? zs.map(x => '<button data-z="' + esc(x.code) + '" class="' + (x.code === DS.zone ? 'on' : '') + '">' + esc(DS_ZN[x.code] || x.code) + ' · ' + dsEur(x.ttc) + '</button>').join('') + '<button data-z="" class="' + (DS.zone ? '' : 'on') + '">Aucun</button>' : '<span class="dern">Choisissez d\'abord le cabinet.</span>';
   $('dsKm').textContent = !c || !c.lie ? '' : c.km != null ? 'Cabinet à ' + c.km + ' km de l\'agence par la route : ' + (DS_ZN[c.zone] || c.zone) + (DS.zone !== c.zone ? ' (vous avez choisi autre chose)' : '') : 'Distance non calculée (adresse absente d\'Extrabat) : choisissez la zone.';
-  const t = DS.pieces.reduce((s, p) => s + (p.prix || dsPrix(p.ttc)) * p.q, 0) + (off || !c ? 0 : DS.heures * 2 * c.mo + (z ? z.ttc : 0));
-  $('dsT').innerHTML = 'Total estimé <b>' + dsEur(t) + ' TTC</b>';
+  const ger = dsGerant(), net = p => { const b = cts((p.prix || dsPrix(p.ttc)) * p.q); return ger ? dsRemis(b, p.remise) : b; };
+  $('dsP').querySelectorAll('[data-remt]').forEach(x => { const p = DS.pieces[+x.dataset.remt]; x.innerHTML = p && remNombre(p.remise) ? '<s>' + dsEur(cts((p.prix || dsPrix(p.ttc)) * p.q)) + '</s> <b>' + dsEur(net(p)) + ' TTC</b>' : ''; });
+  if ($('dsRem') && $('dsRem').hidden === ger) { $('dsRem').hidden = !ger; if (ger) { $('dsRem').innerHTML = '<div class="sec">Remise en fin de devis</div>' + remChamp('id="dsRemv"', 'Remise', DS.remise, ''); dsRemBrancher($('dsRem'), () => DS); } }
+  const t0 = DS.pieces.reduce((s, p) => s + net(p), 0) + (off || !c ? 0 : DS.heures * 2 * c.mo + (z ? z.ttc : 0));
+  const t = ger ? dsRemis(t0, DS.remise) : t0;
+  $('dsT').innerHTML = (t < t0 ? '<small>Avant remise : ' + dsEur(t0) + '</small><br>' : '') + 'Total estimé <b>' + dsEur(t) + ' TTC</b>';
 }
-const dsDonnees = () => ({ cabId: DS.cabId, description: DS.desc.trim(), appareils: dsAppsEnvoi(), heures: DS.heures, zone: DS.zone, vip: !!(DS.vip && DS.c && DS.c.vip), pieces: DS.pieces.map(p => ({ app: dsIdx(p), id: p.id, lib: p.lib, q: p.q, ttc: p.prix ? '' : p.ttc })) });
+const dsDonnees = () => ({ cabId: DS.cabId, description: DS.desc.trim(), appareils: dsAppsEnvoi(), heures: DS.heures, zone: DS.zone, vip: !!(DS.vip && DS.c && DS.c.vip), pieces: DS.pieces.map(p => ({ app: dsIdx(p), id: p.id, lib: p.lib, q: p.q, ttc: p.prix ? '' : p.ttc, remise: dsRemEnvoi(p.remise) })), remise: dsRemEnvoi(DS.remise) });
 async function dsApercu() {
   const b = $('dsVoir'); $('err').textContent = ''; $('ok').innerHTML = '';
   if (!DS.c || !DS.c.lie) { dsErreur({ metier: true, message: DS.cabId ? 'Reliez d\'abord le cabinet à sa fiche Extrabat.' : 'Choisissez le cabinet.' }); return; }
@@ -384,7 +399,7 @@ async function dsApercu() {
 }
 function dsMontrer() {
   const r = dsVu;
-  $('dsVu').innerHTML = '<div class="pj-salle"><h3>' + esc(r.cabinet) + '</h3>' + r.lignes.map(l => '<div class="pj-eq" style="display:flex;gap:8px;font-size:14.5px"><span style="flex:1">' + (l.q > 1 ? l.q + ' × ' : '') + esc(l.lib) + (l.note ? ' · ' + esc(l.note) : '') + '</span><b style="white-space:nowrap' + (l.offert ? ';color:var(--ok)' : '') + '">' + (l.offert ? 'OFFERT' : dsEur(l.ttc)) + '</b></div>').join('') +
+  $('dsVu').innerHTML = '<div class="pj-salle"><h3>' + esc(r.cabinet) + '</h3>' + r.lignes.map(l => '<div class="pj-eq" style="display:flex;gap:8px;font-size:14.5px"><span style="flex:1">' + (l.q > 1 ? l.q + ' × ' : '') + esc(l.lib) + (l.note ? ' · ' + esc(l.note) : '') + '</span><b style="white-space:nowrap' + (l.offert || l.ttc < 0 ? ';color:var(--ok)' : '') + '">' + (l.offert ? 'OFFERT' : dsEur(l.ttc)) + '</b></div>').join('') +
     '<div class="cf-tot" style="margin-top:8px"><small>HT ' + dsEur(r.ht) + ' · TVA ' + dsEur(r.tva) + '</small><br><b style="font-size:19px">' + dsEur(r.ttc) + ' TTC</b></div><button class="ret" id="dsPdf" style="margin-top:8px;border-color:var(--navy);color:var(--navy)">📄 Ouvrir le PDF</button></div>' +
     '<label>E-mail du praticien</label><input id="dsMail" type="email" inputmode="email" autocapitalize="none" value="' + esc(DS.email) + '" placeholder="E-mail absent d\'Extrabat : demandez-le">' +
     '<div class="dern" style="margin:8px 0">Le praticien valide le devis depuis l\'e-mail.' + (DS.pieces.length ? ' Bruno reçoit alors la tâche de commander ' + (DS.pieces.length > 1 ? 'les pièces' : 'la pièce') + ', pas avant.' : '') + '</div>' +

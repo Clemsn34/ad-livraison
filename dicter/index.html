@@ -72,6 +72,7 @@
   .pjto { background: #FFF8E8; border: 1.5px solid var(--gold); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; }
   .pjto b { font-size: 18px; color: var(--navy); overflow-wrap: anywhere; }
   .pjpdf { display: flex; align-items: center; gap: 10px; text-align: left; margin: 0; padding: 12px; border-color: var(--navy); color: var(--navy); overflow-wrap: anywhere; }
+  .pj-rem { display: flex; align-items: center; gap: 8px; } .pj-rem span { flex: 1; } .pj-rem input { width: 104px; margin: 0; text-align: right; } .pj-rem button { min-width: 44px; height: 44px; border: 1.5px solid var(--line); border-radius: 10px; background: #fff; font: inherit; font-weight: 700; color: var(--navy); cursor: pointer; } .pj-rem button.on { background: var(--navy); color: #fff; border-color: var(--navy); } .pj-remr { text-align: right; color: var(--ok); font-size: 14px; } .pj-remr:empty { display: none; } .pj-remr s { color: var(--muted); }
   .pj-art { display: flex; gap: 10px; border: 1.5px solid var(--gold); border-radius: 12px; background: #fff; padding: 10px; }
   .pj-lm { display: flex; gap: 8px; width: 100%; text-align: left; margin: 0 0 8px; border-color: var(--line); color: var(--text); font-weight: 500; }
   .pj-eq > label { display: flex; align-items: center; gap: 10px; font-size: 15.5px; font-weight: 600; color: var(--text); margin: 0; }
@@ -82,6 +83,7 @@
   .pj-qte { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); }
   .pj-qte button { width: 34px; height: 34px; border-radius: 8px; border: 1.5px solid var(--line); background: #fff; font-size: 18px; font-weight: 700; color: var(--navy); }
   .pj-opt { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 500; margin: 0; color: var(--text); }
+  .pj-hors { border: 1.5px solid var(--line); border-radius: 8px; background: #fff; color: var(--muted); font: inherit; font-size: 12.5px; font-weight: 700; padding: 6px 8px; white-space: nowrap; cursor: pointer; } .pj-hors.on { border-color: #C0392B; background: #C0392B; color: #fff; }
   .pj-opt input { width: 20px; height: 20px; accent-color: var(--gold); }
   .cf-t { font-size: 12px; font-weight: 800; color: var(--navy); text-transform: uppercase; letter-spacing: .05em; margin-top: 4px; }
   .cf-cat { border: 1.5px solid var(--line); border-radius: 10px; padding: 6px 10px; background: #fff; }
@@ -970,6 +972,7 @@ function reconstruirePJ(r) {
     }
     const b = /^\s*•\s*(.+)$/.exec(l); if (!b || !S) return;
     let s = b[1].trim(); const it = { on: true, marque: '', modele: '', options: [], qte: 1, note: '', offert: false };
+    if (/ – EN OPTION$/.test(s)) { it.enOption = true; s = s.replace(/ – EN OPTION$/, ''); }
     if (/ – OFFERT$/.test(s)) { it.offert = true; s = s.replace(/ – OFFERT$/, ''); }
     const q = /^(\d+) × (.+)$/.exec(s); if (q) { it.qte = +q[1]; s = q[2]; }
     const no = /^(.*?) \((.*)\)$/.exec(s); if (no) { it.note = no[2].trim(); s = no[1]; }
@@ -1131,7 +1134,7 @@ function blocConfig(M, it, k) {
     const L = ops.filter(x => x.cat === c); if (!L.length) return;
     const nb = L.filter(x => it.options.includes(x.o.option)).length;
     h += '<details class="cf-cat"' + (c === 'Instruments' || nb ? ' open' : '') + '><summary>' + esc(c) + (nb ? ' · ' + nb + ' choisie' + (nb > 1 ? 's' : '') : '') + '</summary>' +
-      L.map(x => '<label class="pj-opt"><input type="checkbox" data-op="' + esc(k) + '" data-v="' + esc(x.o.option) + '"' + (it.options.includes(x.o.option) ? ' checked' : '') + '><span style="flex:1">' + esc(x.lib) + '</span><b style="white-space:nowrap">' + (x.o.prix > 0 ? '+' : '') + eur(x.o.prix || 0) + '</b></label>').join('') + '</details>';
+      L.map(x => '<label class="pj-opt"><input type="checkbox" data-op="' + esc(k) + '" data-v="' + esc(x.o.option) + '"' + (it.options.includes(x.o.option) ? ' checked' : '') + '><span style="flex:1">' + esc(x.lib) + '</span><b style="white-space:nowrap">' + (x.o.prix > 0 ? '+' : '') + eur(x.o.prix || 0) + '</b>' + pjHors(it, k, x.o) + '</label>').join('') + '</details>';
   });
   const t = totalConfig(M, it);
   if (t != null) h += '<div class="cf-tot">Total fauteuil : <b>' + eur(t) + ' TTC</b></div>';
@@ -1166,10 +1169,12 @@ function afficherDevis() {
             (!e.marques.length && e.code ? pjCarte(e, e.equip) : '') +
             (M && estConfig(M) ? blocConfig(M, it, k) :
             (M ? blocModeles(M, it, k) : '') +
-            (M && M.options && M.options.length ? '<div style="font-size:12px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.05em">Options ' + esc(M.marque) + '</div>' + M.options.map(o => '<label class="pj-opt"><input type="checkbox" data-op="' + esc(k) + '" data-v="' + esc(o.option) + '"' + (it.options.includes(o.option) ? ' checked' : '') + '>' + esc(pjLib(o, o.option)) + (o.prix ? ' <small style="color:var(--muted);margin-left:auto;white-space:nowrap">+ ' + eur(o.prix) + '</small>' : '') + '</label>').join('') : '')) +
+            (M && M.options && M.options.length ? '<div style="font-size:12px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.05em">Options ' + esc(M.marque) + '</div>' + M.options.map(o => '<label class="pj-opt"><input type="checkbox" data-op="' + esc(k) + '" data-v="' + esc(o.option) + '"' + (it.options.includes(o.option) ? ' checked' : '') + '>' + esc(pjLib(o, o.option)) + (o.prix ? ' <small style="color:var(--muted);margin-left:auto;white-space:nowrap">+ ' + eur(o.prix) + '</small>' : '') + pjHors(it, k, o) + '</label>').join('') : '')) +
             '<input data-mod="' + esc(k) + '" placeholder="' + (e.marques.length ? 'Autre marque / modèle, précision…' : 'Marque, modèle, précision…') + '" value="' + esc(it.note) + '">' +
             '<div class="pj-qte">Quantité <button data-q="' + esc(k) + '" data-d="-1">−</button><b>' + it.qte + '</b><button data-q="' + esc(k) + '" data-d="1">+</button>' +
-            '<label class="pj-opt" style="margin-left:auto;color:' + (it.offert ? 'var(--ok)' : 'var(--muted)') + ';font-weight:700"><input type="checkbox" data-off="' + esc(k) + '"' + (it.offert ? ' checked' : '') + ' style="accent-color:var(--ok)">Offert</label></div></div>';
+            '</div><div class="pj-qte" style="justify-content:flex-end;gap:18px"><label class="pj-opt" style="color:' + (it.enOption ? '#C0392B' : 'var(--muted)') + ';font-weight:700"><input type="checkbox" data-eno="' + esc(k) + '"' + (it.enOption ? ' checked' : '') + ' style="accent-color:#C0392B">En option</label>' +
+            '<label class="pj-opt" style="color:' + (it.offert ? 'var(--ok)' : 'var(--muted)') + ';font-weight:700"><input type="checkbox" data-off="' + esc(k) + '"' + (it.offert ? ' checked' : '') + ' style="accent-color:var(--ok)">Offert</label></div>' +
+            (it.offert ? '' : remChamp('data-rem="' + esc(k) + '"', 'Remise', it.remise, '<div class="pj-remr" data-remr="' + esc(k) + '">' + remTexte(S.piece, e.equip, it) + '</div>')) + '</div>';
         }
         h += '</div>';
       });
@@ -1179,6 +1184,7 @@ function afficherDevis() {
   h += '<div class="pj-add">' + CAT.pieces.map(P => { const S1 = PJ.salles.find(s => s.piece === P.piece);
       // Salle déjà faite : on propose de la recopier (même fauteuil, mêmes options), à retoucher ensuite
       return S1 ? '<button data-cop="' + esc(P.piece) + '" style="border-color:var(--gold);background:#FFF8E8">⧉ ' + esc(P.piece) + ' ' + (PJ.salles.filter(s => s.piece === P.piece).length + 1) + ' = copie de la ' + esc(P.piece.toLowerCase()) + ' 1</button><button data-add="' + esc(P.piece) + '">+ ' + esc(P.piece) + ' vide</button>' : '<button data-add="' + esc(P.piece) + '">+ ' + esc(P.piece) + '</button>'; }).join('') + '</div>' +
+    '<div class="sec">Remise en fin de devis</div>' + remChamp('id="jremv"', 'Remise', PJ.remise, '<div id="jtot"></div>') +
     zoneFinancement() +
     '<div class="sec">Note</div><textarea id="jnote" placeholder="Délais, budget, financement, surface… (le micro dicte ici)">' + esc(PJ.note) + '</textarea>' +
     '<div class="sec">Envoi au praticien</div>' +
@@ -1238,14 +1244,24 @@ function afficherDevis() {
     l.innerHTML = pjLignes(e.marques.find(x => x.marque === it(k).marque), k, b.value); choixMo(l); dsPhotos(l);
   });
   choixMo(z); dsPhotos(z);
-  z.querySelectorAll('[data-op]').forEach(b => b.onchange = () => { const i = it(b.dataset.op); i.options = i.options.filter(x => x !== b.dataset.v); if (b.checked) i.options.push(b.dataset.v); sauverPJ(); if (/ \[.+\]$/.test(b.dataset.v)) { const y = window.scrollY; afficherDevis(); window.scrollTo(0, y); } });
-  z.querySelectorAll('[data-off]').forEach(b => b.onchange = () => { it(b.dataset.off).offert = b.checked; sauverPJ(); afficherDevis(); });
+  z.querySelectorAll('[data-op]').forEach(b => b.onchange = () => { const i = it(b.dataset.op); i.options = i.options.filter(x => x !== b.dataset.v); if (b.checked) i.options.push(b.dataset.v); i.optHors = (i.optHors || []).filter(x => x !== b.dataset.v); rendu(); });
+  // « En option » : prix montré, hors total et hors financement. L'article entier, ou une seule option du catalogue.
+  z.querySelectorAll('[data-hors]').forEach(b => b.onclick = ev => { ev.preventDefault(); const i = it(b.dataset.hors), v = b.dataset.v, h = i.optHors || []; i.optHors = h.includes(v) ? h.filter(x => x !== v) : h.concat(v); rendu(); });
+  z.querySelectorAll('[data-eno]').forEach(b => b.onchange = () => { const i = it(b.dataset.eno); i.enOption = b.checked; if (b.checked) i.offert = false; rendu(); });
+  z.querySelectorAll('[data-off]').forEach(b => b.onchange = () => { const i = it(b.dataset.off); i.offert = b.checked; if (b.checked) i.enOption = false; rendu(); });
+  // Remises : par article (options comprises) et en fin de devis, en % ou en euros
+  const remMaj = () => { sauverPJ(); z.querySelectorAll('[data-remr]').forEach(d => { const k = d.dataset.remr, S = PJ.salles[+k.slice(0, k.indexOf('|'))]; d.innerHTML = remTexte(S.piece, k.slice(k.indexOf('|') + 1), it(k)); }); remTotal(); };
+  z.querySelectorAll('.pj-rem').forEach(b => { const i = b.querySelector('input'), o = i.dataset.rem ? it(i.dataset.rem) : PJ;
+    i.oninput = () => { o.remise = { v: i.value, t: (o.remise || {}).t || '%' }; remMaj(); };
+    b.querySelectorAll('button').forEach(x => x.onclick = () => { o.remise = { v: i.value, t: x.dataset.t }; b.querySelectorAll('button').forEach(y => y.classList.toggle('on', y === x)); remMaj(); }); });
+  z.querySelectorAll('[data-op]').forEach(b => b.addEventListener('change', () => { if (b.isConnected) remMaj(); }));
+  remTotal();
   z.querySelectorAll('[data-mod]').forEach(b => b.oninput = () => { it(b.dataset.mod).note = b.value; sauverPJ(); });
   z.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { const i = it(b.dataset.q); i.qte = Math.max(1, Math.min(99, i.qte + +b.dataset.d)); sauverPJ(); afficherDevis(); });
   $('jgo').onclick = () => PJ.recap ? apercuDevis(true) : envoyerDevis(false);
   $('jvoir').onclick = () => apercuDevis(false);
   $('jsave').onclick = () => envoyerDevis(true);
-  if ($('jfin')) { $('jfin').oninput = () => { PJ.finMontant = $('jfin').value; sauverPJ(); majFin(); }; $('jfinon').onchange = e => { PJ.finActif = e.target.checked; sauverPJ(); }; majFin(); }
+  if ($('jfin')) { $('jfin').oninput = () => { PJ.finMontant = $('jfin').value; PJ.finAuto = false; sauverPJ(); majFin(); }; $('jfinon').onchange = e => { PJ.finActif = e.target.checked; sauverPJ(); }; majFin(); }
   if ($('jraz')) $('jraz').onclick = () => { if (!confirm('Effacer ce projet et en commencer un nouveau ?')) return; PJ = nouveauPJ(); sauverPJ(); afficherDevis(); };
   if ($('jliste')) $('jliste').onclick = listeDevis;
   if ($('jrepx')) $('jrepx').onclick = () => { if (!confirm('Abandonner la modification ? Le devis envoyé reste tel quel.')) return; PJ = nouveauPJ(); sauverPJ(); afficherDevis(); };
@@ -1259,17 +1275,35 @@ function finLoyer(b, M, mois) {
   const r = t / 1200, q = Math.pow(1 + r, mois);
   return Math.round((refi12 * q - vr) * r / ((1 + r) * (q - 1)) * 100) / 100;
 }
+// Une option cochée peut être seulement proposée : bouton « En option », alors hors total
+function pjHors(it, k, o) { return !it.options.includes(o.option) || !(o.prix > 0) || o.offert || it.enOption ? '' : '<button class="pj-hors' + ((it.optHors || []).includes(o.option) ? ' on' : '') + '" data-hors="' + esc(k) + '" data-v="' + esc(o.option) + '">En option</button>'; }
+// Un article et ses options : prix catalogue, remise et prix remisé. Même calcul que le serveur (pmCompleter_) : le % s'applique à chaque ligne, les euros au tout.
+function calcLigne(piece, eq, i) {
+  const e = eqDe(piece, eq), M = e && e.marques.find(x => x.marque === i.marque), mo = M && M.modeles.find(x => x.modele === i.modele);
+  const prix = !e ? 0 : mo ? mo.prix || 0 : (!i.marque && e.prix ? e.prix : 0);
+  const pu = o => { const op = M && (M.options || []).find(x => x.option === o); return op && op.prix && !op.offert ? op.prix : 0; };
+  const horsL = i.enOption ? [] : (i.options || []).filter(o => (i.optHors || []).includes(o)), v = i.offert ? 0 : remNombre(i.remise), pc = (i.remise || {}).t !== '€';
+  const hors = cts(horsL.reduce((a, o) => a + cts(cts(pu(o) * i.qte) * (v && pc ? 1 - Math.min(v, 100) / 100 : 1)), 0));
+  if (i.offert) return { brut: 0, net: 0, hors, sans: false };
+  const l = [prix].concat((i.options || []).filter(o => !horsL.includes(o)).map(pu)).map(u => cts(u * i.qte));
+  const brut = cts(l.reduce((a, x) => a + x, 0));
+  const net = !v ? brut : pc ? cts(l.reduce((a, x) => a + cts(x * (1 - Math.min(v, 100) / 100)), 0)) : cts(brut - Math.min(v, brut));
+  return { brut, net, hors, sans: !prix };
+}
 function estimationTTC() {
-  let tot = 0, sans = 0;
-  PJ.salles.forEach(S => Object.entries(S.items).forEach(([eq, i]) => {
-    if (!i.on || i.offert) return;
-    const e = eqDe(S.piece, eq); if (!e) { sans++; return; }
-    const M = e.marques.find(x => x.marque === i.marque), mo = M && M.modeles.find(x => x.modele === i.modele);
-    const prix = mo ? mo.prix : (!i.marque && e.prix ? e.prix : 0);
-    if (prix) tot += prix * i.qte; else sans++;
-    (i.options || []).forEach(o => { const op = M && (M.options || []).find(x => x.option === o); if (op && op.prix && !op.offert) tot += op.prix * i.qte; });
-  }));
-  return { ttc: Math.round(tot * 100) / 100, sans };
+  let brut = 0, net = 0, sans = 0, opt = 0;
+  PJ.salles.forEach(S => Object.entries(S.items).forEach(([eq, i]) => { if (!i.on) return; const c = calcLigne(S.piece, eq, i); opt += c.hors; if (c.sans) sans++; if (i.enOption) { opt += c.net; return; } brut += c.brut; net += c.net; }));
+  brut = cts(brut); net = cts(net);
+  const v = remNombre(PJ.remise), remG = !v ? 0 : (PJ.remise || {}).t !== '€' ? Math.round(net * Math.min(v, 100)) / 100 : Math.min(v, net);
+  return { ttc: cts(net - remG), brut, remA: cts(brut - net), remG, sans, opt: cts(opt) };
+}
+function remTexte(piece, eq, i) { const c = calcLigne(piece, eq, i); if (!remNombre(i.remise)) return ''; return !c.brut ? 'Pas de prix au catalogue : remise sans effet.' : '<s>' + eur(c.brut) + '</s> <b>' + eur(c.net) + ' TTC</b>' + ((i.options || []).some(o => i.enOption || !(i.optHors || []).includes(o)) ? ' options comprises' : ''); }
+function remTotal() {
+  const z = $('jtot'), e = estimationTTC(); if (!z) return;
+  const l = (t, v) => '<div style="display:flex"><span style="flex:1">' + t + '</span><span>' + v + '</span></div>';
+  z.innerHTML = !e.brut && !e.opt ? '' : (e.remA || e.remG ? l('Prix catalogue', eur(e.brut)) + (e.remA ? l('Remises sur les articles', '− ' + eur(e.remA)) : '') + (e.remG ? l('Remise en fin de devis', '− ' + eur(e.remG)) : '') : '') + '<div class="cf-tot">Total : <b>' + eur(e.ttc) + ' TTC</b></div>' + (e.opt ? '<div style="color:#C0392B;font-weight:700;text-align:right;font-size:14px">Options non comprises : ' + eur(e.opt) + ' TTC</div>' : '') + (e.sans ? '<small>' + e.sans + ' ligne(s) sans prix</small>' : '');
+  if (PJ.finAuto && $('jfin') && Number(PJ.finMontant) !== e.ttc) { PJ.finMontant = $('jfin').value = e.ttc || ''; sauverPJ(); majFin(); }
+  const x = $('jestv'); if (x) x.textContent = eur(e.ttc) + ' TTC';
 }
 const eur = v => v.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
 // ----- Calculette de financement (mode « Financement ») : montant TTC → toutes les mensualités, avec 1er loyer majoré -----
@@ -1323,7 +1357,7 @@ function zoneFinancement() {
   if (!F.ok) return '<div class="sec">Financement</div><div class="dern"><div>' + esc(F.message) + '</div></div>';
   const est = estimationTTC();
   return '<div class="sec">Financement</div>' +
-    (est.ttc ? '<div class="dern"><div>Estimation catalogue : <b>' + eur(est.ttc) + ' TTC</b>' + (est.sans ? ' · ' + est.sans + ' ligne(s) sans prix' : '') + ' <button class="ret" id="jfinest" style="padding:3px 8px;font-size:12.5px">Reprendre</button></div></div>' : '') +
+    (est.ttc ? '<div class="dern"><div>Total du devis : <b id="jestv">' + eur(est.ttc) + ' TTC</b>' + (est.sans ? ' · ' + est.sans + ' ligne(s) sans prix' : '') + ' <button class="ret" id="jfinest" style="padding:3px 8px;font-size:12.5px">Reprendre</button></div></div>' : '') +
     '<input id="jfin" type="number" inputmode="decimal" placeholder="Montant TTC à financer" value="' + esc(PJ.finMontant || '') + '">' +
     '<div id="jfintab" class="dern"></div>' +
     '<label class="pj-sw"><input type="checkbox" id="jfinon"' + (PJ.finActif !== false ? ' checked' : '') + '>Joindre les mensualités au devis et au récapitulatif</label>' +
@@ -1331,7 +1365,7 @@ function zoneFinancement() {
 }
 function majFin() {
   const F = CAT.financement, z = $('jfintab'); if (!z || !F || !F.ok) return;
-  if ($('jfinest')) $('jfinest').onclick = () => { $('jfin').value = estimationTTC().ttc; PJ.finMontant = $('jfin').value; sauverPJ(); majFin(); };
+  if ($('jfinest')) $('jfinest').onclick = () => { $('jfin').value = estimationTTC().ttc; PJ.finMontant = $('jfin').value; PJ.finAuto = true; sauverPJ(); majFin(); };
   const M = Number(String($('jfin').value).replace(',', '.'));
   if (!M) { z.innerHTML = ''; return; }
   if (M < 1000 || M > 500000) { z.innerHTML = '<div>Montant hors barème (1 000 à 500 000 € TTC).</div>'; return; }
@@ -1340,7 +1374,7 @@ function majFin() {
 // Ce qui part au serveur, pour l'aperçu comme pour l'envoi : les mêmes données, donc les mêmes PDF
 function donneesDevis(enreg) {
   const lignes = [];
-  PJ.salles.forEach(S => Object.entries(S.items).forEach(([eq, i]) => { if (i.on) lignes.push({ piece: S.piece, salle: S.salle, equip: eq, marque: i.marque, modele: i.modele, options: i.options, qte: i.qte, note: i.note, offert: !!i.offert }); }));
+  PJ.salles.forEach(S => Object.entries(S.items).forEach(([eq, i]) => { if (i.on) lignes.push({ piece: S.piece, salle: S.salle, equip: eq, marque: i.marque, modele: i.modele, options: i.options, qte: i.qte, note: i.note, offert: !!i.offert, enOption: !!i.enOption, optHors: (i.optHors || []).filter(o => (i.options || []).includes(o)), remise: remNombre(i.remise) ? { v: remNombre(i.remise), t: i.remise.t || '%' } : null }); }));
   $('err').textContent = '';
   if (!(PJ.nom || PJ.cabinet).trim()) { $('err').textContent = 'Indiquez le praticien ou le cabinet.'; return null; }
   if (!lignes.length) { $('err').textContent = 'Ajoutez une pièce et cochez le matériel.'; return null; }
@@ -1348,7 +1382,7 @@ function donneesDevis(enreg) {
   if (!enreg && PJ.recap && !PJ.email.trim()) { $('err').textContent = 'Indiquez l\'e-mail du praticien pour lui envoyer le devis (ou décochez l\'envoi).'; return null; }
   if (!enreg && PJ.conso && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(PJ.email.trim())) { $('err').textContent = 'Indiquez l\'e-mail du praticien pour lui envoyer le questionnaire consommable (ou décochez la case).'; return null; }
   const cab = D && D.cabinets ? D.cabinets.find(c => c.nom === PJ.cabinet) : null;
-  return { reprise: PJ.reprise || '', etat: Object.assign({}, PJ, { reprise: '', exbAvant: '' }), cabId: cab ? cab.id : '', cabinet: PJ.cabinet, praticien: { nom: (PJ.nom || PJ.cabinet).trim(), prenom: PJ.prenom, tel: PJ.tel, email: PJ.email.trim(), ville: PJ.ville }, contexte: PJ.contexte, lignes, note: PJ.note, recap: false, envoi: !enreg && PJ.recap && PJ.email.trim() ? { tu: !!PJ.tu, lieu: PJ.lieu || 'Salon ADF', docs: PJ.docs !== false, message: PJ.msgPerso ? PJ.msg : msgType(), sujet: (PJ.tu ? 'Ton devis' : 'Votre devis') + ' Alternative Dentaire' + (PJ.reprise ? ' (mis à jour)' : '') } : null, extrabat: !enreg, conso: !enreg && !!PJ.conso ? { tu: !!PJ.tu } : null, financement: { actif: PJ.finActif !== false && !!Number(PJ.finMontant), montantTTC: Number(String(PJ.finMontant || '').replace(',', '.')) || 0 } };
+  return { reprise: PJ.reprise || '', etat: Object.assign({}, PJ, { reprise: '', exbAvant: '' }), cabId: cab ? cab.id : '', cabinet: PJ.cabinet, praticien: { nom: (PJ.nom || PJ.cabinet).trim(), prenom: PJ.prenom, tel: PJ.tel, email: PJ.email.trim(), ville: PJ.ville }, contexte: PJ.contexte, lignes, remise: remNombre(PJ.remise) ? { v: remNombre(PJ.remise), t: PJ.remise.t || '%' } : null, note: PJ.note, recap: false, envoi: !enreg && PJ.recap && PJ.email.trim() ? { tu: !!PJ.tu, lieu: PJ.lieu || 'Salon ADF', docs: PJ.docs !== false, message: PJ.msgPerso ? PJ.msg : msgType(), sujet: (PJ.tu ? 'Ton devis' : 'Votre devis') + ' Alternative Dentaire' + (PJ.reprise ? ' (mis à jour)' : '') } : null, extrabat: !enreg, conso: !enreg && !!PJ.conso ? { tu: !!PJ.tu } : null, financement: { actif: PJ.finActif !== false && !!Number(PJ.finMontant), montantTTC: Number(String(PJ.finMontant || '').replace(',', '.')) || 0 } };
 }
 // Aperçu : les PDF tels qu'ils partiront et l'adresse du praticien. Rien n'est créé ni envoyé avant « Envoyer ».
 async function apercuDevis(envoi) {
