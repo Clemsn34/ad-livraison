@@ -285,7 +285,7 @@
       (D.partage ? ' · <a href="#" onclick="changerQui();return false" style="color:inherit">changer</a>' : '') + '</small>';
     const retard = mesTaches().filter(t => t.statut !== 'Fait' && jour(t.echeance) && jour(t.echeance) <= auj).length;
     let tabs = [['taches', 'Mes tâches', retard]].concat(D.estAD ? [['clients', 'Clients'], ['installs', 'Installations']] : [], D.prets ? [['prets', 'Prêts']].concat(D.estAD ? [['atelier', 'Atelier']] : []) : [], D.estAD || estConsoSoc(D.moi && D.moi.societe) ? [['instr', 'Réparations instruments']] : [], D.estAD ? [['pieces', 'Retours pièces']] : [], D.devis ? [['devis', 'Devis entretien']] : [], D.publier !== false ? [['publier', 'Publier']] : [], D.revisions ? [['revs', 'Révisions']] : [], D.conso ? [['conso', 'Consommables']] : [],
-      D.estAD ? [['demandes', 'Demandes des cabinets'], ['doctech', 'Pannes et docs']].concat(APP !== 'conso' && !/googleusercontent/.test(location.hostname) ? [['dsav', 'Devis d\'intervention']] : [], [['financement', 'Financement']]) : [], D.prospects ? [['prospects', 'Prospects']] : [], D.voitTout ? [['souscr', 'Souscriptions']] : [], [['formations', 'Formations'], ['conges', 'Congés'], ['docs', 'Documents'], ['aide', 'Mode d\'emploi']]);
+      D.estAD ? [['demandes', 'Demandes des cabinets'], ['doctech', 'Pannes et docs']].concat(APP !== 'conso' && !/googleusercontent/.test(location.hostname) ? [['dsav', 'Devis SAV']] : [], [['financement', 'Financement']]) : [], D.prospects ? [['prospects', 'Prospects']] : [], D.voitTout ? [['souscr', 'Souscriptions']].concat(APP !== 'conso' && !/googleusercontent/.test(location.hostname) ? [['dmat', 'Devis matériel']] : []) : [], [['formations', 'Formations'], ['conges', 'Congés'], ['docs', 'Documents'], ['aide', 'Mode d\'emploi']]);
     // Le gérant voit tout, dans les deux applis
     if (D.voitTout) { /* tous les onglets */ }
     else if (APP === 'conso') tabs = [['taches', 'Mes tâches', retard], ['clients', 'Clients']].concat(D.publier !== false ? [['publier', 'Publier']] : [], [['conso', 'Consommables'], ['demandes', 'Demandes des cabinets']], D.prospects ? [['prospects', 'Prospects']] : [], [['formations', 'Formations'], ['conges', 'Congés'], ['docs', 'Documents'], ['aide', 'Mode d\'emploi']]);
@@ -300,7 +300,7 @@
     document.body.classList.toggle('dsv', onglet === 'dsav');   // devis d'intervention : bandeau réduit, tout tient à l'écran
     document.getElementById('sousnav').innerHTML = sous.length > 1 ? sous.map(t => '<button class="' + (onglet === t[0] ? 'on' : '') + '" onclick="aller(\'' + t[0] + '\')">' + t[1] + (t[2] ? '<span class="nb">' + t[2] + '</span>' : '') + '</button>').join('') : '';
     const rq = document.getElementById('rechQ'); if (rq && document.activeElement !== rq) rq.value = RQ;
-    ({ recherche: vueRecherche, taches: vueTaches, clients: vueClients, installs: vueInstalls, conso: vueConso, demandes: vueDemandes, orga: vueOrga, docs: vueDocs, revs: vueRevs, chantiers: vueChantiers, devis: vueDevis, prets: vuePrets, atelier: vueAtelier, instr: vueInstr, pieces: vuePieces, publier: vuePublier, aide: vueAide, doctech: vueDocTech, prospects: vueProspects, souscr: vueSouscr, financement: vueFinancement, conges: vueConges, formations: vueFormations, dsav: () => { if (window.vueDevisPc) vueDevisPc(); else document.getElementById('main').innerHTML = '<div class="vide">Chargement… Rechargez la page si rien ne s\'affiche.</div>'; } })[onglet]();
+    ({ recherche: vueRecherche, taches: vueTaches, clients: vueClients, installs: vueInstalls, conso: vueConso, demandes: vueDemandes, orga: vueOrga, docs: vueDocs, revs: vueRevs, chantiers: vueChantiers, devis: vueDevis, prets: vuePrets, atelier: vueAtelier, instr: vueInstr, pieces: vuePieces, publier: vuePublier, aide: vueAide, doctech: vueDocTech, prospects: vueProspects, souscr: vueSouscr, financement: vueFinancement, conges: vueConges, formations: vueFormations, dmat: vueDevisMat, dsav: () => { if (window.vueDevisPc) vueDevisPc(); else document.getElementById('main').innerHTML = '<div class="vide">Chargement… Rechargez la page si rien ne s\'affiche.</div>'; } })[onglet]();
   }
   function aller(o) {
     onglet = o; PD = []; facVue = false; saisie = false;
@@ -2258,7 +2258,7 @@ function reduirePhotoBrute(file) {
 
   // ---------------- Rubriques, recherche globale, liens entre onglets ----------------
   const RUBRIQUES = [['jour', '🗂️ Administratif', ['taches', 'demandes', 'conges']], ['sav', '🔧 SAV', ['doctech', 'dsav', 'pieces', 'instr', 'prets', 'atelier', 'revs']],
-    ['cab', '👥 Cabinets', ['clients', 'installs']], ['com', '💶 Commercial', ['prospects', 'souscr', 'devis', 'financement', 'formations']], ['conso', '📦 Consommables', ['conso']], ['docs', '📁 Documents', ['docs', 'publier', 'aide']]];
+    ['cab', '👥 Cabinets', ['clients', 'installs']], ['com', '💶 Commercial', ['prospects', 'souscr', 'dmat', 'devis', 'financement', 'formations']], ['conso', '📦 Consommables', ['conso']], ['docs', '📁 Documents', ['docs', 'publier', 'aide']]];
   let RQ = '';
   function rechercher(v) { RQ = v; clearTimeout(window.__rq); window.__rq = setTimeout(() => { if (RQ.trim().length >= 2) { onglet = 'recherche'; afficher(); } else if (onglet === 'recherche') { onglet = 'taches'; afficher(); } }, 250); }
   // ---------------- Formations (AFGSU, présentations…) : tableau, visuel (photo, flyer) et page d'inscription ----------------
@@ -3847,6 +3847,11 @@ function reduirePhotoBrute(file) {
   }
 
   // ---------------- Mode d'emploi ----------------
+  // Devis matériel (projets) : l'écran de Dictée, affiché ici ; une mise à jour en arrière-plan ne le recharge pas
+  function vueDevisMat() {
+    if (document.getElementById('dmat')) return;
+    document.getElementById('main').innerHTML = '<iframe id="dmat" src="../dicter/?bureau=materiel" title="Devis matériel" allow="microphone" style="display:block;width:100%;height:calc(100vh - 190px);min-height:480px;border:1px solid #DCE3EE;border-radius:12px;background:#F4F6FA"></iframe>';
+  }
   function vueAide() {
     document.getElementById('main').innerHTML = '<div class="card aide"><h2>Mode d\'emploi</h2>' +
       '<p><b>Mes tâches</b> : vos tâches du jour, en retard et à venir. Cochez quand c\'est fait. « + Nouvelle tâche » pour vous, un collègue ou plusieurs (chacun reçoit une notification ; la première personne qui la fait la coche). « 👥 Attribuer » confie une tâche existante à d\'autres personnes. Chaque matin vers 7 h, vos tâches du jour arrivent sur votre téléphone (agenda Google).</p>' +
