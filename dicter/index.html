@@ -48,7 +48,7 @@
   .modes button { font: inherit; font-size: 14.5px; font-weight: 700; border: 0; border-radius: 9px; padding: 10px; background: transparent; color: var(--muted); }
   .modes.m5 { grid-template-columns: repeat(3, 1fr); }
   .modes.m5 button { padding: 10px 3px; font-size: 13.5px; hyphens: manual; }
-  .modes .devis { grid-column: span 2; }
+  .modes .devis { grid-column: span 2; } .modes .dsav { grid-column: 1 / -1; }
   .fcalc { background: #fff; border: 1.5px solid #DCE3EE; border-radius: 12px; padding: 10px 12px; margin: 8px 0; }
   .fcalc .d { display: flex; align-items: baseline; gap: 8px; } .fcalc .d b { font-size: 19px; color: var(--navy); margin-left: auto; }
   .fcalc .p { font-size: 13.5px; color: #374151; margin-top: 5px; border-top: 1px dashed #DCE3EE; padding-top: 5px; }
@@ -163,10 +163,10 @@ const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let reco = null, ecoute = false, texteBase = '';
 function ecranDictee(auto) {
   if ((MODE === 'devis' || MODE === 'fin') && !DEVIS_OK) { MODE = 'tache'; ls.set('dict_mode', MODE); }
-  $('main').innerHTML = '<div class="modes' + (D && D.estAD === false ? '' : ' m5') + '"><button id="mT" class="' + (MODE === 'tache' ? 'on' : '') + '">📝 Tâche</button><button id="mP" class="' + (MODE === 'pret' ? 'on' : '') + '">🔧 Prêt</button><button id="mF" class="' + (MODE === 'fiche' ? 'on' : '') + '">🔎 Fiche client</button>' + (D && D.estAD === false ? '' : '<button id="mD" class="' + (MODE === 'panne' ? 'on' : '') + '">🛠 SAV</button><button id="mI" class="' + (MODE === 'instr' ? 'on' : '') + '">🔩 Instru&shy;ments</button><button id="mR" class="' + (MODE === 'piece' ? 'on' : '') + '">⚙️ Pièces</button>' + (DEVIS_OK ? '<button id="mV" class="devis ' + (MODE === 'devis' ? 'on' : '') + '">📋 Devis</button><button id="mN" class="' + (MODE === 'fin' ? 'on' : '') + '">💶 Finan&shy;cement</button>' : '')) + '</div>' +
+  $('main').innerHTML = '<div class="modes' + (D && D.estAD === false ? '' : ' m5') + '"><button id="mT" class="' + (MODE === 'tache' ? 'on' : '') + '">📝 Tâche</button><button id="mP" class="' + (MODE === 'pret' ? 'on' : '') + '">🔧 Prêt</button><button id="mF" class="' + (MODE === 'fiche' ? 'on' : '') + '">🔎 Fiche client</button>' + (D && D.estAD === false ? '' : '<button id="mD" class="' + (MODE === 'panne' ? 'on' : '') + '">🛠 SAV</button><button id="mI" class="' + (MODE === 'instr' ? 'on' : '') + '">🔩 Instru&shy;ments</button><button id="mR" class="' + (MODE === 'piece' ? 'on' : '') + '">⚙️ Pièces</button>' + (MOI === 'Clément' ? '<button id="mS" class="dsav ' + (MODE === 'dsav' ? 'on' : '') + '">🧾 Devis d\'intervention</button>' : '') + (DEVIS_OK ? '<button id="mV" class="devis ' + (MODE === 'devis' ? 'on' : '') + '">📋 Devis</button><button id="mN" class="' + (MODE === 'fin' ? 'on' : '') + '">💶 Finan&shy;cement</button>' : '')) + '</div>' +
     '<button class="mic' + (MODE === 'panne' ? ' petit' : '') + '" id="mic"aria-label="Dicter"><svg width="58" height="58" viewBox="0 0 24 24" fill="none" stroke="#E3A72F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8"/></svg></button>' +
-    '<div class="etat" id="etat">' + (SR ? (MODE === 'pret' ? 'Dictez le cabinet et le matériel prêté' : MODE === 'devis' ? 'Le micro dicte la note du projet' : MODE === 'instr' ? 'Le micro dicte la panne de l\'instrument' : MODE === 'piece' ? 'Le micro dicte la nature de la panne' : MODE === 'panne' ? 'Dites une pièce, un appareil ou un code erreur' : MODE === 'fiche' ? 'Dites le nom du cabinet' : 'Touchez le micro et dictez la tâche') : 'Dictez avec le micro du clavier') + '</div>' +
-    (MODE === 'devis' ? '<div id="devis"></div>' : MODE === 'instr' ? zoneInstr() : MODE === 'piece' ? zonePiece() : MODE === 'panne' ? zonePanne() : MODE === 'fiche' ? zoneFiche() : MODE === 'pret' ? zonePret() : '<label>1. Praticien / cabinet (vide = tâche interne)</label><input id="cab" list="cabs" placeholder="Tapez le nom : Dr Marty…" autocomplete="off">' +
+    '<div class="etat" id="etat">' + (SR ? (MODE === 'pret' ? 'Dictez le cabinet et le matériel prêté' : MODE === 'devis' ? 'Le micro dicte la note du projet' : MODE === 'dsav' ? 'Le micro dicte l\'intervention à prévoir' : MODE === 'instr' ? 'Le micro dicte la panne de l\'instrument' : MODE === 'piece' ? 'Le micro dicte la nature de la panne' : MODE === 'panne' ? 'Dites une pièce, un appareil ou un code erreur' : MODE === 'fiche' ? 'Dites le nom du cabinet' : 'Touchez le micro et dictez la tâche') : 'Dictez avec le micro du clavier') + '</div>' +
+    (MODE === 'devis' ? '<div id="devis"></div>' : MODE === 'dsav' ? zoneDevisSav() : MODE === 'instr' ? zoneInstr() : MODE === 'piece' ? zonePiece() : MODE === 'panne' ? zonePanne() : MODE === 'fiche' ? zoneFiche() : MODE === 'pret' ? zonePret() : '<label>1. Praticien / cabinet (vide = tâche interne)</label><input id="cab" list="cabs" placeholder="Tapez le nom : Dr Marty…" autocomplete="off">' +
     '<datalist id="cabs">' + CABS.slice(0, 4000).map(c => '<option value="' + esc(c) + '">').join('') + '</datalist>' +
     '<label>2. Tâche</label><textarea id="tx" placeholder="Ex. : changer le ressort du bras de la seringue"></textarea>' +
     '<label>Pour</label><div class="chips" id="pour">' + EQUIPE.map(p => '<button data-p="' + esc(p) + '" class="' + (p === MOI ? 'on' : '') + '">' + esc(p) + '</button>').join('') + '</div>' +
@@ -180,6 +180,7 @@ function ecranDictee(auto) {
   if ($('mI')) $('mI').onclick = () => { MODE = 'instr'; ls.set('dict_mode', MODE); arreter(); ecranDictee(false); };
   if ($('mR')) $('mR').onclick = () => { MODE = 'piece'; ls.set('dict_mode', MODE); arreter(); ecranDictee(false); };
   if ($('mD')) $('mD').onclick = () => { MODE = 'panne'; ls.set('dict_mode', MODE); arreter(); ecranDictee(false); };
+  if ($('mS')) $('mS').onclick = () => { MODE = 'dsav'; ls.set('dict_mode', MODE); arreter(); ecranDictee(false); };
   if ($('mN')) $('mN').onclick = () => { MODE = 'fin'; ls.set('dict_mode', MODE); arreter(); ecranDictee(false); };
   if (MODE === 'fin') { const mo = document.querySelector('#main .modes'); $('main').innerHTML = ''; $('main').appendChild(mo); mo.insertAdjacentHTML('afterend', zoneFinCalc()); initFinCalc(); return; }
   $('mic').onclick = () => ecoute ? arreter() : demarrer();
@@ -187,6 +188,7 @@ function ecranDictee(auto) {
   if (MODE === 'fiche') { initFiche(); return; }
   if (MODE === 'panne') { initPanne(); return; }
   if (MODE === 'devis') { initDevis(); return; }
+  if (MODE === 'dsav') { initDevisSav(); return; }
   if (MODE === 'instr') { initInstr(); return; }
   if (MODE === 'piece') { initPiece(); return; }
   if (PRE_CAB) { setTimeout(() => { $('cab').value = PRE_CAB; cabManuel = true; PRE_CAB = ''; }, 0); }
@@ -210,11 +212,12 @@ function demarrer() {
   if (MODE === 'piece' && !$('ppanne')) { document.querySelectorAll('#pVue button').forEach(x => x.classList.toggle('on', x.dataset.v === 'nouveau')); formPiece(); }
   if (MODE === 'instr' && !$('ipanne')) { document.querySelectorAll('#iVue button').forEach(x => x.classList.toggle('on', x.dataset.v === 'nouveau')); formInstr(); }
   reco = new SR(); reco.lang = 'fr-FR'; reco.interimResults = true; reco.continuous = false; reco.maxAlternatives = 1;
-  const champ = MODE === 'piece' ? 'ppanne' : MODE === 'instr' ? 'ipanne' : MODE === 'pret' ? 'ptx' : MODE === 'fiche' ? 'ftx' : MODE === 'panne' ? 'dtx' : MODE === 'devis' ? 'jnote' : 'tx';
+  if (MODE === 'dsav' && !$('dsDesc')) return;
+  const champ = MODE === 'dsav' ? 'dsDesc' : MODE === 'piece' ? 'ppanne' : MODE === 'instr' ? 'ipanne' : MODE === 'pret' ? 'ptx' : MODE === 'fiche' ? 'ftx' : MODE === 'panne' ? 'dtx' : MODE === 'devis' ? 'jnote' : 'tx';
   texteBase = MODE !== 'panne' && $(champ).value ? $(champ).value.trim() + ' ' : '';
-  reco.onresult = e => { let s = ''; for (let i = 0; i < e.results.length; i++) s += e.results[i][0].transcript; $(champ).value = texteBase + s; if (MODE === 'pret') appliquerPret(); else if (MODE === 'instr' || MODE === 'piece') { /* panne enregistrée à la fin */ } else if (MODE === 'fiche' || MODE === 'panne') { /* recherche à la fin de la phrase */ } else if (MODE === 'devis') { PJ.note = $('jnote').value; sauverPJ(); } else appliquer(true); };
+  reco.onresult = e => { let s = ''; for (let i = 0; i < e.results.length; i++) s += e.results[i][0].transcript; $(champ).value = texteBase + s; if (MODE === 'pret') appliquerPret(); else if (MODE === 'dsav') { DS.desc = $('dsDesc').value; dsChange(); } else if (MODE === 'instr' || MODE === 'piece') { /* panne enregistrée à la fin */ } else if (MODE === 'fiche' || MODE === 'panne') { /* recherche à la fin de la phrase */ } else if (MODE === 'devis') { PJ.note = $('jnote').value; sauverPJ(); } else appliquer(true); };
   reco.onerror = e => { $('etat').textContent = e.error === 'not-allowed' ? 'Micro refusé : autorisez-le dans les réglages du navigateur.' : e.error === 'no-speech' ? 'Rien entendu. Touchez le micro pour réessayer.' : 'Dictée interrompue. Touchez le micro.'; };
-  reco.onend = () => { ecoute = false; if (MODE === 'devis') { $('mic').classList.remove('on'); $('etat').textContent = 'Note ajoutée'; return; } if (MODE === 'piece') { $('mic').classList.remove('on'); $('etat').textContent = 'Panne notée'; if (PF && $('ppanne')) { PF.panne = $('ppanne').value.trim(); ls.set('dict_pf', JSON.stringify(PF)); } return; } if (MODE === 'instr') { $('mic').classList.remove('on'); $('etat').textContent = 'Panne notée'; if (IF && $('ipanne')) { IF.panne = $('ipanne').value.trim(); ls.set('dict_if', JSON.stringify(IF)); } return; } if (MODE === 'panne' && $('dtx') && $('dtx').value.trim()) { $('mic').classList.remove('on'); chercherPanne(); return; } if (MODE === 'fiche' && $('ftx') && $('ftx').value.trim()) { $('mic').classList.remove('on'); chercherFiche(); return; } $('mic').classList.remove('on'); if (($(MODE === 'pret' ? 'ptx' : MODE === 'fiche' ? 'ftx' : 'tx').value || '').trim() && !/Micro refusé|Rien entendu|interrompue/.test($('etat').textContent)) $('etat').textContent = MODE === 'pret' ? 'Cochez le matériel prêté' : 'Vérifiez puis « Ajouter la tâche »'; };
+  reco.onend = () => { ecoute = false; if (MODE === 'dsav') { $('mic').classList.remove('on'); $('etat').textContent = 'Intervention notée'; return; } if (MODE === 'devis') { $('mic').classList.remove('on'); $('etat').textContent = 'Note ajoutée'; return; } if (MODE === 'piece') { $('mic').classList.remove('on'); $('etat').textContent = 'Panne notée'; if (PF && $('ppanne')) { PF.panne = $('ppanne').value.trim(); ls.set('dict_pf', JSON.stringify(PF)); } return; } if (MODE === 'instr') { $('mic').classList.remove('on'); $('etat').textContent = 'Panne notée'; if (IF && $('ipanne')) { IF.panne = $('ipanne').value.trim(); ls.set('dict_if', JSON.stringify(IF)); } return; } if (MODE === 'panne' && $('dtx') && $('dtx').value.trim()) { $('mic').classList.remove('on'); chercherPanne(); return; } if (MODE === 'fiche' && $('ftx') && $('ftx').value.trim()) { $('mic').classList.remove('on'); chercherFiche(); return; } $('mic').classList.remove('on'); if (($(MODE === 'pret' ? 'ptx' : MODE === 'fiche' ? 'ftx' : 'tx').value || '').trim() && !/Micro refusé|Rien entendu|interrompue/.test($('etat').textContent)) $('etat').textContent = MODE === 'pret' ? 'Cochez le matériel prêté' : 'Vérifiez puis « Ajouter la tâche »'; };
   try { reco.start(); ecoute = true; $('mic').classList.add('on'); $('etat').textContent = 'Je vous écoute…'; } catch (e) {}
 }
 function arreter() { try { reco && reco.stop(); } catch (e) {} }
@@ -283,7 +286,7 @@ function derniers() {
   $('dern').innerHTML = l.length ? '<div style="border:0;font-weight:700;color:var(--navy)">Dernières tâches dictées</div>' + l.map(x => '<div>' + esc(x.d) + ' · ' + (x.c ? '<b>' + esc(x.c) + '</b> : ' : '') + esc(x.t) + (x.p !== MOI ? ' <i>(' + esc(x.p) + ')</i>' : '') + '</div>').join('') : '';
 }
 // ----- Prêt de matériel : « Thomasset, une turbine NSK et un détartreur » -----
-let MODE = ['pret', 'fiche', 'panne', 'devis', 'instr', 'piece', 'fin'].indexOf(ls.get('dict_mode')) >= 0 ? ls.get('dict_mode') : 'tache', PRETS = null, PRE_CAB = '';
+let MODE = ['pret', 'fiche', 'panne', 'devis', 'instr', 'piece', 'fin', 'dsav'].indexOf(ls.get('dict_mode')) >= 0 ? ls.get('dict_mode') : 'tache', PRETS = null, PRE_CAB = '';
 try { PRETS = JSON.parse(ls.get('dict_prets') || 'null'); } catch (e) {}
 function zonePret() {
   return '<label>Ce que vous avez dicté</label><textarea id="ptx" style="min-height:64px" placeholder="Ex. : Dr Marty, une turbine NSK et un détartreur"></textarea>' +
@@ -782,7 +785,7 @@ async function svInfos(b) {
 function svCommander(i) {
   const x = SV.pieces.pieces[i], an = svAnalyse(SV.q); svRetenir(SV.q);
   if (!PF) { try { PF = JSON.parse(ls.get('dict_pf') || 'null'); } catch (e) {} } if (!PF) PF = nouveauPF();
-  PF.reference = x[7] || x[0]; PF.designation = x[1]; PF.type = ''; PF.fournisseur = P_FRS.find(y => svA(' ' + svN(x[1]) + ' ', svN(y).split(' ')[0])) || ''; if (an.code && !PF.panne) PF.panne = 'Code ' + an.code;
+  PF.reference = x[7] || x[0]; PF.designation = x[1]; PF.type = ''; PF.fournisseur = P_FRS.find(y => !/^(Support|Dental|Degré)/.test(y) && svA(' ' + svN(x[1]) + ' ', svN(y).split(' ')[0])) || ''; if (an.code && !PF.panne) PF.panne = 'Code ' + an.code;
   ls.set('dict_pf', JSON.stringify(PF)); MODE = 'piece'; ls.set('dict_mode', MODE); arreter(); ecranDictee(false);
   document.querySelector('#pVue [data-v="nouveau"]').click(); window.scrollTo(0, 0);
 }
@@ -1510,7 +1513,7 @@ function bonInstr(x, w) {
 }
 
 // ----- Retours de pièces détachées (garantie ou échange standard) -----
-const P_FRS = ['Airel Quetin', 'Belmont', 'Carestream', 'Dürr Dental', 'Cattani', 'Melag', 'NSK', 'Acteon', 'Bien-Air', 'EMS', 'Miglionico', 'XO Care', 'Owandy', 'Vatech', 'Euronda', 'Faro', 'Gamasonic', 'Meunier Carus', 'Autre'];
+const P_FRS = ['Acteon', 'Airel Quetin', 'Belmont', 'Bien-Air', 'Carestream', 'Cattani', 'Degré K', 'DentalArt', 'Dexis', 'Dürr Dental', 'EMS', 'Euronda', 'Faro', 'Ferlain', 'Gamasonic', 'Intercontidental', 'Melag', 'Meunier Carus', 'Miglionico', 'NSK', 'Oudin', 'Owandy', 'Support Design', 'Vatech', 'XO Care', 'Zenium', 'Autre'];
 const P_TYPES = ['Carte électronique', 'Alimentation', 'Moteur', 'Pompe', 'Électrovanne', 'Capteur / sonde', 'Résistance', 'Clavier / écran', 'Câble / cordon', 'Joint / filtre', 'Vérin', 'Compresseur', 'Tube RX / capteur RX', 'Autre'];
 const P_ETAPES = ['À commander', 'Commandée', 'Reçue', 'En casier', 'Changée chez le client', 'Ancienne pièce renvoyée', 'Clôturé – avoir reçu', 'Clôturé – refusé par le fournisseur'];
 const P_SUIV = { 'À commander': ['Commandée'], 'Commandée': ['Reçue'], 'Reçue': ['En casier', 'Changée chez le client'], 'En casier': ['Changée chez le client'], 'Changée chez le client': ['Ancienne pièce renvoyée'], 'Ancienne pièce renvoyée': ['Clôturé – avoir reçu', 'Clôturé – refusé par le fournisseur'] };
@@ -1566,23 +1569,23 @@ function brancherPieces(z, v) {
   });
 }
 const trouverPiece = n => PIECES ? PIECES.enCours.concat(PIECES.finis).find(x => x.n === n) : null;
-const modeBadge = m => m === 'Garantie' ? '<span class="ibdg v">Garantie</span>' : '<span class="ibdg o">Échange standard</span>';
+const modeBadge = m => m === 'Vente' ? '<span class="ibdg v">Vendue</span>' : m === 'Garantie' ? '<span class="ibdg v">Garantie</span>' : '<span class="ibdg o">Échange standard</span>';
 function cartePiece(x) {
   const nom = [x.type, x.reference ? 'réf. ' + x.reference : ''].filter(Boolean).join(' · ');
-  const suiv = P_SUIV[x.statut] || [], ret = pRetard(x), ouv = POUV === x.n;
-  const frise = ['Commandée', 'Reçue', 'En casier', 'Changée chez le client', 'Ancienne pièce renvoyée', x.statut === 'Clôturé – refusé par le fournisseur' ? 'Clôturé – refusé par le fournisseur' : 'Clôturé – avoir reçu']
+  const vendue = x.mode === 'Vente', fini = vendue && x.statut === 'Changée chez le client', suiv = fini ? [] : P_SUIV[x.statut] || [], ret = !fini && pRetard(x), ouv = POUV === x.n;
+  const frise = ['Commandée', 'Reçue', 'En casier', 'Changée chez le client', 'Ancienne pièce renvoyée', x.statut === 'Clôturé – refusé par le fournisseur' ? 'Clôturé – refusé par le fournisseur' : 'Clôturé – avoir reçu'].slice(0, vendue ? 4 : 6)
     .map(e => '<span class="ifr' + (x.etapes[e] ? ' f' : '') + (x.statut === e ? ' c' : '') + '" title="' + esc(e) + '">' + esc(e.replace('Changée chez le client', 'Changée').replace('Ancienne pièce renvoyée', 'Renvoyée').replace('Clôturé – avoir reçu', 'Avoir reçu').replace('Clôturé – refusé par le fournisseur', 'Refusé')) + (x.etapes[e] ? '<small>' + esc(x.etapes[e].slice(0, 5)) + '</small>' : '') + '</span>').join('');
   return '<div class="mat" style="flex-direction:column;align-items:stretch;gap:6px' + (ret ? ';border-color:var(--ko);background:#FFF7F6' : '') + '">' +
     '<div style="display:flex;gap:8px;align-items:flex-start"><div class="d"><b>' + esc(x.cabinet || '—') + '</b><span>' + esc(nom) + (x.designation ? ' · ' + esc(x.designation) : '') + '</span><span>' + esc([x.appareil, x.serie ? 'N° ' + x.serie : '', x.fournisseur].filter(Boolean).join(' · ')) + '</span><span>' + esc(x.n + ' · créée le ' + x.cree + ' par ' + x.par + (x.technicien && x.technicien !== x.par ? ' · technicien ' + x.technicien : '')) + '</span></div>' + modeBadge(x.mode) + '</div>' +
     (x.panne ? '<div style="font-size:14px">🔧 ' + esc(x.panne) + '</div>' : '') +
     (x.statut === 'En casier' ? '<div style="font-size:14px;font-weight:700;color:var(--ok)">📦 Dans le casier' + (x.casier ? ' « ' + esc(x.casier) + ' »' : '') + '</div>' : '') +
     (x.commande || x.rma || x.suivi ? '<div class="dern">' + esc([x.commande ? 'Commande ' + x.commande : '', x.rma ? 'Retour n° ' + x.rma : '', x.suivi ? 'Colis ' + x.suivi : ''].filter(Boolean).join(' · ')) + '</div>' : '') +
-    (ret ? '<div class="err" style="text-align:left;margin:0">⚠ ' + esc(x.statut) + ' depuis ' + x.depuis + ' jours · ' + esc(P_QUI[x.statut] || '') + '</div>' : (P_QUI[x.statut] ? '<div class="dern">À faire : <b>' + esc(P_QUI[x.statut]) + '</b></div>' : '')) +
+    (ret ? '<div class="err" style="text-align:left;margin:0">⚠ ' + esc(x.statut) + ' depuis ' + x.depuis + ' jours · ' + esc(P_QUI[x.statut] || '') + '</div>' : (P_QUI[x.statut] && !fini ? '<div class="dern">À faire : <b>' + esc(P_QUI[x.statut]) + '</b></div>' : '')) +
     '<div class="ifrise">' + frise + '</div>' +
     '<div style="display:flex;gap:6px;flex-wrap:wrap">' + suiv.map(s => '<button class="ret" data-n="' + esc(x.n) + '" data-pet="' + esc(s) + '"' + (/refusé/.test(s) ? ' style="border-color:var(--ko);color:var(--ko)"' : '') + '>› ' + esc(s.replace('Clôturé – ', '')) + '</button>').join('') +
-    '<button class="ret" style="border-color:var(--navy);color:var(--navy)" data-pbon="' + esc(x.n) + '">🖨 Bon de retour</button><button class="ret" style="border-color:var(--line);color:var(--muted)" data-pouv="' + esc(x.n) + '">' + (ouv ? 'Fermer' : '✎ Détails') + '</button></div>' +
+    (vendue ? '' : '<button class="ret" style="border-color:var(--navy);color:var(--navy)" data-pbon="' + esc(x.n) + '">🖨 Bon de retour</button>') + '<button class="ret" style="border-color:var(--line);color:var(--muted)" data-pouv="' + esc(x.n) + '">' + (ouv ? 'Fermer' : '✎ Détails') + '</button></div>' +
     (ouv ? '<div style="display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line);padding-top:8px">' +
-      '<label>Mode</label><select id="pMo_' + esc(x.n) + '" class="isel">' + ['Garantie', 'Échange standard'].map(g => '<option' + (x.mode === g ? ' selected' : '') + '>' + g + '</option>').join('') + '</select>' +
+      '<label>Mode</label><select id="pMo_' + esc(x.n) + '" class="isel">' + ['Garantie', 'Échange standard', 'Vente'].map(g => '<option' + (x.mode === g ? ' selected' : '') + '>' + g + '</option>').join('') + '</select>' +
       '<label>Référence de la pièce</label><input id="pRf_' + esc(x.n) + '" value="' + esc(x.reference) + '" autocapitalize="characters">' +
       '<label>Casier</label><input id="pCa_' + esc(x.n) + '" value="' + esc(x.casier) + '" placeholder="Nom du praticien">' +
       '<label>N° de commande fournisseur</label><input id="pCm_' + esc(x.n) + '" value="' + esc(x.commande) + '">' +
@@ -1598,7 +1601,7 @@ function cartePiece(x) {
 function majLocalePiece(f) {
   if (!PIECES || !f) return;
   PIECES.enCours = PIECES.enCours.filter(x => x.n !== f.n); PIECES.finis = PIECES.finis.filter(x => x.n !== f.n);
-  if (/^Clôturé/.test(f.statut)) PIECES.finis.unshift(f); else PIECES.enCours.unshift(f);
+  if (/^Clôturé/.test(f.statut) || f.mode === 'Vente' && f.statut === 'Changée chez le client') PIECES.finis.unshift(f); else PIECES.enCours.unshift(f);
   ls.set('dict_pieces', JSON.stringify(PIECES));
 }
 async function etapePiece(n, et, b) {
@@ -1606,7 +1609,7 @@ async function etapePiece(n, et, b) {
   const data = { n, statut: et };
   if (et === 'Commandée') { const c = prompt('N° de commande fournisseur ? (vide si vous ne l\'avez pas)', x.commande || ''); if (c === null) return; if (c.trim()) data.commande = c.trim(); }
   if (et === 'En casier') { const ca = prompt('Dans quel casier ? (nom du praticien)', x.casier || x.cabinet || ''); if (ca === null) return; data.casier = ca.trim(); }
-  if (et === 'Changée chez le client' && !confirm('Pièce changée chez ' + (x.cabinet || 'le client') + ' ? L\'ancienne pièce doit revenir à l\'agence pour être renvoyée.')) return;
+  if (et === 'Changée chez le client' && !confirm('Pièce changée chez ' + (x.cabinet || 'le client') + ' ?' + (x.mode === 'Vente' ? '' : ' L\'ancienne pièce doit revenir à l\'agence pour être renvoyée.'))) return;
   if (et === 'Ancienne pièce renvoyée') { const rm = prompt('N° de retour / RMA du fournisseur ? (vide si aucun)', x.rma || ''); if (rm === null) return; if (rm.trim()) data.rma = rm.trim(); const sv = prompt('N° de suivi du colis ? (vide si aucun)', x.suivi || ''); if (sv === null) return; if (sv.trim()) data.suivi = sv.trim(); }
   if (/^Clôturé/.test(et)) { const mt = prompt(/avoir/.test(et) ? 'Montant de l\'avoir (€ HT) ? (vide si inconnu)' : 'Montant facturé par le fournisseur (€ HT) ? (vide si inconnu)', x.montant || ''); if (mt === null) return; if (mt.trim()) data.montant = mt.trim(); }
   b.disabled = true; b.textContent = '…'; $('err').textContent = '';
@@ -1691,6 +1694,9 @@ function bonPiece(x, w) {
   w.document.close();
 }
 
+</script>
+<script src="devis-sav.js"></script>
+<script>
 const DEVIS_URL = new URLSearchParams(location.search).get('devis');
 if (DEVIS_URL) { MODE = 'devis'; ls.set('dict_mode', MODE); try { history.replaceState(null, '', location.pathname); } catch (e) {} }
 if (!TOKEN && !ls.get('ag_code')) ecranCode(); else ecranDictee(false);
