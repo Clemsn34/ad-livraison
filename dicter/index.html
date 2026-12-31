@@ -599,12 +599,49 @@ function svCorrige(q) {
 }
 function svPreparer(p) {
   if (p === 'codes') SV.codes.docs.forEach((d, i) => { d.h = ' ' + svN((d[8] || '') + ' ' + d[1] + ' ' + d[2] + ' ' + (d[6] || '') + ' ' + (d[7] || '')) + ' '; d.nm = ' ' + svN((d[8] || '') + ' ' + d[1]) + ' '; d.i = i; d.l = []; }), SV.codes.e.forEach(e => SV.codes.docs[e[0]].l.push(e));
-  if (p === 'fichiers') { const ds = SV.fichiers.dossiers.map(d => svN(d[1])); SV.fichiers.fichiers.forEach(f => { f.nm = ' ' + svN(f[1]) + ' '; f.h = f.nm + ds[f[2]] + ' '; if (f.h.indexOf(' melag ') >= 0 && f.h.indexOf('autoclave') >= 0) f.h += 'vacuklav '; }); }
+  if (p === 'fichiers') { const ds = SV.fichiers.dossiers.map(d => svN(d[1])), dg = SV.fichiers.dossiers.map(d => svN(d[1].split(' › ').slice(2).join(' '))); SV.fichiers.fichiers.forEach(f => { f.nm = ' ' + svN(f[1]) + ' '; f.h = f.nm + ds[f[2]] + ' '; f.g = f.nm + dg[f[2]] + ' '; if (f.h.indexOf(' melag ') >= 0 && f.h.indexOf('autoclave') >= 0) f.h += 'vacuklav '; }); }
   if (p === 'pieces') SV.pieces.pieces.forEach(x => { x.h = ' ' + svN(x[0] + ' ' + x[1] + ' ' + (x[7] || '')) + ' '; x.r = x[0].toLowerCase().replace(/[^a-z0-9]/g, ''); x.rf = (x[7] || '').toLowerCase().replace(/[^a-z0-9]/g, ''); });
 }
 // Un mot est trouvé s'il commence un mot du nom ; un nombre doit être le nombre exact (« 23 » n'est pas « 230 »)
 const svA = (h, w) => /^\d+$/.test(w) ? h.indexOf(' ' + w + ' ') >= 0 : w.length < 3 ? h.indexOf(' ' + w + ' ') >= 0 : h.indexOf(' ' + w) >= 0;
 const svMots = q => svN(q).split(' ').filter(w => w && !SV_STOP.test(w)).slice(0, 7);
+// Mots proches : même famille (« réinitialiser » = « réinitialisation », pluriels), sinon petite faute de frappe ou de dictée. Jamais sur un nombre, un code ou une référence.
+const SV_FIN = 'ifications isations issements ification isation ications ication issages issement ateurs atrices ations itions ements ateur atrice ation ition issage ement ables ibles antes euses ifiees ifier ages ants able ible ante euse eurs ions isees ifiee ifies ifie iees iser ises isee age ant eur ion ise ier iee ies ees er ee es ez ir is e s x'.split(' ');
+const SV_IRR = { entretenir: 'entretien', entretient: 'entretien', connexion: 'connect', connexions: 'connect', deconnexion: 'deconnect', eteindre: 'extinct', extinction: 'extinct', refroidir: 'refroid', refroidissement: 'refroid' };
+function svRacine(w) {
+  if (SV_IRR[w]) return SV_IRR[w];
+  let r = w.replace(/^re(?=[aeiou])/, ''); if (r.length < 6) r = w;
+  const m = SV_FIN.find(x => r.endsWith(x) && r.length - x.length >= 4); if (m) r = r.slice(0, -m.length);
+  return r.replace(/(?:is|ifi|ific|at)$/, x => r.length - x.length >= 5 ? '' : x).replace(/([a-z])\1$/, '$1');
+}
+// Une ou deux lettres fausses, oubliées, en trop ou inversées
+function svFaute(a, b, max) {
+  if (Math.abs(a.length - b.length) > max) return false;
+  let p2 = [], p = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) { const c = [i]; let mi = i; for (let j = 1; j <= b.length; j++) { let v = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) v = Math.min(v, p2[j - 2] + 1); c.push(v); if (v < mi) mi = v; } if (mi > max) return false; p2 = p; p = c; }
+  return p[b.length] <= max;
+}
+const SV_VOC = {};
+// Pour chaque mot cherché : les mots de la liste (p = fichiers ou pieces) qui lui ressemblent
+function svProches(p, l, mots, q) {
+  let V = SV_VOC[p]; if (!V || V.l !== l) { V = SV_VOC[p] = { l, m: new Map(), c: {} }; l.forEach(x => (x.g || x.h).split(' ').forEach(w => { if (w.length > 3 && !V.m.has(w) && !/\d/.test(w)) V.m.set(w, svRacine(w)); })); }
+  const refs = ' ' + String(q).split(/\s+/).filter(t => /\d/.test(t) && /[a-z]/i.test(t)).map(svN).join(' ') + ' ';
+  return mots.map(w => {
+    if (w.length < 4 || /\d/.test(w) || refs.indexOf(' ' + w + ' ') >= 0) return [];
+    if (V.c[w]) return V.c[w];
+    const r = svRacine(w), out = []; let connu = false;
+    V.m.forEach((x, v) => { if (v.indexOf(w) === 0) connu = true; else if (x === r) out.push(v); });
+    if (!connu && !out.length && w.length > 4) {
+      const max = w.length > 7 ? 2 : 1; V.m.forEach((x, v) => { if (v[0] === w[0] && (w.length > 5 || v.slice(-1) === w.slice(-1)) && svFaute(w, v, max)) out.push(v); });
+      if (!out.length && r.length > 5) V.m.forEach((x, v) => { if (x[0] === r[0] && svFaute(r, x, 1)) out.push(v); });
+    }
+    return (V.c[w] = out);
+  });
+}
+// 2 = le mot tel quel, 1 = un mot proche, 0 = absent
+const svB = (x, w, pr) => svA(x.h, w) ? 2 : pr.some(v => (x.g || x.h).indexOf(' ' + v + ' ') >= 0) ? 1 : 0;
+// Dit au technicien sur quels mots la liste a été élargie
+const svDitProches = vus => vus.size ? '<p class="meta" style="margin:0 0 6px">Mots proches acceptés : ' + esc([...vus].slice(0, 6).join(', ')) + '</p>' : '';
 function svAnalyse(q) {
   const c = svCorrige(q), tous = svMots(c), motErr = /\b(erreur|error|err|code|alarme|alarm|defaut|fault|panne|message|affiche|dysfonction)/.test(c);
   const fin = (code, modele) => ({ code: code.toUpperCase(), mots: svMots(modele), tous });
@@ -660,7 +697,7 @@ function svAffiche() {
   const an = svPlutotPiece(svAnalyse(SV.q)); let h = '';
   if (an.code) h += svPannes(an); else h += svListeCodes(an);
   const l = svTrouvePieces(an), P = svPieces(an, l), F = svDocuments(an);
-  zp.innerHTML = an.code ? h : ''; z.innerHTML = an.code ? F + P : !h && l.length && !svAppareil(an.tous) ? P + F : F + h + P; svPhotos(z);
+  zp.innerHTML = an.code ? h : ''; z.innerHTML = an.code ? F + P : !h && l.length && l[0][0] > -20 && !svAppareil(an.tous) ? P + F : F + h + P; svPhotos(z);
   const pr = zp.querySelector('[data-auto]'); if (pr) svPage(pr);
   zp.querySelectorAll('[data-tr]').forEach(svTraduire);
 }
@@ -725,11 +762,11 @@ function svCode(b, di, ei) { const d = SV.codes.docs[di], z = b.parentNode.nextE
 function svDocuments(an) {
   if (!SV.fichiers) return '<p class="meta">Liste des documents en cours de chargement…</p>';
   const mots = an.code ? an.mots : an.tous; if (!mots.length) return '';
-  const F = SV.fichiers, r = [];
-  F.fichiers.forEach(f => { let n = 0, s = 0; for (const w of mots) if (svA(f.h, w)) { n++; if (svA(f.nm, w)) s += 3; } if (n === mots.length) { const t = F.types[f[3]]; if (/pdf/.test(t)) s += 3; else if (/image/.test(t)) s -= 3; if (/techni|service|manuel|manual|erreur|error|depann|notice|montage|schema|eclat|spare|maintenance|entretien|procedure/.test(f.nm)) s += 3; if (/ (fr|francais|french) /.test(f.nm)) s += 2; if (/catalog|tarif|brochure|promo|certificat|declaration/.test(f.nm)) s -= 4; r.push([s, f]); } });
+  const F = SV.fichiers, r = [], pr = svProches('fichiers', F.fichiers, mots, SV.q), vus = new Set();
+  F.fichiers.forEach(f => { let n = 0, s = 0; const o = []; for (let i = 0; i < mots.length; i++) { const w = mots[i], b = svB(f, w, pr[i]); if (!b) break; n++; if (b === 2) { if (svA(f.nm, w)) s += 3; } else { s -= 40; pr[i].forEach(v => { if (f.g.indexOf(' ' + v + ' ') >= 0) { o.push(v); if (f.nm.indexOf(' ' + v + ' ') >= 0) s += 1; } }); } } if (n === mots.length) { o.forEach(v => vus.add(v)); const t = F.types[f[3]]; if (/pdf/.test(t)) s += 3; else if (/image/.test(t)) s -= 3; if (/techni|service|manuel|manual|erreur|error|depann|notice|montage|schema|eclat|spare|maintenance|entretien|procedure/.test(f.nm)) s += 3; if (/ (fr|francais|french) /.test(f.nm)) s += 2; if (/catalog|tarif|brochure|promo|certificat|declaration/.test(f.nm)) s -= 4; r.push([s, f]); } });
   if (!r.length) return '<div class="sec">Documents</div><div class="vide">Aucun document ne porte ce nom.</div>';
   r.sort((a, b) => b[0] - a[0] || (a[1][5] < b[1][5] ? 1 : -1)); const n = SV.tout === 'docs' ? 2000 : 6;
-  return '<div class="sec">Documents (' + r.length + ')</div>' + r.slice(0, n).map(x => { const f = x[1]; return '<div class="card" style="padding:8px 12px"><div class="row"><div style="flex:1;min-width:0;overflow-wrap:anywhere">' + iconeF(F.types[f[3]]) + ' <b>' + esc(f[1]) + '</b><div class="meta">' + esc(F.dossiers[f[2]][1].replace(/^Materiel › /, '')) + ' · ' + tailleF(f[4]) + '</div></div><button class="btn-light" onclick="docFichier(this,\'' + esc(f[0]) + '\')">Ouvrir</button><button class="btn-light" aria-label="Ouvrir le dossier" title="Ouvrir le dossier" onclick="docOuvrir(\'' + esc(F.dossiers[f[2]][0]) + '\')">📁</button></div></div>'; }).join('') +
+  return '<div class="sec">Documents (' + r.length + ')</div>' + svDitProches(vus) + r.slice(0, n).map(x => { const f = x[1]; return '<div class="card" style="padding:8px 12px"><div class="row"><div style="flex:1;min-width:0;overflow-wrap:anywhere">' + iconeF(F.types[f[3]]) + ' <b>' + esc(f[1]) + '</b><div class="meta">' + esc(F.dossiers[f[2]][1].replace(/^Materiel › /, '')) + ' · ' + tailleF(f[4]) + '</div></div><button class="btn-light" onclick="docFichier(this,\'' + esc(f[0]) + '\')">Ouvrir</button><button class="btn-light" aria-label="Ouvrir le dossier" title="Ouvrir le dossier" onclick="docOuvrir(\'' + esc(F.dossiers[f[2]][0]) + '\')">📁</button></div></div>'; }).join('') +
     (r.length > n ? '<button class="btn-light" onclick="SV.tout=\'docs\';svAffiche()">Voir toute la liste (' + r.length + ' documents)</button>' : '');
 }
 const svEur = n => n.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
@@ -737,15 +774,15 @@ const svPrix = (ttc, ht) => ttc ? '<b style="font-size:19px;color:var(--navy)">'
 function svTrouvePieces(an) {
   if (!SV.pieces) return [];
   const P = SV.pieces, mots = an.code ? an.mots : an.tous, brut = SV.q.toLowerCase().replace(/[^a-z0-9]/g, ''); if (!mots.length) return [];
-  const r = []; P.pieces.forEach((x, i) => { if (brut.length >= 4 && (x.r.indexOf(brut) >= 0 || x.rf.indexOf(brut) >= 0)) { r.push([x.r === brut || x.rf === brut ? 90 : 50, i]); return; } if (!mots.every(w => svA(x.h, w))) return; const f = P.familles[x[3]]; r.push([(/d[ée]tach/i.test(f) ? 5 : 0) - (/ne se fait plus/i.test(x[1]) ? 6 : 0), i]); });
-  return r.sort((a, b) => b[0] - a[0] || a[1] - b[1]);
+  const pr = svProches('pieces', P.pieces, mots, SV.q), r = []; P.pieces.forEach((x, i) => { if (brut.length >= 4 && (x.r.indexOf(brut) >= 0 || x.rf.indexOf(brut) >= 0)) { r.push([x.r === brut || x.rf === brut ? 90 : 50, i]); return; } let k = 0; for (let j = 0; j < mots.length; j++) { const b = svB(x, mots[j], pr[j]); if (!b) return; if (b === 1) k -= 40; } const f = P.familles[x[3]]; r.push([k + (/d[ée]tach/i.test(f) ? 5 : 0) - (/ne se fait plus/i.test(x[1]) ? 6 : 0), i]); });
+  r.sort((a, b) => b[0] - a[0] || a[1] - b[1]); r.vus = new Set(r.length && r[0][0] < -20 ? pr.flat() : []); return r;
 }
 function svPieces(an, r) {
   if (!SV.pieces) return '<p class="meta">Articles Extrabat en cours de chargement…</p>';
   const P = SV.pieces;
   if (!r.length) return '<div class="sec">Pièces et articles Extrabat</div><div class="vide">Rien dans les articles Extrabat à ce nom.</div>';
   const n = SV.tout === 'pieces' ? 200 : 6;
-  return '<div class="sec">Pièces et articles Extrabat (' + r.length + ')</div>' + r.slice(0, n).map(y => { const x = P.pieces[y[1]]; return '<div class="card"><div class="row" style="align-items:flex-start"><div style="flex:1;min-width:0"><b style="overflow-wrap:anywhere">' + esc(x[1]) + '</b><div class="meta">' + (x[7] ? 'Réf. fabricant <b>' + esc(x[7]) + '</b> · Extrabat ' + esc(x[0]) : 'Réf. <b>' + esc(x[0]) + '</b>') + ' · ' + esc(P.familles[x[3]].replace(/ \/ ?$/, '')) + '</div><div class="prix" style="margin-top:4px">' + svPrix(x[2], x[5]) + '</div></div><div class="ph" data-i="' + y[1] + '"></div></div><div class="phl meta"></div>' +
+  return '<div class="sec">Pièces et articles Extrabat (' + r.length + ')</div>' + svDitProches(r.vus) + r.slice(0, n).map(y => { const x = P.pieces[y[1]]; return '<div class="card"><div class="row" style="align-items:flex-start"><div style="flex:1;min-width:0"><b style="overflow-wrap:anywhere">' + esc(x[1]) + '</b><div class="meta">' + (x[7] ? 'Réf. fabricant <b>' + esc(x[7]) + '</b> · Extrabat ' + esc(x[0]) : 'Réf. <b>' + esc(x[0]) + '</b>') + ' · ' + esc(P.familles[x[3]].replace(/ \/ ?$/, '')) + '</div><div class="prix" style="margin-top:4px">' + svPrix(x[2], x[5]) + '</div></div><div class="ph" data-i="' + y[1] + '"></div></div><div class="phl meta"></div>' +
       '<div class="toolbar" style="margin:8px 0 0">' + (x[4] ? '<button class="btn-light" data-i="' + y[1] + '" onclick="svInfos(this)">ℹ️ Stock et infos</button>' : '') + '<button class="btn-light" onclick="svCommander(' + y[1] + ')">⚙️ Demander</button>' + (x[4] && !x[8] ? '<label class="btn-light" style="cursor:pointer">📷 Ajouter la photo<input type="file" accept="image/*" hidden onchange="svPhotoPrendre(this,' + y[1] + ')"></label>' : '') + '</div><div class="inf"></div></div>'; }).join('') +
     (r.length > n ? '<button class="btn-light" onclick="SV.tout=\'pieces\';svAffiche()">Voir ' + (Math.min(r.length, 200) - n) + ' autres articles</button>' : '') + '<p class="meta">Prix de vente Extrabat, relevés le ' + esc(P.maj) + '. « Stock et infos » donne le prix du moment.</p>';
 }
