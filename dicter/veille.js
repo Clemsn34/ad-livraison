@@ -11,7 +11,14 @@ async function vjEnvoyer() {
 }
 window.addEventListener('online', vjEnvoyer);
 const zoneJour = () => '<p class="err" id="err"></p><div id="ok"></div><div id="vjZ"></div>';
-function initJour(jour) { vjR = null; vjPour = ''; vjJour = jour || ''; vjCharger(); }
+// Notifications déjà actives ici ? Vu sur le téléphone lui-même (autorisation et abonnement), et reconnu par le serveur ; retenu pour ne pas clignoter à l'ouverture
+let vjAbo = '', vjAOuv = false;
+const vjIci = r => !!r.actif && ls.get('dict_vj_ici') === '1' && (!r.abos || !vjAbo || r.abos.includes(vjAbo));
+async function vjVoirAbo() {
+  let e = ''; try { const g = await Promise.race([navigator.serviceWorker.ready, new Promise((o, n) => setTimeout(n, 8000))]), a = Notification.permission === 'granted' && await g.pushManager.getSubscription(); if (a) { e = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(a.endpoint)))].slice(0, 6).map(b => b.toString(16).padStart(2, '0')).join(''); } } catch (x) { if (!x) return; }
+  vjAbo = e; ls.set('dict_vj_ici', e ? '1' : '0'); if (vjR && MODE === 'jour' && $('vjNz') && $('vjNz').dataset.ici !== String(vjIci(vjR)) && !vjSaisie()) vjMontrer();
+}
+function initJour(jour) { vjR = null; vjPour = ''; vjJour = jour || ''; vjAOuv = false; vjCharger(); vjVoirAbo(); }
 // Planning gardé sur le téléphone : affiché tout de suite, puis relu. 20 journées au plus, jamais un jour passé.
 const VJ_L = 'dict_vj_jours', vjAuj = () => new Date().toLocaleDateString('sv-SE');
 const vjLire = () => { try { return JSON.parse(ls.get(VJ_L) || '{}'); } catch (e) { return {}; } };
@@ -79,8 +86,10 @@ function vjMontrer() {
     (moi && r.trafic === false ? '<div class="pj-salle" style="margin-top:14px;border-color:#E3A72F"><label style="display:block;margin:0 0 8px">Clé TomTom (bouchons du matin)</label><input id="vjK" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" style="margin-top:0" placeholder="Collez la clé ici"><label style="display:flex;gap:8px;align-items:center;margin:8px 0;font-weight:500"><input type="checkbox" id="vjKv" style="width:22px;height:22px;flex:none">👁 Afficher le code</label><button class="btn" id="vjKe">Essayer et enregistrer</button><div class="dern" id="vjKm"></div></div>' : '') +
     (moi && r.sms ? '<div class="pj-salle" style="margin-top:14px"><label style="display:block;margin:0 0 4px">SMS de rappel aux cabinets, la veille</label><div class="dern">' + (r.sms.actif ? '<b style="color:var(--ok)">✓ Activés</b>, envoyés par Extrabat entre 15 h 30 et 19 h 30, un seul par cabinet.' : '<b>Arrêtés.</b> Aucun SMS ne part.') + '</div>' +
       '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="ret" id="vsP" ' + bs + '>Voir les prochains SMS</button><button class="' + (r.sms.actif ? 'ret' : 'btn') + '" id="vsA"' + (r.sms.actif ? ' style="border-color:var(--ko);color:var(--ko)"' : '') + '>' + (r.sms.actif ? 'Arrêter' : 'Activer') + '</button></div>' + '<div class="dern" id="vsM" style="white-space:pre-line;margin-top:8px"></div></div>' : '') +
-    (moi ? '<div' + (r.confirmer ? ' hidden' : '') + '><label style="display:block;margin:18px 0 8px">Mon adresse de départ</label><input id="vjA" style="margin-top:0" autocomplete="street-address" value="' + esc(r.adresse) + '" placeholder="Vide = départ du bureau"><div class="dern">Sert seulement à calculer l\'heure de départ. Elle n\'est affichée qu\'à vous.</div><div style="margin:8px 0 18px"><button class="ret" id="vjAe" ' + bs + '>Enregistrer l\'adresse</button></div></div>' +
-      '<label>Notifications sur mon téléphone</label><div class="dern">Vers 16 h la veille : pièces à prendre et heure de départ. Et dès qu\'un rendez-vous est ajouté ou déplacé dans votre agenda Extrabat.</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn" id="vjN">🔔 ' + (r.actif ? 'Activer aussi sur ce téléphone' : 'Activer') + '</button>' + (r.actif ? '<button class="ret" id="vjE" ' + bs + '>Recevoir un essai</button><button class="ret" id="vjC" style="border-color:var(--ko);color:var(--ko)">Couper</button>' : '') + '</div><div class="dern" id="vjM"></div>' : '');
+    (moi ? (r.confirmer ? '' : '<div class="dern" id="vjAz"' + (vjAOuv ? ' hidden' : '') + ' style="display:' + (vjAOuv ? 'none' : 'flex') + ';gap:10px;align-items:center;margin:18px 0 0"><span style="flex:1"><b style="color:var(--ok)">✓</b> ' + (r.adresse ? 'Adresse de départ enregistrée' : 'Départ du bureau') + '</span><button class="ret" id="vjAm" ' + bs + '>Modifier</button></div>') +
+      '<div id="vjAf"' + (r.confirmer || !vjAOuv ? ' hidden' : '') + '><label style="display:block;margin:18px 0 8px">Mon adresse de départ</label><input id="vjA" style="margin-top:0" autocomplete="street-address" value="' + esc(r.adresse) + '" placeholder="Vide = départ du bureau"><div class="dern">Sert seulement à calculer l\'heure de départ. Elle n\'est affichée qu\'à vous.</div><div style="margin:8px 0 0"><button class="ret" id="vjAe" ' + bs + '>Enregistrer l\'adresse</button></div></div>' +
+      '<div id="vjNz" data-ici="' + vjIci(r) + '" style="margin-top:18px">' + (vjIci(r) ? '<div class="dern"><b style="color:var(--ok)">✓</b> Notifications activées sur ce téléphone : la veille vers 16 h, et à chaque rendez-vous ajouté ou déplacé.</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="ret" id="vjE" ' + bs + '>Recevoir un essai</button><button class="ret" id="vjC" style="border-color:var(--ko);color:var(--ko)">Couper</button></div>' :
+        '<label>Notifications sur mon téléphone</label><div class="dern">Vers 16 h la veille : pièces à prendre et heure de départ. Et dès qu\'un rendez-vous est ajouté ou déplacé dans votre agenda Extrabat.' + (r.actif ? ' Déjà actives sur un autre téléphone.' : '') + '</div><button class="btn" id="vjN" style="margin-top:8px">🔔 Activer sur ce téléphone</button>') + '<div class="dern" id="vjM"></div></div>' : '');
   const z = $('vjZ');
   z.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { vjPour = b.dataset.t; vjCharger(); });
   z.querySelectorAll('[data-j]').forEach(b => b.onclick = () => { d.setDate(d.getDate() + Number(b.dataset.j)); vjJour = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); vjCharger(); });
@@ -109,7 +118,8 @@ function vjMontrer() {
     $('vjCo').onclick = () => { if (!$('vjCa').value.trim()) { $('err').textContent = 'Écrivez votre adresse, ou touchez « Je pars du bureau ».'; $('err').scrollIntoView({ block: 'center' }); return; } agir($('vjCo'), 'vt_adresse', () => ({ adresse: $('vjCa').value }), vjCharger)(); };
     $('vjCb').onclick = agir($('vjCb'), 'vt_adresse', () => ({ adresse: '' }), vjCharger);
   }
-  $('vjAe').onclick = agir($('vjAe'), 'vt_adresse', () => ({ adresse: $('vjA').value }), vjCharger);
+  if ($('vjAm')) $('vjAm').onclick = () => { vjAOuv = true; $('vjAz').style.display = 'none'; $('vjAf').hidden = false; $('vjA').focus(); };
+  $('vjAe').onclick = agir($('vjAe'), 'vt_adresse', () => ({ adresse: $('vjA').value }), () => { vjAOuv = false; document.activeElement.blur(); return vjCharger(); });
   if ($('vjK')) {
     $('vjKv').onchange = () => { $('vjK').type = $('vjKv').checked ? 'text' : 'password'; };
     $('vjKe').onclick = async () => { const b = $('vjKe'); b.disabled = true; $('vjKm').textContent = 'Essai en cours…'; let q; try { q = await api('vt_cle', { cle: $('vjK').value }); } catch (e) { q = { ok: false, message: 'Connexion impossible.' }; } b.disabled = false; $('vjKm').textContent = (q.ok ? '✓ Clé enregistrée. ' : '') + q.message; if (q.ok) { $('vjK').value = ''; b.hidden = true; } };
@@ -120,9 +130,9 @@ function vjMontrer() {
       $('vsP').onclick = () => sms($('vsP'), { faire: 'apercu' }, q => { $('vsM').textContent = q.l.length ? q.l.map(x => x.client + (x.mobile ? ' (' + x.mobile + ')' : ' : ⚠ pas de portable dans Extrabat, à appeler') + '\n' + x.texte + (x.texte.length > 160 ? ' [compté 2 SMS]' : '')).join('\n\n') : 'Aucun rendez-vous à rappeler le prochain jour travaillé.'; });
       $('vsA').onclick = () => sms($('vsA'), { faire: r.sms.actif ? 'arret' : 'actif' }, apres);
   }
-  $('vjN').onclick = vjActiver;
+  if ($('vjN')) $('vjN').onclick = vjActiver;
   if ($('vjE')) $('vjE').onclick = agir($('vjE'), 'vt_essai', () => ({}), () => { $('vjM').textContent = '✓ Envoyée : elle doit arriver dans quelques secondes.'; });
-  if ($('vjC')) $('vjC').onclick = agir($('vjC'), 'vt_couper', () => ({}), vjCharger);
+  if ($('vjC')) $('vjC').onclick = agir($('vjC'), 'vt_couper', () => ({}), async () => { try { const a = await (await navigator.serviceWorker.ready).pushManager.getSubscription(); if (a) await a.unsubscribe(); } catch (e) {} ls.set('dict_vj_ici', '0'); vjAbo = ''; vjCharger(); });
 }
 async function vjActiver() {
   const m = $('vjM'), b = $('vjN');
@@ -134,6 +144,6 @@ async function vjActiver() {
     let s = await w.pushManager.getSubscription(); if (s) { const k = s.options && s.options.applicationServerKey; if (!k || String(new Uint8Array(k)) !== String(c)) { await s.unsubscribe(); s = null; } }
     if (!s) s = await w.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: c });
     const r = await api('vt_abonner', { abo: s.toJSON() }); if (!r.ok) { m.textContent = r.message; return; }
-    await vjCharger(); if ($('vjM')) $('vjM').textContent = '✓ Activées sur ce téléphone. Touchez « Recevoir un essai » pour vérifier.';
+    await vjVoirAbo(); await vjCharger(); if ($('vjM')) $('vjM').textContent = 'Touchez « Recevoir un essai » pour vérifier.';
   } catch (e) { m.textContent = 'Activation impossible : ' + e.message; } finally { b.disabled = false; }
 }
