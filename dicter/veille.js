@@ -47,7 +47,7 @@ async function vjCharger() {
       $('vjZ').innerHTML = '<button class="ret" id="vjRe" style="border-color:var(--navy);color:var(--navy)">↻ Réessayer</button>'; $('err').textContent = r.message; $('vjRe').onclick = vjCharger; return true;
     }
     vjRanger(r); if (ouvre) ls.set('dict_vj_ouvre', JSON.stringify({ le: vjAuj(), m: MOI, k: r.pour + '|' + r.jour })); vjEnvoyer(); if (vjSig(r) !== montre && !(montre && vjSaisie())) { vjPoser(r); montre = vjSig(r); }
-    const vieux = Date.now() - (r.lu || 0) > 10 * 60000; vjEtat(vjLu(r) + (vieux && !frais ? ', mise à jour…' : '')); return !vieux;
+    const vieux = Date.now() - (r.lu || 0) > 35 * 60000; vjEtat(vjLu(r) + (vieux && !frais ? ', mise à jour…' : '')); return !vieux;
   };
   const bon = await lire(false); if (perdu()) return;
   (async () => { if (!bon) await lire(true); if (!perdu()) vjSuite(); })();
