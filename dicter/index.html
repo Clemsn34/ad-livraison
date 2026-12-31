@@ -1565,7 +1565,7 @@ function carteInstr(x) {
     (x.garantieInfo || x.garantieDemandee ? '<div class="dern">' + esc(x.garantieInfo) + (x.garantieDemandee ? ' · <b>prise sous garantie demandée</b>' : '') + '</div>' : '') +
     (x.montant ? '<div class="dern">Devis : <b>' + esc(x.montant) + ' €</b>' + (x.dossier ? ' · dossier ' + esc(x.dossier) : '') + '</div>' : (x.dossier ? '<div class="dern">Dossier fournisseur ' + esc(x.dossier) + '</div>' : '')) +
     '<div class="ifrise">' + frise + '</div>' +
-    '<div style="display:flex;gap:6px;flex-wrap:wrap">' + suiv.map(s => '<button class="ret" data-n="' + esc(x.n) + '" data-et="' + esc(s) + '"' + (s === 'Devis refusé' ? ' style="border-color:var(--ko);color:var(--ko)"' : '') + '>› ' + esc(s) + '</button>').join('') +
+    riCarte(x) + '<div style="display:flex;gap:6px;flex-wrap:wrap">' + suiv.map(s => '<button class="ret" data-n="' + esc(x.n) + '" data-et="' + esc(s) + '"' + (s === 'Devis refusé' ? ' style="border-color:var(--ko);color:var(--ko)"' : '') + '>› ' + esc(s) + '</button>').join('') +
     '<button class="ret" style="border-color:var(--navy);color:var(--navy)" data-bon="' + esc(x.n) + '">🖨 Bon</button><button class="ret" style="border-color:var(--line);color:var(--muted)" data-ouv="' + esc(x.n) + '">' + (ouv ? 'Fermer' : '✎ Détails') + '</button></div>' +
     (ouv ? '<div style="display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line);padding-top:8px">' +
       '<label>N° de dossier / RMA fournisseur</label><input id="iD_' + esc(x.n) + '" value="' + esc(x.dossier) + '">' +
@@ -1877,6 +1877,7 @@ function bonPiece(x, w) {
 <script src="devis-sav.js"></script>
 <script src="bon-sav.js"></script>
 <script src="veille.js"></script>
+<script src="../consommable/devis-rep.js"></script>
 <script>
 const DEVIS_URL = new URLSearchParams(location.search).get('devis');
 // « Devis matériel » ouvert dans l'Agence, sur l'ordinateur : seulement cet écran, sans le bandeau ni les autres boutons
