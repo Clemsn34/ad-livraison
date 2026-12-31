@@ -134,7 +134,7 @@
   const LECT_OPS = { souscr: ['souscriptions'], clients: ['clients'], installs: ['chantiers'], prets: ['prets'], atelier: ['atelier'], revs: ['revisions', 'ctr_liste'], financement: ['proj_catalogue'], conso: ['conso'], pretsc: ['prets_conso'], demandes: ['demandes', 'projets', 'resultats'], docs: ['docs_societe'], devis: ['devis_init'], conges: ['conges'], formations: ['form_liste', 'form_suivi'], instr: ['instr_liste'], pieces: ['piece_liste'], publier: ['publications'], prospects: ['prospects'] };
   const LECT = { factures: 1 }; Object.keys(LECT_OPS).forEach(k => LECT_OPS[k].forEach(o => { LECT[o] = 1; }));
   // Appels qui ne modifient rien : ils ne périment pas la mémoire
-  const SANS_EFFET = /^(init|login|form_liste|form_suivi|form_fournisseurs|form_traiteur|form_visuel|form_convertir|rch_prep|pret_photo_ouvrir|cab_docs|client_dossiers|fiche_client|parc_cabinet|doc_recherche|doc_dossier|doc_panne|sav_versions|sav_partie|sav_page|sav_doc|resultats|projets|postes|doublons|devis_liste|exb_fiche|modele_textes|modele_apercu|doc_fichier|cab_doc_ouvrir|doc_ouvrir|facture_pdf|factures_envoyees|traduire|tache_infos|install_exb_chercher|tache_photo_ouvrir|notif_etat|install_exb_etat|souscriptions|sous_test_pdf|tdv_client|tdv_materiel|tdv_apercu|ri_prepare|ri_apercu|tdv_liste|tdv_modele|cabInfo|accesLire|parcRenouveler|cl_liste|cl_prep|cl_fiche)$/;
+  const SANS_EFFET = /^(init|login|form_liste|form_suivi|form_fournisseurs|form_traiteur|form_visuel|form_convertir|rch_prep|pret_photo_ouvrir|cab_docs|client_dossiers|fiche_client|parc_cabinet|doc_recherche|doc_dossier|doc_panne|sav_versions|sav_partie|sav_page|sav_doc|resultats|projets|postes|doublons|devis_liste|exb_fiche|modele_textes|modele_apercu|doc_fichier|cab_doc_ouvrir|doc_ouvrir|facture_pdf|factures_envoyees|traduire|tache_infos|install_exb_chercher|tache_photo_ouvrir|notif_etat|install_exb_etat|souscriptions|sous_test_pdf|tdv_client|tdv_materiel|tdv_apercu|ri_prepare|ri_apercu|tdv_liste|tdv_modele|cabInfo|accesLire|parcRenouveler|cl_liste|cl_prep|cl_fiche|rc_chercher|rc_cabinet)$/;
   const MEM = {}, EN_COURS = {}, ATTENTE = {}; let GEN = 0, saisie = false, TABS = [];
   const cleMem = op => cleCache() + '|' + op;
   const bdd = new Promise(res => { try { const q = indexedDB.open('agence_lect', 1); q.onupgradeneeded = () => q.result.createObjectStore('l'); q.onsuccess = () => res(q.result); q.onerror = () => res(null); q.onblocked = () => res(null); } catch (e) { res(null); } });
@@ -300,7 +300,7 @@
     document.body.classList.toggle('dsv', onglet === 'dsav');   // devis d'intervention : bandeau réduit, tout tient à l'écran
     document.getElementById('sousnav').innerHTML = sous.length > 1 ? sous.map(t => '<button class="' + (onglet === t[0] ? 'on' : '') + '" onclick="aller(\'' + t[0] + '\')">' + t[1] + (t[2] ? '<span class="nb">' + t[2] + '</span>' : '') + '</button>').join('') : '';
     const rq = document.getElementById('rechQ'); if (rq && document.activeElement !== rq) rq.value = RQ;
-    ({ recherche: vueRecherche, taches: vueTaches, clients: vueClients, installs: vueInstalls, conso: vueConso, demandes: vueDemandes, orga: vueOrga, docs: vueDocs, revs: vueRevs, chantiers: vueChantiers, devis: vueDevis, prets: vuePrets, pretsc: () => vuePretsC(), atelier: vueAtelier, instr: vueInstr, pieces: vuePieces, publier: vuePublier, aide: vueAide, doctech: vueDocTech, prospects: vueProspects, souscr: vueSouscr, financement: vueFinancement, conges: vueConges, formations: vueFormations, dmat: vueDevisMat, sdev: vueSuiviDevis, classeurs: () => { if (window.vueClasseurs) vueClasseurs(); else document.getElementById('main').innerHTML = '<div class="vide">Chargement… Rechargez la page si rien ne s\'affiche.</div>'; }, dsav: () => { if (window.vueDevisPc) vueDevisPc(); else document.getElementById('main').innerHTML = '<div class="vide">Chargement… Rechargez la page si rien ne s\'affiche.</div>'; } })[onglet]();
+    ({ recherche: vueRecherche, taches: vueTaches, clients: vueClients, installs: vueInstalls, conso: vueConso, demandes: vueDemandes, orga: vueOrga, docs: vueDocs, revs: vueRevs, chantiers: vueChantiers, devis: vueDevis, prets: vuePrets, pretsc: () => vuePretsC(), matc: () => vueMatClients(), atelier: vueAtelier, instr: vueInstr, pieces: vuePieces, publier: vuePublier, aide: vueAide, doctech: vueDocTech, prospects: vueProspects, souscr: vueSouscr, financement: vueFinancement, conges: vueConges, formations: vueFormations, dmat: vueDevisMat, sdev: vueSuiviDevis, classeurs: () => { if (window.vueClasseurs) vueClasseurs(); else document.getElementById('main').innerHTML = '<div class="vide">Chargement… Rechargez la page si rien ne s\'affiche.</div>'; }, dsav: () => { if (window.vueDevisPc) vueDevisPc(); else document.getElementById('main').innerHTML = '<div class="vide">Chargement… Rechargez la page si rien ne s\'affiche.</div>'; } })[onglet]();
   }
   function aller(o) {
     onglet = o; PD = []; facVue = false; saisie = false;
@@ -873,9 +873,9 @@ function reduirePhotoBrute(file) {
     } else if (PE.terminer) h += '<div class="toolbar"><button class="btn-light" onclick="peEnregistrer(this)">Passer l\'installation en « Réalisée » sans matériel</button></div>';
     h += '<div class="sec">Déjà enregistré (' + PE.parc.length + ')</div>' + (PE.parc.length ? Object.keys(parSalle).sort().map(sa => '<div style="margin:6px 0"><b style="color:var(--navy)">' + esc(sa) + '</b>' +
       parSalle[sa].map(a => '<div class="row" style="padding:3px 0;border-bottom:1px solid var(--line)"><div style="flex:1">🔧 <b>' + esc(a.designation) + '</b>' + (a.couleur ? ' · ' + esc(a.couleur) : '') + (a.serie ? ' · n° <b>' + esc(a.serie) + '</b>' : ' · <span style="color:var(--ko)">n° de série manquant</span>') +
-        '<span class="meta"> · ' + esc(a.categorie) + (a.cabinet !== PE.cabinet ? ' · ' + esc(a.cabinet) : '') + (a.facture ? ' · ' + esc(a.facture) : '') + (a.installeLe ? ' · ' + esc(a.installeLe) : '') + '</span>' + (a.composants ? '<div class="meta">' + esc(a.composants) + '</div>' : '') + (a.corrige ? '<div class="meta">N° corrigé par ' + esc(a.corrige.par) + ' le ' + esc(a.corrige.le) + (a.corrige.ancien ? ', avant : ' + esc(a.corrige.ancien) : '') + '</div>' : '') + '</div>' +
+        '<span class="meta"> · ' + esc(a.categorie) + (a.cabinet !== PE.cabinet ? ' · ' + esc(a.cabinet) : '') + (a.facture ? ' · ' + esc(a.facture) : '') + (a.installeLe ? ' · ' + esc(a.installeLe) : '') + '</span>' + (a.composants ? '<div class="meta">' + esc(a.composants) + '</div>' : '') + (a.corrige ? '<div class="meta">N° corrigé par ' + esc(a.corrige.par) + ' le ' + esc(a.corrige.le) + (a.corrige.ancien ? ', avant : ' + esc(a.corrige.ancien) : '') + '</div>' : '') + '<div class="rcg" data-n="' + esc(a.n) + '"></div></div>' +
         '<button class="btn-light" title="Corriger le n° de série" onclick="peSerie(this,\'' + esc(a.n) + '\')">✏ N°</button><button class="btn-light" title="Retirer" onclick="peSuppr(this,\'' + esc(a.n) + '\')">🗑</button></div>').join('') + '</div>').join('') : '<div class="vide">Rien d\'enregistré pour l\'instant.</div>');
-    box.innerHTML = h + '</div>' + datalistCabs();
+    box.innerHTML = h + '<div id="rcParc"></div></div>' + datalistCabs(); rcParc();
   }
   function peLigne() { PE.lignes.push({ cabinet: PE.cabinet, cabId: PE.cabId, salle: '', couleur: '', categorie: 'Autre', designation: '', serie: '', composants: '', facture: '' }); peAfficher(); }
   async function peLire(code) {
@@ -2300,7 +2300,7 @@ function reduirePhotoBrute(file) {
 
   // ---------------- Rubriques, recherche globale, liens entre onglets ----------------
   const RUBRIQUES = [['jour', '🗂️ Administratif', ['taches', 'demandes', 'conges']], ['sav', '🔧 SAV', ['doctech', 'dsav', 'pieces', 'instr', 'prets', 'atelier', 'revs']],
-    ['cab', '👥 Cabinets', ['clients', 'installs', 'classeurs']], ['com', '💶 Commercial', ['prospects', 'souscr', 'dmat', 'sdev', 'devis', 'financement', 'formations']], ['conso', '📦 Consommables', ['conso', 'pretsc']], ['docs', '📁 Documents', ['docs', 'publier', 'aide']]];
+    ['cab', '👥 Cabinets', ['clients', 'installs', 'classeurs']], ['com', '💶 Commercial', ['prospects', 'souscr', 'dmat', 'sdev', 'devis', 'financement', 'formations']], ['conso', '📦 Consommables', ['conso', 'matc', 'pretsc']], ['docs', '📁 Documents', ['docs', 'publier', 'aide']]];
   let RQ = '';
   function rechercher(v) { RQ = v; clearTimeout(window.__rq); window.__rq = setTimeout(() => { if (RQ.trim().length >= 2) { onglet = 'recherche'; afficher(); } else if (onglet === 'recherche') { onglet = 'taches'; afficher(); } }, 250); }
   // ---------------- Formations (AFGSU, présentations…) : tableau, visuel (photo, flyer) et page d'inscription ----------------
@@ -3035,6 +3035,7 @@ function reduirePhotoBrute(file) {
       bloc('👥 Cabinets', cs, c => '<div class="card" style="padding:8px 12px;cursor:pointer" onclick="allerCab(\'' + esc(c.id) + '\',\'' + esc(c.nom).replace(/'/g, '') + '\')"><b>' + esc(c.nom) + '</b><div class="meta">' + esc([c.ville, c.id].filter(Boolean).join(' · ')) + '</div></div>') +
       bloc('🏗 Installations', ins, i => '<div class="card" style="padding:8px 12px;cursor:pointer" onclick="RQ=\'\';aller(\'installs\')"><b>' + esc(i.cabinet) + '</b> <span class="bdg">' + esc(i.statut) + '</span><div class="meta">' + esc([i.n, i.date, i.materiel].filter(Boolean).join(' · ')) + '</div></div>');
     main.innerHTML = '<h2>Recherche : « ' + esc(RQ) + ' »</h2>' + (h || '<div class="vide">Rien trouvé. Essayez un autre mot (nom du cabinet, référence, n° de fiche…).</div>');
+    rcRecherche();
   }
   // Fiche cabinet : tout ce qui est en cours pour lui (tâches, pièces, instruments)
 
@@ -3999,6 +4000,7 @@ function reduirePhotoBrute(file) {
 <script src="devis-pc.js"></script>
 <script src="classeurs.js"></script>
 <script src="ameliorer.js"></script>
+<script src="recensement.js"></script>
 <script src="../dicter/devis-sav.js"></script>
 <script src="../consommable/prets.js"></script>
 <script src="../consommable/devis-rep.js"></script>
