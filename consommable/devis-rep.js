@@ -1,4 +1,5 @@
-// Devis de réparation d'un instrument, avec nos forfaits (serveur : DevisInstr.gs). Chargé par Consommable, Agence et Dictée.
+// Devis de réparation d'un instrument, avec nos forfaits (serveur : DevisInstr.gs). Fait par l'équipe matériel seule
+// (Agence, Dictée) ; dans l'appli Consommable, la fiche montre seulement où en est le devis.
 let RIV = null;   // devis ouvert : { n, d (réponse ri_prepare), lignes, vu (aperçu), pdf, demande }
 const riEur = v => (Number(v) || 0).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
 const riB = (fond, plus) => 'font:inherit;font-weight:700;border-radius:10px;padding:10px 14px;cursor:pointer;border:2px solid var(--navy);' + (fond ? 'background:var(--navy);color:#fff;' : 'background:#fff;color:var(--navy);') + (plus || '');
@@ -6,7 +7,7 @@ const riB = (fond, plus) => 'font:inherit;font-weight:700;border-radius:10px;pad
 function riCarte(o) {
   const i = o.devisInfo, fini = /^(Devis accepté|Retour demandé|Retourné au client)$/.test(o.statut);
   const etat = !o.devis || !i ? '' : '<div class="meta dern" style="margin-top:6px">📄 Devis <b>' + esc(o.devis) + '</b> · ' + riEur(i.ttc) + ' TTC · ' + (i.valide ? '<b style="color:#1E8449">✓ validé le ' + esc(i.valide) + '</b>' + (i.par ? ' par ' + esc(i.par.replace(' (en ligne)', ', en ligne')) : '') : i.envoye ? 'envoyé le ' + esc(i.envoye) + ' à ' + esc(i.email) + ', en attente de validation' : '<b style="color:#C0392B">pas encore envoyé</b>') + '</div>';
-  if (o.garantie === 'Sous garantie' || fini || (i && i.valide)) return etat;
+  if ((typeof APP !== 'undefined' && APP === 'conso') || o.garantie === 'Sous garantie' || fini || (i && i.valide)) return etat;
   return etat + '<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><button style="' + riB(!o.devis, 'padding:8px 14px') + '" data-ri="' + esc(o.n) + '">📄 ' + (o.devis ? 'Refaire le devis' : 'Faire le devis') + '</button>' + (o.devis && i ? '<button style="' + riB(false, 'padding:8px 14px') + '" data-ri-env="' + esc(o.n) + '" data-mel="' + esc(i.email) + '">✉ ' + (i.envoye ? 'Renvoyer' : 'Envoyer') + '</button>' : '') + '</div>';
 }
 document.head.insertAdjacentHTML('beforeend', '<style>.riL{align-items:flex-start!important}.riT{flex:1}.riBt{display:flex;flex-direction:column;gap:6px;align-items:flex-end}@media(max-width:640px){.riL{flex-wrap:wrap}.riT{flex:1 1 100%}.riBt{flex-direction:row;flex-wrap:wrap}}</style>');
