@@ -164,8 +164,8 @@
     ajouterLignes(l.map(x => ligne(Object.assign({ facture: code }, x), date))); if (!muet) ecran();
   }
   const pris = () => C.lignes.filter(a => a.on), comptes = () => pris().filter(a => !LISTE_SEULE.test(a.categorie));
-  const fauteuils = () => pris().filter(a => /fauteuil/i.test(a.categorie));
-  function journaliers() { return L.fiches.filter(f => f.type === 'journalier' && (C.journalier ? C.journalier.includes(f.id) : /fauteuil/i.test(f.nom) ? fauteuils().length : pris().some(a => note(f, a)))); }
+  // La fiche d'entretien journalier du fauteuil va dans tous les classeurs (choix de Clément, 31/12/2026)
+  function journaliers() { return L.fiches.filter(f => f.type === 'journalier' && (C.journalier ? C.journalier.includes(f.id) : /fauteuil/i.test(f.nom) || pris().some(a => note(f, a)))); }
   function etat() {
     const n = comptes().length, sans = pris().filter(a => !a.serie.trim()).length, simples = pris().filter(a => a.fiche === SIMPLE).length, h = [];
     h.push(n >= MINI ? '<span class="bdg v">' + n + ' appareils : classeur à fournir</span>' : '<span class="bdg o">' + n + ' appareil' + (n > 1 ? 's' : '') + ' : le classeur se donne à partir de ' + MINI + '</span>');
