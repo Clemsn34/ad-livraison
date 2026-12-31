@@ -1,6 +1,6 @@
 // Prêts de l'équipe consommable : quoi, à qui, depuis quand (serveur : PretsConso.gs). Chargé par les applis Consommable et Agence.
 let PTC = null, pcoForm = null, pcoFiltre = '', pcoVoirFinis = false;
-const PCO_TYPES = ['Selle', 'Tabouret', 'Lampe à polymériser', 'Moteur d\'endodontie', 'Localisateur d\'apex', 'Aéropolisseur', 'Loupes', 'Coffret d\'essai', 'Autre'];
+const PCO_TYPES = ['Selle', 'Tabouret', 'Lampe à polymériser', 'Moteur d\'endodontie', 'Localisateur d\'apex', 'Aéropolisseur', 'Loupes', 'Turbine', 'Contre-angle', 'Pièce à main', 'Micromoteur', 'Détartreur', 'Coffret d\'essai', 'Autre'];
 const pcoSimple = x => String(x || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 const pcoIso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 const pcoFr = s => s ? s.split('-').reverse().join('/') : '';
@@ -11,6 +11,20 @@ function pcoDepuis(s) {
   const m = Math.floor(j / 30.44); return m < 24 ? 'depuis ' + m + ' mois' : 'depuis ' + Math.floor(m / 12) + ' ans';
 }
 const pcoNom = x => [x.type, x.article].filter(Boolean).join(' ');
+
+// ---- Lien avec les réparations d'instruments : prêt fait pendant la réparation
+async function pcoCharger() { if (PTC) return; try { const d = await api('prets_conso'); if (d.ok) PTC = d; } catch (e) {} }
+function pcoReparation(o) {
+  if (!PTC) return '';
+  const l = PTC.cours.filter(x => x.rep === o.n), rendu = o.statut === 'Retourné au client';
+  return l.map(x => '<div style="margin-top:6px"><span class="bdg ' + (rendu ? 'r' : 'o') + '">🔁 ' + (rendu ? 'Prêt à récupérer : ' : 'En prêt chez le client : ') + esc(pcoNom(x)) + ' · ' + pcoDepuis(x.le) + '</span></div>').join('') +
+    (rendu || l.length ? '' : '<div style="margin-top:6px"><button class="btn-light" style="padding:5px 11px;font-size:13px" onclick="pcoPreterPour(\'' + esc(o.n) + '\')">🔁 Prêter un instrument pendant la réparation</button></div>');
+}
+function pcoPreterPour(n) {
+  const o = IN.enCours.find(x => x.n === n); if (!o) return;
+  pcoForm = Object.assign(pcoVide(), { articles: [{ type: o.type || 'Autre', article: '', serie: '' }], cabinet: o.cabinet, cabId: o.cabId, cabAvant: o.cabinet, rep: o.n }); pcoFiltre = '';
+  aller('pretsc');
+}
 
 async function vuePretsC() {
   const main = document.getElementById('main');
@@ -38,14 +52,14 @@ function pcoCarte(x) {
   return '<div class="card" data-pret="' + esc(x.n) + '"' + (x.retard ? ' style="border-color:#C0392B"' : '') + '><div class="row" style="align-items:flex-start;flex-wrap:wrap"><div style="flex:1;min-width:210px"><b style="color:var(--navy);font-size:15px">' + esc(pcoNom(x)) + '</b>' + (x.serie ? '<span class="meta"> · n° ' + esc(x.serie) + '</span>' : '') +
     '<div style="margin-top:4px">Chez <b>' + esc(x.cabinet) + '</b>' + (x.praticien ? ' · ' + esc(x.praticien) : '') + '</div>' +
     '<div style="margin-top:6px"><span class="bdg ' + (x.retard ? 'r' : vieux ? 'o' : 'v') + '">' + pcoDepuis(x.le) + '</span>' + (x.retard ? '<span class="bdg r">retour en retard</span>' : '') + (x.agence ? '<span class="bdg">noté dans l\'Agence</span>' : '') + '</div>' +
-    '<div class="meta" style="margin-top:4px">Prêté le ' + pcoFr(x.le) + (x.par ? ' · noté par ' + esc(x.par) : '') + (x.retour ? ' · retour prévu le ' + pcoFr(x.retour) : '') + (x.notes ? ' · ' + esc(x.notes) : '') + '</div></div>' +
+    '<div class="meta" style="margin-top:4px">Prêté le ' + pcoFr(x.le) + (x.par ? ' · noté par ' + esc(x.par) : '') + (x.retour ? ' · retour prévu le ' + pcoFr(x.retour) : '') + (x.rep ? ' · pendant la réparation ' + esc(x.rep) : '') + (x.notes ? ' · ' + esc(x.notes) : '') + '</div></div>' +
     '<div class="toolbar" style="margin:0"><button class="btn" data-pco="finir" data-n="' + esc(x.n) + '">Récupéré ✓</button>' + (x.agence ? '' : '<button class="btn-light" data-pco="modifier" data-n="' + esc(x.n) + '">✎ Modifier</button>') + '</div></div></div>';
 }
 // ---- Formulaire : nouveau prêt (plusieurs articles possibles pour le même cabinet) ou correction
 const pcoVide = () => ({ n: '', jeton: Date.now(), articles: [{ type: 'Selle', article: '', serie: '' }], cabinet: '', praticien: '', le: pcoIso(new Date()), retour: '', notes: '' });
 function pcoFormulaire() {
   const F = pcoForm;
-  return '<div class="card" id="pcoF" style="border-color:var(--gold)"><b style="color:var(--navy)">' + (F.n ? 'Modifier le prêt' : 'Nouveau prêt') + '</b>' +
+  return '<div class="card" id="pcoF" style="border-color:var(--gold)"><b style="color:var(--navy)">' + (F.n ? 'Modifier le prêt' : 'Nouveau prêt') + '</b>' + (F.rep ? '<div class="meta">Pendant la réparation ' + esc(F.rep) + '</div>' : '') +
     F.articles.map((a, i) => '<div class="g3" data-art="' + i + '"><div><label>Ce qui est prêté' + (F.articles.length > 1 ? ' (article ' + (i + 1) + ')' : '') + '</label><select data-k="type">' + PCO_TYPES.concat(a.type && PCO_TYPES.indexOf(a.type) < 0 ? [a.type] : []).map(t => '<option' + (t === a.type ? ' selected' : '') + '>' + esc(t) + '</option>').join('') + '</select></div>' +
       '<div><label>Modèle, couleur</label><input data-k="article" list="pcoArts" placeholder="Ex. : Poney noire, taille M" value="' + esc(a.article) + '"></div>' +
       '<div><label>N° de série (facultatif)</label><input data-k="serie" value="' + esc(a.serie) + '"></div></div>').join('') +
@@ -71,14 +85,14 @@ async function pcoAction(b) {
   const k = b.dataset.pco, n = b.dataset.n;
   if (k === 'annuler') { pcoForm = null; return vuePretsC(); }
   if (k === 'article' || k === 'moins') { pcoLire(); if (k === 'moins') pcoForm.articles.pop(); else pcoForm.articles.push({ type: pcoForm.articles[pcoForm.articles.length - 1].type, article: '', serie: '' }); return vuePretsC(); }
-  if (k === 'modifier') { const x = PTC.cours.find(y => y.n === n); pcoForm = { n, articles: [{ type: x.type, article: x.article, serie: x.serie }], cabinet: x.cabinet, cabId: x.cabId, cabAvant: x.cabinet, praticien: x.praticien, le: x.le, retour: x.retour, notes: x.notes }; return vuePretsC(); }
+  if (k === 'modifier') { const x = PTC.cours.find(y => y.n === n); pcoForm = { n, articles: [{ type: x.type, article: x.article, serie: x.serie }], cabinet: x.cabinet, cabId: x.cabId, cabAvant: x.cabinet, praticien: x.praticien, le: x.le, retour: x.retour, notes: x.notes, rep: x.rep }; return vuePretsC(); }
   if (k === 'enregistrer') {
     pcoLire(); const F = pcoForm, err = document.getElementById('pcoE'); err.textContent = '';
     if (F.cabinet.length < 3) { err.textContent = 'Indiquez à qui le matériel est prêté.'; return; }
     if (!F.le) { err.textContent = 'Indiquez la date du prêt.'; return; }
     if (F.articles.some(a => a.type === 'Autre' && !a.article)) { err.textContent = 'Précisez ce qui est prêté.'; return; }
     const c = pcoCab(F.cabinet), t = b.textContent; b.disabled = true; b.textContent = 'Enregistrement…';
-    let r; try { r = await api(F.n ? 'pretc_modifier' : 'pretc_nouveau', { n: F.n, jeton: F.jeton, articles: F.articles, cabinet: c ? c.nom : F.cabinet, cabId: c ? c.id : F.cabAvant === F.cabinet ? F.cabId || '' : '', praticien: F.praticien, le: F.le, retour: F.retour, notes: F.notes }); }
+    let r; try { r = await api(F.n ? 'pretc_modifier' : 'pretc_nouveau', { n: F.n, jeton: F.jeton, articles: F.articles, cabinet: c ? c.nom : F.cabinet, cabId: c ? c.id : F.cabAvant === F.cabinet ? F.cabId || '' : '', praticien: F.praticien, le: F.le, retour: F.retour, notes: F.notes, rep: F.rep || '' }); }
     catch (e) { r = { ok: false, message: 'Connexion impossible, réessayez.' }; }
     if (!r.ok) { b.disabled = false; b.textContent = t; err.textContent = r.message; return; }
     pcoForm = null; return pcoRelire();
