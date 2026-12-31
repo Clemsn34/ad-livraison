@@ -1,7 +1,7 @@
 // Coquille de l'appli gardée sur le téléphone (jamais les données ni les appels au serveur)
 // Page de l'appli : toujours la dernière version en ligne (copie gardée seulement si pas de réseau)
-const CACHE = 'ad-agence-v108';
-const FICHIERS = ['./', 'index.html', 'logo.png', 'manifest.json', 'devis-pc.js', 'devis-pc.css', 'classeurs.js', 'recensement.js', '../consommable/prets.js', '../consommable/devis-rep.js', '../dicter/devis-sav.js'];
+const CACHE = 'ad-agence-v109';
+const FICHIERS = ['./', 'index.html', 'logo.png', 'manifest.json', 'devis-pc.js', 'devis-pc.css', 'classeurs.js', 'ameliorer.js', 'recensement.js', '../consommable/prets.js', '../consommable/devis-rep.js', '../dicter/devis-sav.js'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(FICHIERS.map(f => new Request(f, { cache: 'reload' }))).catch(() => {}))); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== CACHE).map(x => caches.delete(x)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {
