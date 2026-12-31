@@ -24,7 +24,10 @@
 <p>Votre heure de départ, vos rendez-vous et ce qu'il faut prendre, directement sur l'écran d'accueil.</p>
 <img src="apercu.png" alt="Aperçu du widget avec un exemple fictif : heure de départ, rendez-vous et pièces à cocher" width="680" height="880">
 <a class="btn" href="ma-journee-ad.apk" download>1. Télécharger l'appli</a>
-<h2>Ensuite, une seule fois</h2>
+<p class="n" id="v" style="text-align:center;margin:8px 0 0"></p>
+<script>fetch('version.json', { cache: 'no-store' }).then(r => r.json()).then(j => { document.getElementById('v').textContent = 'Version ' + j.version; }).catch(() => {});</script>
+<p class="n">Déjà installée ? Téléchargez et installez par-dessus : votre code et votre widget restent en place.</p>
+<h2>La première fois seulement</h2>
 <ol start="2">
 <li>Ouvrez le fichier téléchargé. Si Android dit que l'installation est bloquée, touchez <b>Paramètres</b>, activez <b>Autoriser cette source</b>, puis revenez en arrière.</li>
 <li>Touchez <b>Installer</b>. Google Play Protect peut proposer d'analyser l'appli : acceptez, l'analyse est normale pour une appli qui ne vient pas du Play Store.</li>

@@ -16,6 +16,7 @@
   body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; background: var(--bg); color: var(--text); display: flex; flex-direction: column; }
   header { background: var(--navy); color: #fff; padding: 14px 18px 12px; border-bottom: 3px solid var(--gold); display: flex; align-items: center; gap: 10px; }
   header b { font-size: 17px; } header small { display: block; color: #AFC0DA; font-size: 12px; }
+  #ver { background: none; border: 0; padding: 4px 12px 4px 0; color: #AFC0DA; font: inherit; font-size: 12px; text-align: left; }
   header a { margin-left: auto; color: #AFC0DA; font-size: 13px; text-decoration: none; border: 1px solid #3A4D73; border-radius: 16px; padding: 4px 10px; }
   main { flex: 1; padding: 18px; display: flex; flex-direction: column; gap: 12px; max-width: 560px; width: 100%; margin: 0 auto; }
   .mic { align-self: center; width: 132px; height: 132px; border-radius: 50%; border: 0; background: var(--navy); box-shadow: 0 0 0 5px var(--gold), 0 8px 24px rgba(15,35,71,.25); display: grid; place-items: center; margin: 10px 0 4px; cursor: pointer; }
@@ -108,7 +109,7 @@
 </head>
 <body>
 <header>
-  <div><b>Dicter</b><small>Alternative Dentaire · Agence</small></div>
+  <div><b>Dicter</b><small>Alternative Dentaire · Agence</small><button id="ver" type="button" hidden></button></div>
   <a href="../agence/">Mes tâches</a>
 </header>
 <main id="main"></main>
@@ -1858,6 +1859,12 @@ if ('serviceWorker' in navigator) {
     if (!touche) { location.reload(); return; } if ($('majV')) return;
     document.body.insertAdjacentHTML('afterbegin', '<button id="majV" style="position:sticky;top:0;z-index:99;width:100%;padding:12px;border:0;background:var(--gold);color:var(--navy);font:inherit;font-weight:700">↻ Nouvelle version : touchez pour mettre à jour</button>'); $('majV').onclick = () => location.reload();
   });
+  // Numéro de version : lu dans la coquille gardée sur le téléphone (nom du cache de sw.js), jamais recopié ici. La plus ancienne est celle affichée, tant que la nouvelle n'a pas pris la main.
+  const vNum = async () => { const l = (await caches.keys()).map(x => +(/^ad-dicter-v(\d+)$/.exec(x) || [])[1]).filter(Boolean); return l.length ? Math.min(...l) : 0; };
+  const vDire = (n, t) => { if (n) { $('ver').textContent = 'Version ' + n + (t ? ' · ' + t : ''); $('ver').hidden = false; } };
+  navigator.serviceWorker.ready.then(vNum).then(n => { vDire(n); $('ver').onclick = async () => {
+    vDire(n, 'vérification…'); try { const r = await navigator.serviceWorker.ready; await r.update(); vDire(n, r.installing || r.waiting || $('majV') || await vNum() !== n ? 'nouvelle version trouvée' : 'à jour'); } catch (e) { vDire(n, 'pas de réseau'); }
+  }; }).catch(() => {});
   navigator.serviceWorker.register('sw.js').then(r => { document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); }); }).catch(() => {});
 }
 </script>
