@@ -126,7 +126,7 @@ const EQUIPE = D && D.equipe ? D.equipe.map(e => e.prenom) : [MOI];
 // Onglet Devis réservé à Clément (gérant)
 const DEVIS_OK = !D || !!D.voitTout || /^cl[ée]ment$/i.test(MOI);
 // Ma journée : ouverte aux techniciens par Clément (31/12/2026) ; les droits sont contrôlés par le serveur
-const CONSO_OUVERT = false;   // équipe consommable (Jessika, Mathylda, Sabrina) : ouvrir seulement avec l'accord de Clément, avec la propriété VT_CONSO du serveur
+const CONSO_OUVERT = true;   // équipe consommable (Jessika, Mathylda, Sabrina) : ouvert le 31/12/2026 avec l'accord de Clément ; va avec la propriété VT_CONSO du serveur
 const JOUR_OK = DEVIS_OK || (CONSO_OUVERT && D.estAD === false && /^(jessika|mathylda|sabrina)$/i.test(MOI)) || (D.estAD !== false && /^(bruno|alexandre|matthieu|no[eë]l)$/i.test(MOI));
 const CABS = D && D.cabinets ? D.cabinets.map(c => c.nom) : [];
 async function post(body) { const r = await fetch(EXEC, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) }); return r.json(); }
