@@ -872,9 +872,9 @@ function reduirePhotoBrute(file) {
         '<div class="toolbar" style="margin-top:8px"><button class="btn" onclick="peEnregistrer(this)">' + (PE.terminer ? 'Enregistrer le matériel et passer l\'installation en « Réalisée »' : 'Enregistrer le matériel') + '</button></div>';
     } else if (PE.terminer) h += '<div class="toolbar"><button class="btn-light" onclick="peEnregistrer(this)">Passer l\'installation en « Réalisée » sans matériel</button></div>';
     h += '<div class="sec">Déjà enregistré (' + PE.parc.length + ')</div>' + (PE.parc.length ? Object.keys(parSalle).sort().map(sa => '<div style="margin:6px 0"><b style="color:var(--navy)">' + esc(sa) + '</b>' +
-      parSalle[sa].map(a => '<div class="row" style="padding:3px 0;border-bottom:1px solid var(--line)"><div style="flex:1">🔧 <b>' + esc(a.designation) + '</b>' + (a.couleur ? ' · ' + esc(a.couleur) : '') + (a.serie ? ' · n° ' + esc(a.serie) : '') +
-        '<span class="meta"> · ' + esc(a.categorie) + (a.cabinet !== PE.cabinet ? ' · ' + esc(a.cabinet) : '') + (a.facture ? ' · ' + esc(a.facture) : '') + (a.installeLe ? ' · ' + esc(a.installeLe) : '') + '</span>' + (a.composants ? '<div class="meta">' + esc(a.composants) + '</div>' : '') + '</div>' +
-        '<button class="btn-light" title="Retirer" onclick="peSuppr(this,\'' + esc(a.n) + '\')">🗑</button></div>').join('') + '</div>').join('') : '<div class="vide">Rien d\'enregistré pour l\'instant.</div>');
+      parSalle[sa].map(a => '<div class="row" style="padding:3px 0;border-bottom:1px solid var(--line)"><div style="flex:1">🔧 <b>' + esc(a.designation) + '</b>' + (a.couleur ? ' · ' + esc(a.couleur) : '') + (a.serie ? ' · n° <b>' + esc(a.serie) + '</b>' : ' · <span style="color:var(--ko)">n° de série manquant</span>') +
+        '<span class="meta"> · ' + esc(a.categorie) + (a.cabinet !== PE.cabinet ? ' · ' + esc(a.cabinet) : '') + (a.facture ? ' · ' + esc(a.facture) : '') + (a.installeLe ? ' · ' + esc(a.installeLe) : '') + '</span>' + (a.composants ? '<div class="meta">' + esc(a.composants) + '</div>' : '') + (a.corrige ? '<div class="meta">N° corrigé par ' + esc(a.corrige.par) + ' le ' + esc(a.corrige.le) + (a.corrige.ancien ? ', avant : ' + esc(a.corrige.ancien) : '') + '</div>' : '') + '</div>' +
+        '<button class="btn-light" title="Corriger le n° de série" onclick="peSerie(this,\'' + esc(a.n) + '\')">✏ N°</button><button class="btn-light" title="Retirer" onclick="peSuppr(this,\'' + esc(a.n) + '\')">🗑</button></div>').join('') + '</div>').join('') : '<div class="vide">Rien d\'enregistré pour l\'instant.</div>');
     box.innerHTML = h + '</div>' + datalistCabs();
   }
   function peLigne() { PE.lignes.push({ cabinet: PE.cabinet, cabId: PE.cabId, salle: '', couleur: '', categorie: 'Autre', designation: '', serie: '', composants: '', facture: '' }); peAfficher(); }
@@ -912,6 +912,13 @@ function reduirePhotoBrute(file) {
     if (r.doublons) alert(r.doublons + ' appareil(s) déjà enregistré(s) avec le même n° de série : ignoré(s).');
     if (PE.terminer) { const i = D.installations.find(x => x.n === PE.install); if (i) i.statut = 'Réalisée'; peFermer(); afficher(); return; }
     const o = { cabId: PE.cabId, cabinet: PE.cabinet }; await ouvrirParc(o);
+  }
+  // N° de série corrigé : même serveur et même journal que Dictée, l'ancien numéro est gardé
+  async function peSerie(b, n) {
+    const a = PE.parc.find(x => x.n === n), v = (prompt('N° de série de ' + a.designation + ', tel qu\'il est écrit sur l\'étiquette :', a.serie) || '').trim().toUpperCase(); if (!v || v === a.serie) return;
+    b.disabled = true; const q = { n, cabId: PE.cabId || '', cabinet: a.cabinet, ancien: a.serie, nouveau: v };
+    let r = await api('serie_corriger', q); if (!r.ok && r.doublon && confirm(r.message + '\nEnregistrer quand même ?')) r = await api('serie_corriger', Object.assign({ force: true }, q)); else if (r.doublon) { b.disabled = false; return; }
+    if (!r.ok) { b.disabled = false; alert(r.message); return; } a.serie = r.serie; a.corrige = r.corrige; peAfficher();
   }
   async function peSuppr(b, n) { if (!confirm('Retirer cet appareil du matériel installé ?')) return; b.disabled = true; const r = await api('parc_maj', { n, supprimer: true }); if (!r.ok) { b.disabled = false; alert(r.message); return; } PE.parc = PE.parc.filter(a => a.n !== n); peAfficher(); }
 
