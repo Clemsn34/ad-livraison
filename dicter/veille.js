@@ -57,7 +57,7 @@ async function vjSuite() {
   if (vjAv || !vjR) return; vjAv = true; const p = vjR.pour, d = new Date(vjR.jour + 'T12:00:00');
   try { for (let i = 0, n = 0; i < 4 && n < 2; i++) { d.setDate(d.getDate() + 1); if (d.getDay() % 6) n++; const j = d.toLocaleDateString('sv-SE'), t = vjLire()[p + '|' + j]; if (j < vjAuj() || (t && Date.now() - (t.vu || 0) < 10 * 60000)) continue; const r = await api('vt_jour', { pour: p, jour: j }); if (r.ok) vjRanger(r); } } catch (e) {} vjAv = false;
 }
-const VJ_OUTILS = ['Caisse d\'installation', 'Échelle', 'Perfo', 'Scie circulaire', 'Scellement chimique'];
+const VJ_OUTILS = ['Caisse d\'installation', 'Échelle', 'Perfo', 'Scie circulaire', 'Scellement chimique', 'Laser'];
 const vjH = h => h.replace(/^0/, '').replace(':', ' h ').replace(/ h 00$/, ' h');
 function vjMontrer() {
   const r = vjR, d = new Date(r.jour + 'T12:00:00'), moi = r.adresse !== undefined, sien = moi || r.conso === 1, chef = r.moi === 'Clément', qui = p => p.pris ? (p.pris === r.moi ? '✓ pris par vous' : '✓ pris par ' + p.pris) : '', bs = 'style="border-color:var(--navy);color:var(--navy)"', u = r.rdv[0];
