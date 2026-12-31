@@ -9,9 +9,13 @@
   const cacheFiches = {};
 
   // ---------- Reconnaître les fiches ----------
+  // Lot exporté le 31/12/2026 : beaucoup de fichiers portent le nom d'une autre fiche, le bon nom est celui du titre écrit dessus (relu un par un)
+  const LOT = { 14: 'Belmont TB Compass', 15: 'Belmont Clesta', 13: 'Belmont Eurus S8 Swing', 16: 'Airel Quetin K2', 17: 'Airel Quetin Ortho', 18: 'Airel Quetin PE9', 19: 'Miglionico NG / NT', 20: 'Miglionico N1L', 26: 'Melag 40B+ / 44B+', 27: 'Melag 323', 28: 'Melag Melatherm MT10 / Melatherm 10', 29: 'Gamasonic SNC17 / SNC17ED', 30: 'Cattani Turbo-Smart', 31: '', 32: '', 33: '', 34: '', 35: '', 36: 'Carestream CS8100 3D / CS8100SC 3D', 37: 'Carestream CS8200 3D / CS8200SC 3D', 38: 'Vatech Green X', 39: '', 40: 'MGF compresseur', 41: 'NSK iCare+' };
+  // Vides : fiches qui citent les filtres d'un compresseur Dürr (Cattani, CS8100 2D, Vatech Smart 2), à corriger avant de les donner à un client
   // Nom de fichier → type et nom lisible (les noms du dossier du NAS sont connus)
   function deviner(fichier) {
     const b = String(fichier).normalize('NFC').replace(/\.\w+$/, ''), n = net(b);
+    const lot = /_20261231_033019_(\d{4})$/.exec(b); if (lot && LOT[+lot[1]] !== undefined) return LOT[+lot[1]] ? { type: 'maintenance', nom: LOT[+lot[1]] } : { type: 'corriger', nom: b.replace(/_\d{8}_.*$/, '') };
     if (/^skm /.test(n) || /^sans titre a4$/.test(n)) return { type: 'ignorer', nom: b };
     if (/^sans titre a4/.test(n)) return { type: 'intercalaires', nom: 'Sommaire des intercalaires' };
     if (/^alternative dentaire a4/.test(n)) return { type: 'coordonnees', nom: 'Page de coordonnées' };
@@ -24,19 +28,20 @@
     if (/^dc |\bce$|notice|manuel|mode d emploi|guide|declaration/.test(n)) return { type: 'notice', nom };
     return { type: 'maintenance', nom };
   }
-  const MARQUES = ['belmont', 'xo', 'airel', 'miglionico', 'carestream', 'vatech', 'durr', 'melag', 'oudin', 'faro', 'zenium', 'nsk', 'acteon', 'satelec', 'dexis', 'cattani', 'ems', 'euronda', 'owandy', 'gamasonic', 'ekom', 'cefla', 'mocom', 'kavo', 'sirona', 'planmeca', 'bien air', 'w h', 'meunier', 'ferlain', '3shape', 'medit', 'kerr'];
+  const MARQUES = ['belmont', 'xo', 'airel', 'miglionico', 'carestream', 'vatech', 'durr', 'melag', 'oudin', 'faro', 'zenium', 'nsk', 'acteon', 'satelec', 'dexis', 'cattani', 'ems', 'euronda', 'owandy', 'gamasonic', 'ekom', 'cefla', 'mgf', 'mocom', 'kavo', 'sirona', 'planmeca', 'bien air', 'w h', 'meunier', 'ferlain', '3shape', 'medit', 'kerr'];
   const BANAL = new Set('dental care quetin carus dc ce de du la le les d l et fiche fiches entretien maintenance annuelle annuel journalier notice manuel guide mode emploi utilisation declaration conformite autoclave compresseur aspiration fauteuil unit moteur appareil dentaire litres systeme page'.split(' '));
+  const GENRES = new Set(['autoclave', 'compresseur', 'aspiration', 'fauteuil', 'unit', 'moteur']);
   const marquesDe = s => { const t = ' ' + net(s) + ' '; return MARQUES.filter(m => t.indexOf(' ' + m + ' ') >= 0); };
   // Note de correspondance entre une fiche et un appareil : tout le modèle écrit sur la fiche doit se retrouver dans la désignation
   function note(fiche, a) {
-    const des = net(a.marque + ' ' + a.designation), mf = marquesDe(fiche.nom), ma = marquesDe(des);
+    const des = net(a.marque + " " + a.designation).replace(/(\d) ?l\b/g, "$1"), mf = marquesDe(fiche.nom), ma = marquesDe(des);
     if (mf.length && !mf.some(m => ma.includes(m))) return 0;
     let best = 0;
     fiche.nom.split(/\s*(?:\/|,| ou )\s*/i).forEach(alt => {
-      let mots = net(alt).split(' ').filter(w => w && !BANAL.has(w) && !MARQUES.includes(w)); if (!mots.length) return;
+      let mots = net(alt).split(' ').filter(w => w && !BANAL.has(w) && !MARQUES.includes(w)); if (!mots.length) { const g = net(alt).split(' ').filter(w => GENRES.has(w)); if (mf.length && g.length && g.every(w => (' ' + des + ' ').indexOf(' ' + w + ' ') >= 0)) best = Math.max(best, 5); return; }
       let bouts = mots.join(' ').match(/[a-z]+|\d+/g); const court = bouts.length > 2 && bouts[bouts.length - 1] === 's';
       if (court) bouts = bouts.slice(0, -1);
-      const lg = bouts.join('').length; if (lg < 3) return;
+      const lg = bouts.join('').length; if (lg < (mf.length ? 2 : 3)) return;
       if (new RegExp('(^| )' + bouts.join(' ?') + (court ? '( ?s)?' : '') + '( |$)').test(des)) best = Math.max(best, lg * 10);
       else if (mots.length > 1 && mots.every(w => (' ' + des + ' ').indexOf(' ' + w + ' ') >= 0)) best = Math.max(best, lg * 10 - 5);
     });
@@ -103,15 +108,15 @@
     return j.size < f.size || f.type !== 'image/png' ? { mime: 'image/jpeg', blob: j } : { mime: 'image/png', blob: f };
   }
   async function ajouterFiches(fs) {
-    const e = $('clUE'), ko = []; let ok = 0, passe = 0; if (!fs.length) return; $('clUp').disabled = true;
+    const e = $('clUE'), ko = []; let ok = 0, passe = 0, corr = 0; if (!fs.length) return; $('clUp').disabled = true;
     for (let i = 0; i < fs.length; i++) {
       const f = fs[i], d = deviner(f.name); e.style.color = 'var(--muted)'; e.textContent = 'Envoi ' + (i + 1) + ' sur ' + fs.length + ' : ' + f.name + '…';
-      if (d.type === 'ignorer') { passe++; continue; }
+      if (d.type === 'ignorer') { passe++; continue; } if (d.type === 'corriger') { corr++; continue; }
       try { const a = await alleger(f), r = await api('cl_fiche_ajouter', { nom: d.nom, type: d.type, mime: a.mime, base64: await b64(a.blob) }); if (!r.ok) throw new Error(r.message); L.fiches = L.fiches.filter(x => !(r.remplace || []).includes(x.id)).concat(r.fiche); ok++; }
       catch (x) { ko.push(f.name + ' (' + x.message + ')'); }
     }
     L.fiches.sort((a, b) => a.nom.localeCompare(b.nom)); accueil();
-    const z = $('clUE'); if (z) { z.style.color = ko.length ? '' : 'var(--ok)'; z.textContent = ok + ' fiche(s) ajoutée(s).' + (passe ? ' ' + passe + ' modèle(s) d\'impression laissé(s) de côté.' : '') + (ko.length ? ' Non ajoutées : ' + ko.join(', ') : ''); }
+    const z = $('clUE'); if (z) { z.style.color = ko.length ? '' : 'var(--ok)'; z.textContent = ok + ' fiche(s) ajoutée(s).' + (passe ? ' ' + passe + ' modèle(s) d\'impression laissé(s) de côté.' : '') + (corr ? ' ' + corr + ' fiche(s) non reprise(s) : filtres d\'un compresseur Dürr sur un autre appareil, à corriger.' : '') + (ko.length ? ' Non ajoutées : ' + ko.join(', ') : ''); }
   }
   async function lireFiche(id) {
     if (!cacheFiches[id]) { const r = await api('cl_fiche', { id }); if (!r.ok) throw new Error(r.message); cacheFiches[id] = { mime: r.mime, octets: octets(r.base64) }; }
@@ -260,7 +265,9 @@
     dire('Entretien journalier…'); for (const f of journaliers()) await page(f.id);
     dire('Notices…'); for (const f of parType('notice').filter(f => lignes.some(a => note(f, a)))) await page(f.id);
     // Fiches de maintenance, une par appareil : n° de série et date dans les cases grises
-    const cases = async id => { const f = await lireFiche(id); if (f.cases !== undefined) return f.cases; f.cases = false; if (!/pdf/.test(f.mime)) { const im = await image(new Blob([f.octets], { type: f.mime })), cv = document.createElement('canvas'), g = cv.getContext('2d', { willReadFrequently: true }); cv.width = 2000; cv.height = Math.round(2000 * im.naturalHeight / im.naturalWidth); g.drawImage(im, 0, 0, 2000, cv.height); const px = (x, y) => { const d = g.getImageData(x, y, 1, 1).data; return (d[0] + d[1] + d[2]) / 3; }, gr = v => v > 222 && v < 240; f.cases = Math.abs(cv.height - 1423) < 12 && [[300, 320], [500, 360], [1000, 320], [1190, 360]].every(q => gr(px(q[0], q[1]))) && [[557, 340], [1240, 340], [300, 290], [300, 392]].every(q => px(q[0], q[1]) > 246); } return f.cases; };
+    const cases = async id => { const f = await lireFiche(id); if (f.cases !== undefined) return f.cases; f.cases = false; if (!/pdf/.test(f.mime)) { const im = await image(new Blob([f.octets], { type: f.mime })), cv = document.createElement('canvas'), g = cv.getContext('2d', { willReadFrequently: true }); cv.width = 2000; cv.height = Math.round(2000 * im.naturalHeight / im.naturalWidth); g.drawImage(im, 0, 0, 2000, cv.height); const px = (x, y) => { const d = g.getImageData(x, y, 1, 1).data; return (d[0] + d[1] + d[2]) / 3; }, gr = v => v > 222 && v < 240; if (Math.abs(cv.height - 1423) < 12) {
+        const boite = x => { let y = 230; while (y < 420 && !gr(px(x, y))) y++; const h = y; while (y < 460 && gr(px(x, y))) y++; if (y - h < 60 || y - h > 95) return null; const m = h + 8; let g0 = x; while (g0 > 20 && gr(px(g0, m))) g0--; let d0 = x; while (d0 < 1300 && gr(px(d0, m))) d0++; return { x: g0 + 1, d: d0, y: (h + y) / 2 }; };
+        const sn = boite(400), da = boite(1150); if (sn && da && sn.d < da.x && da.d - da.x > 550) f.cases = { sn, da }; } } return f.cases; };
     const bandeau = (pg, a, W, y) => { ecrire(pg, a.designation, 30, y, 11, gras, nuit, W * .42); ecrire(pg, 'N° de série : ' + (a.serie.trim() || '………………………'), W * .47, y, 11, reg, noir, W * .27); ecrire(pg, 'Installé le : ' + (date(a) || '……………'), W * .76, y, 11, reg, noir, W * .21); };
     let k = 0;
     for (const a of lignes) {
@@ -269,7 +276,7 @@
         const f = await lireFiche(a.fiche);
         if (/pdf/.test(f.mime)) { const s = await doc.embedPdf(f.octets, (await PDFDocument.load(f.octets)).getPageIndices()); s.forEach(e => { const t = e.width > e.height ? G : P, pg = doc.addPage(t); const q = Math.min(t[0] / e.width, (t[1] - 34) / e.height); pg.drawPage(e, { x: (t[0] - e.width * q) / 2, y: 0, xScale: q, yScale: q }); bandeau(pg, a, t[0], t[1] - 22); }); continue; }
         const i = await img(a.fiche), t = i.width > i.height ? G : P, pg = doc.addPage(t);
-        if (await cases(a.fiche)) { const r = lieu(pg, i, 0, 0, t[0], t[1]), u = r.W / 2000, X = x => r.x + x * u, Y = y => r.y + r.H - y * u; if (a.serie.trim()) ecrire(pg, a.serie, X(185), Y(351), 13, gras, nuit, 335 * u); if (date(a)) ecrire(pg, date(a), X(872), Y(351), 13, gras, nuit, 330 * u); }
+        const z = await cases(a.fiche); if (z) { const r = lieu(pg, i, 0, 0, t[0], t[1]), u = r.W / 2000, X = x => r.x + x * u, Y = y => r.y + r.H - y * u; if (a.serie.trim()) ecrire(pg, a.serie, X(z.sn.x + 97), Y(z.sn.y + 11), 13, gras, nuit, (z.sn.d - z.sn.x - 105) * u); if (date(a)) ecrire(pg, date(a), X(z.da.x + 286), Y(z.da.y + 11), 13, gras, nuit, (z.da.d - z.da.x - 294) * u); }
         else { lieu(pg, i, 0, 0, t[0], t[1] - 34); bandeau(pg, a, t[0], t[1] - 22); }
         continue;
       }
@@ -283,5 +290,5 @@
     if (c.tranche) for (const f of parType('tranche').slice(0, 1)) await page(f.id);
     doc.setTitle('Carnet d\'entretien - ' + c.cabinet); doc.setAuthor('Alternative Dentaire'); dire('Enregistrement…'); return doc.save();
   }
-  window.CLASSEURS = { deviner, note, fabriquer };
+  window.CLASSEURS = { deviner, note, fabriquer, choisir };
 })();
