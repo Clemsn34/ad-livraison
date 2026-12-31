@@ -117,8 +117,8 @@ function vjMontrer() {
   if ($('vsM')) {
     const sms = async (b, corps, ok) => { b.disabled = true; $('vsM').textContent = 'Un instant…'; let q; try { q = await api('vt_sms', corps); } catch (e) { q = { ok: false, message: 'Connexion impossible.' }; } if (!$('vsM')) return; b.disabled = false; $('vsM').textContent = (q.ok ? '✓ ' : '') + (q.message || ''); if (q.ok) ok(q); };
     const apres = async q => { await vjCharger(); if ($('vsM')) { $('vsM').textContent = '✓ ' + q.message; $('vsM').scrollIntoView({ block: 'center' }); } };
-      $('vsP').onclick = () => sms($('vsP'), { action: 'apercu' }, q => { $('vsM').textContent = q.l.length ? q.l.map(x => x.client + (x.mobile ? ' (' + x.mobile + ')' : ' : ⚠ pas de portable dans Extrabat, à appeler') + '\n' + x.texte + (x.texte.length > 160 ? ' [compté 2 SMS]' : '')).join('\n\n') : 'Aucun rendez-vous à rappeler le prochain jour travaillé.'; });
-      $('vsA').onclick = () => sms($('vsA'), { action: r.sms.actif ? 'arret' : 'actif' }, apres);
+      $('vsP').onclick = () => sms($('vsP'), { faire: 'apercu' }, q => { $('vsM').textContent = q.l.length ? q.l.map(x => x.client + (x.mobile ? ' (' + x.mobile + ')' : ' : ⚠ pas de portable dans Extrabat, à appeler') + '\n' + x.texte + (x.texte.length > 160 ? ' [compté 2 SMS]' : '')).join('\n\n') : 'Aucun rendez-vous à rappeler le prochain jour travaillé.'; });
+      $('vsA').onclick = () => sms($('vsA'), { faire: r.sms.actif ? 'arret' : 'actif' }, apres);
   }
   $('vjN').onclick = vjActiver;
   if ($('vjE')) $('vjE').onclick = agir($('vjE'), 'vt_essai', () => ({}), () => { $('vjM').textContent = '✓ Envoyée : elle doit arriver dans quelques secondes.'; });
