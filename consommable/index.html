@@ -748,50 +748,77 @@ function reduirePhotoBrute(file) {
   // Lecture d'une facture Extrabat (texte) → lignes de matériel
   function lireFactureMateriel(txt) {
     const MARQUES = ['AIREL QUETIN', 'AIREL', 'BELMONT', 'XO CARE', 'XO', 'MIGLIONICO', 'MELAG', 'OUDIN', 'FARO', 'ZENIUM', 'INTERCONTINENTAL', 'INTERCONTIDENTAL', 'BIEN AIR', 'BIEN-AIR', 'NSK', 'ACTEON', 'SATELEC',
-      'DURR DENTAL', 'DÜRR DENTAL', 'DURR', 'VATECH', 'DEXIS', 'CATTANI', 'EMS', 'EURONDA', 'OWANDY', 'DENTALART', 'DEGRE K', 'DEGRÉ K', 'SUPPORT DESIGN', 'CARESTREAM', 'MEUNIER CARUS', 'MEUNIER', 'FERLAIN',
+      'DURR DENTAL', 'DÜRR DENTAL', 'DURR', 'VATECH', 'DEXIS', 'CATTANI', 'EMS', 'EURONDA', 'OWANDY', 'DENTALART', 'DENTAL ART', 'DEGRE K', 'DEGRÉ K', 'SUPPORT DESIGN', 'CARESTREAM', 'MEUNIER CARUS', 'MEUNIER', 'FERLAIN',
       'GAMASONIC', 'TECNODENT', 'TECNOGAZ', 'W&H', 'KAVO', 'SIRONA', 'DENTSPLY SIRONA', 'PLANMECA', 'MGF', 'EKOM', 'CEFLA', 'ANTHOS', 'CASTELLINI', 'STERN WEBER', 'MOCOM', 'NEWTOM', 'MYRAY', 'SOREDEX', 'KERR', 'IVOCLAR', 'MEDIT', 'TRIOS', '3SHAPE', 'SHINING 3D', 'LUZZANI', 'MIELE', 'CARUS'];
-    const t = String(txt || '').replace(/\r/g, '').replace(/[ \t]+/g, ' ');
-    const esc = s => s.replace(/[.*+?^${}()|[\]\\&]/g, '\\$&');
-    const reM = new RegExp('(^|[\\s>])(' + MARQUES.map(esc).join('|') + ')(?=\\s)', 'g');
+    const MONT = '\\d{1,3}(?: \\d{3})*,\\d{2}', esc = s => s.replace(/[.*+?^${}()|[\]\\&]/g, '\\$&');
+    let t = '\n' + String(txt || '').replace(/\r/g, '').replace(/[ \t\u00a0\u202f]+/g, ' ') + '\n';
+    // Haut et bas de chaque page (date, « Page 5/10 », n° de facture, titre des colonnes) et règlement : jamais du matériel
+    t = t.replace(/\n ?Date : [\d\/]+ ?\n ?Page \d+\/\d+ ?\n[\s\S]{0,300}?\n ?Description Qté[^\n]*(?=\n)/g, '\n')
+      .replace(/\n ?(Page \d+\/\d+|Facture N° ?FA\d+|Description Qté[^\n]*) ?(?=\n)/g, '\n').replace(/\n ?Mode de règlement :[\s\S]*$/, '\n');
+    // « n° série AC25… » = « N° AC25… » ; « sans n° de série » reste sans numéro
+    t = t.replace(/(sans\s+)?n ?[°º] ?(?:de\s+)?s[ée]rie ?:? ?(?=[A-Z0-9\-\/]*\d)/gi, (x, sans) => sans ? x : 'N° ').replace(/\bn ?[°º]/gi, 'N°');
+    // Colonnes quantité et prix : retirées du texte (elles coupaient les n° de série et les couleurs), \u0001 marque la ligne d'article
+    t = t.replace(new RegExp('\\n([^\\n]*?\\S) (?:\\d{1,4},\\d{2}(?: ' + MONT + '){2,3}|\\d{1,3},00) ?(?=\\n)', 'g'), '\n\u0001$1');
+    const reM = new RegExp('(^|[\\s>\u0001])(' + MARQUES.map(esc).join('|') + ')(?=\\s)', 'g'), prix = t.includes('\u0001');
     // Repères de salle (« Salle de soins 1 », « Salle de consultations », « Stérilisation »…)
-    const salles = []; let ms; const reS = /(^|\n)\s*(Salle[^\n]{0,40}|Stérilisation|Local technique|Laboratoire|Bureau)\s*(?=\n)/gi;
-    while ((ms = reS.exec(t))) salles.push({ p: ms.index, s: ms[2].trim().replace(/\s+/g, ' ') });
+    const salles = []; let ms; const reS = /\n ?(Salle[^\n]{0,40}|Stérilisation|Local technique|Laboratoire|Bureau) ?(?=\n)/gi;
+    while ((ms = reS.exec(t))) salles.push({ p: ms.index, s: ms[1].trim().replace(/ ?:$/, '') });
     const salleA = p => { let s = ''; salles.forEach(x => { if (x.p <= p) s = x.s; }); return s; };
-    // Débuts d'articles : une marque qui n'est pas dans une liste « - 1 … » de composants
+    // Débuts d'articles : avec les prix, la ligne d'article ; sinon une marque qui n'est pas dans une liste « - 1 … » de composants
     const debuts = []; let m;
     while ((m = reM.exec(t))) {
-      const p = m.index + m[1].length, avant = t.slice(Math.max(0, p - 70), p);
+      const p = m.index + m[1].length, avant = t.slice(Math.max(0, p - 70), p), der = debuts[debuts.length - 1];
       if (/-\s*\d?\s*[^-\n]{0,55}$/.test(avant) && !/\n\s*$/.test(avant)) continue; // composant d'un appareil
       if (/(compatible|pour|avec|type|selon)\s*$/i.test(avant)) continue;
-      if (debuts.length && p - debuts[debuts.length - 1].p < 40 && !/\n/.test(t.slice(debuts[debuts.length - 1].p, p))) continue; // « MIGLIONICO scialytique FARO … » : même article
-      debuts.push({ p, marque: m[2] });
+      if (der && p - der.p < 40 && !/\n/.test(t.slice(der.p, p))) continue; // « MIGLIONICO scialytique FARO … » : même article
+      if (prix) {
+        const art = t.lastIndexOf('\u0001', p); if (art < 0 || (der && der.art === art)) continue; // marque citée dans la description
+        if (t.slice(art, p).includes('\n') && !/\n ?$/.test(avant)) continue;
+        debuts.push({ p, marque: m[2], art });
+      } else debuts.push({ p, marque: m[2] });
     }
     const CAT = [[/scialytique|éclairage|eclairage|plafonnier|lampe op|maia/i, 'Éclairage / scialytique'], [/fauteuil|unit\b|table dentaire|linda|eurus|flex/i, 'Fauteuil / unit'],
-      [/cône|cone beam|panoramique|pano\b|cbct/i, 'Panoramique / cône beam'], [/capteur|rvg|radio|rétro|retro|générateur|phot/i, 'Radio intra-orale / capteur'],
+      [/cône|cone beam|panoramique|pano\b|cbct|pax-? ?i/i, 'Panoramique / cône beam'], [/capteur|rvg|radio|rétro|retro|générateur|phot|vistascan mini nano/i, 'Radio intra-orale / capteur'],
       [/scanner|empreinte|cfao|fraiseuse|imprimante 3d/i, 'Scanner intra-oral / CFAO'], [/autoclave|thermo|stérilis|sterilis|soudeuse|déminéral|deminéral|lavage/i, 'Stérilisation (autoclave, thermodésinfecteur)'],
       [/compresseur|aspiration|séparateur|amalgame/i, 'Compresseur / aspiration'], [/turbine|contre-angle|micromoteur|moteur|pièce à main|détartreur|detartreur/i, 'Instruments rotatifs (turbine, contre-angle, moteur)'],
       [/selle|tabouret|meuble|mobilier|colonne|chariot|placard/i, 'Mobilier'], [/ordinateur|écran|ecran|pc\b|serveur|logiciel/i, 'Informatique']];
+    // Un n° de série contient toujours un chiffre et n'est jamais un n° de facture
+    const NUM = /N° ?\s?([@A-Za-z0-9][A-Za-z0-9@\-\/.+]{3,}(?: \d{2}(?=\s|$))?)/g, bonNum = s => /\d/.test(s) && !/^FA\d{5,}$/i.test(s);
     const out = [], vus = {};
     debuts.forEach((d, i) => {
-      let seg = t.slice(d.p, i + 1 < debuts.length ? debuts[i + 1].p : t.length);
-      seg = seg.replace(/Description Qté PU TTC[\s\S]*?(Facture N° FA\d+[^\n]*\n)/g, ' ').replace(/\n/g, ' ').replace(/\s+/g, ' ').trim();
+      let fin = i + 1 < debuts.length ? debuts[i + 1].p : t.length;
+      if (prix) { const n = t.indexOf('\u0001', d.p); if (n >= 0 && n < fin) fin = n; }
+      const salle = salles.find(x => x.p > d.p && x.p < fin); if (salle) fin = salle.p;
+      const seg = t.slice(d.p, fin).replace(/\u0001/g, '').replace(/ ?\n ?/g, '\n').trim(), lignes = seg.split('\n');
       if (/^(Remise|Total|Mode de règlement)/i.test(seg)) return;
-      const serials = [...seg.matchAll(/N\s*[°º]\s*(?!de\b)(?:\d{1,3}(?: \d{3})*,\d{2}\s+){0,2}([@A-Za-z0-9][A-Za-z0-9@\-\/\.]{3,}(?:\s\d{2}(?=\s|$))?)/g)].filter(x => !/^(contrat|de)$/i.test(x[1]));
-      const serie = serials.length ? serials[0][1].replace(/[.,]$/, '') : '';
-      const fin = seg.search(/\s(N\s*[°º]|Couleur|couleur\s|Cart\b|composé|Durée de garantie|\d{1,3}(?: \d{3})*,\d{2}\s|\(|Lumière|Capteur filaire|Traçabilité|Commandé par|Nouveau modèle)/);
-      let design = (fin > 0 ? seg.slice(0, fin) : seg.slice(0, 90)).replace(/\s+\d+,\d{2}$/, '').trim();
+      // Désignation : la ligne d'article, et sa suite quand la phrase est coupée (« … avec écran / tactile »)
+      let titre = lignes[0], k = 1; while (k < 3 && lignes[k] && /^[a-zà-ÿ]/.test(lignes[k])) titre += '\n' + lignes[k++];
+      const serials = [...seg.matchAll(NUM)].filter(x => bonNum(x[1]));
+      let serie = serials.length ? serials[0][1].replace(/[.,]$/, '') : '';
+      // N° de série BELMONT écrit sans « N° » devant : EX25L0285
+      if (!serie && d.marque === 'BELMONT') serie = (titre.match(/\b[A-Z]{2}\d{2}[A-Z]\d{4}\b/) || [])[0] || '';
+      const coupe = s => { const f = s.search(/\s(N ?[°º]|couleur\b|Cart\b|composé|Durée de garantie|Garantie\b|\(|Lumière|Capteur filaire|Traçabilité|Commandé par|Nouveau modèle)/i); return f > 0 ? s.slice(0, f) : s; };
+      let design = coupe(titre.replace(/\n/g, ' ')); if (serie) design = design.replace(serie, '');
+      if (design.length > lignes[0].length) design = lignes[0] + design.slice(lignes[0].length).replace(/^(.+?) (?:et avec|avec|sur) .*$/, '$1');
+      design = design.replace(/\s+\d+,\d{2}$/, '').replace(/\s*\bOFFERTE?S?\b/gi, '').replace(/(\s+(sans|avec|et|de|du|des|pour|sur|en|à))+\s*$/i, '').replace(/\s+/g, ' ').trim();
       if (design.length > 110) design = design.slice(0, 110).replace(/\s\S*$/, '') + '…';
-      const coul = (seg.match(/couleur\s*:?\s*((?:(?!N\s*[°º]|Cart\b|Tablette|Base\b|Lumière|Durée|Montée|Sans\b)[^\s])+(?:\s+(?:(?!N\s*[°º]|Cart\b|Tablette|Base\b|Lumière|Durée|Montée|Sans\b|OFFERT)[^\s]+)){0,3})/i) || [])[1] || '';
+      // « Couleur Beige 291-3609 Buff », jamais « Température de couleurs » ni « écran tactile couleur »
+      let coul = ''; const reC = /(\S+)?\s(couleur)\b(?! spéciale| au choix)\s*:?\s*([^\n]+)/gi; let mc;
+      while (!coul && (mc = reC.exec('\n ' + seg))) { if (/^(tactile|écran|ecran|vidéo|caméra)$/i.test(mc[1] || '')) continue; coul = mc[3].split(/\s*(?:N ?[°º]|\b(?:Cart|Tablette|Base|Lumière|Durée|Montée|Sans|OFFERTE?)\b)/i)[0].trim().split(' ').slice(0, 4).join(' '); }
       const gar = (seg.match(/Durée de garantie\s*:\s*(\d+)\s*mois/i) || [])[1] || '';
-      const compo = serials.slice(1).map(x => { const av = seg.slice(Math.max(0, x.index - 60), x.index).split(/\s-\s|composé de :/).pop().trim(); return (av ? av + ' ' : '') + 'N° ' + x[1]; }).join(' ; ');
+      // Autres numéros de l'article : le nom du composant est sur la même ligne, juste avant
+      const compo = serials.slice(1).map((x, j) => {
+        const prec = serials[j], deb = Math.max(prec.index + prec[0].length, seg.lastIndexOf('\n', x.index - 1) + 1);
+        const av = seg.slice(deb, x.index).replace(/^[\s\-)]+/, '').replace(/^\([^)]*\)\s*/, '').replace(/^(et|avec)\s+/i, '').trim(); return (av ? av + ' ' : '') + 'N° ' + x[1];
+      }).join(' ; ');
       const offert = /\bOFFERT\b|offerte?\b/i.test(seg) && !serie;
       let cat = 'Autre'; for (const [re, c] of CAT) if (re.test(design)) { cat = c; break; }
       if (offert && (cat !== 'Mobilier' || /sellerie|option|bouteille|housse/i.test(design))) return;
-      design = design.replace(/\s*OFFERTE?\b/gi, '');
       if (!serie && cat === 'Autre') return;
       if (/^(option|bouteille)/i.test(design.replace(d.marque, '').trim())) return;
-      const k = (serie || (design + salleA(d.p))).toUpperCase(); if (vus[k]) return; vus[k] = 1;
-      out.push({ marque: d.marque, designation: design, serie, couleur: coul.trim(), salle: salleA(d.p), categorie: cat, garantie: gar, composants: compo });
+      // Deux lignes d'article identiques et sans numéro = deux appareils (les deux selles d'une salle)
+      const cle = (serie || (design + salleA(d.p) + (prix ? d.p : ''))).toUpperCase(); if (vus[cle]) return; vus[cle] = 1;
+      out.push({ marque: d.marque, designation: design, serie, couleur: coul, salle: salleA(d.p), categorie: cat, garantie: gar, composants: compo });
     });
     return out;
   }
