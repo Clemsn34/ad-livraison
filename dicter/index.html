@@ -471,9 +471,10 @@ function afficherFiche(f, ancienne) {
   h += '<div class="sec">Matériel en prêt chez lui</div>' + (f.prets.length ? f.prets.map(p => '<div class="mat"><div class="d"><b>' + esc(p.materiel) + '</b><span>N° ' + esc(p.serie || '—') + ' · prêté le ' + esc(p.le) + (p.retour ? ' · retour ' + (p.retard ? '<b style="color:var(--ko)">en retard (' + esc(p.retour) + ')</b>' : 'prévu ' + esc(p.retour)) : '') + '</span></div><button class="ret" data-n="' + esc(p.n) + '">Rendu ✓</button></div>').join('') : '<div class="etat" style="text-align:left">Aucun matériel en prêt.</div>');
   h += '<div class="sec">Dossier technique</div>' + (f.dossier ? '<div style="display:flex;gap:8px;flex-wrap:wrap">' + (f.dossier.dt ? '<button class="btn" style="width:auto;font-size:15px;padding:11px 14px" data-doc="' + esc(f.dossier.dt.id) + '">📄 Dossier technique (' + esc(f.dossier.dt.date) + ')</button>' : '') + (f.dossier.aps ? '<button class="ret" style="border-color:var(--navy);color:var(--navy)" data-doc="' + esc(f.dossier.aps.id) + '">📐 Plan</button>' : '') + '<a class="ret" style="border-color:var(--navy);color:var(--navy);text-decoration:none" href="' + esc(f.dossier.url) + '" target="_blank">📁 Dossier ' + esc(f.dossier.nom) + '</a>' + (f.dossier.dt || f.dossier.aps ? '<button class="ret" style="border-color:var(--navy);color:var(--navy)" id="fMail">✉ Envoyer par e-mail</button>' : '') + '</div><div id="fMailZ"></div>' + (f.dossier.dt ? '' : '<div class="etat" style="text-align:left">Pas de PDF « dossier technique » dans ce dossier.</div>') : '<div class="etat" style="text-align:left">Aucun dossier praticien trouvé à ce nom.</div>');
   if (f.materiel.length) h += '<div class="sec">Matériel sous contrat d\'entretien</div>' + f.materiel.map(x => '<div class="mat"><div class="d"><b>' + esc(x.appareil) + (x.modele ? ' · ' + esc(x.modele) : '') + '</b><span>' + (x.serie ? 'N° ' + esc(x.serie) + ' · ' : '') + (x.repere ? esc(x.repere) + ' · ' : '') + (x.prochaine ? 'révision ' + esc(x.prochaine) : '') + '</span></div></div>').join('');
+  h += '<div id="fParc"></div>';
   if (f.notes) h += '<div class="sec">Notes</div><div class="etat" style="text-align:left">' + esc(f.notes) + '</div>';
   h += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px"><button class="ret" style="border-color:var(--navy);color:var(--navy);padding:12px" id="fT">📝 Tâche pour lui</button><button class="ret" style="border-color:var(--navy);color:var(--navy);padding:12px" id="fP">🔧 Lui prêter</button></div>';
-  $('fiche').innerHTML = h;
+  $('fiche').innerHTML = h; parcFiche(f);
   document.querySelectorAll('#fiche .ret[data-n]').forEach(b => b.onclick = async () => {
     const et = await etatRetour(); if (!et) return;
     b.disabled = true; b.textContent = '…';
@@ -491,6 +492,38 @@ function afficherFiche(f, ancienne) {
   if ($('fMail')) $('fMail').onclick = () => formMailDt(f);
   $('fT').onclick = () => { PRE_CAB = f.nom; MODE = 'tache'; ls.set('dict_mode', MODE); ecranDictee(false); };
   $('fP').onclick = () => { PRE_CAB = f.nom; MODE = 'pret'; ls.set('dict_mode', MODE); ecranDictee(false); };
+}
+// ----- Matériel installé : n° de série corrigé par le technicien, étiquette sous les yeux (Clément, 31/12/2026) -----
+function parcFiche(f) {
+  const z = $('fParc'), P = (f.parc || []).filter(a => a.n); if (!z || !P.length) return;
+  const salles = [...new Set(P.map(a => a.salle || ''))].sort((a, b) => !a - !b || a.localeCompare(b, 'fr', { numeric: true }));
+  z.innerHTML = '<div class="sec" style="margin-bottom:6px">Matériel installé (' + P.length + ')</div>' + salles.map(s => '<div style="font-weight:700;color:var(--navy);margin:10px 0 6px">' + esc(s || 'Sans salle précisée') + '</div>' + P.filter(a => (a.salle || '') === s).map(a =>
+    '<div class="mat" style="margin-bottom:6px;flex-wrap:wrap" data-mi="' + esc(a.n) + '"><div class="d" style="min-width:0;overflow-wrap:anywhere"><b>' + esc((a.marque && norm(a.designation).indexOf(norm(a.marque)) < 0 ? a.marque + ' ' : '') + a.designation) + '</b><span>' + (a.serie ? 'N° <b style="font-size:14.5px">' + esc(a.serie) + '</b>' : '<b style="color:var(--ko);font-size:14px">N° de série manquant</b>') + (a.couleur ? ' · ' + esc(a.couleur) : '') + '</span>' +
+    (a.corrige ? '<span style="font-size:12.5px">Corrigé par ' + esc(a.corrige.par) + ' le ' + esc(a.corrige.le) + (a.corrige.ancien ? ', avant : ' + esc(a.corrige.ancien) : '') + '</span>' : '') + '</div><button class="ret" style="border-color:var(--navy);color:var(--navy)">' + (a.serie ? '✏ Corriger' : '✏ Noter le n°') + '</button></div>').join('')).join('');
+  z.querySelectorAll('[data-mi]').forEach(d => d.querySelector('button').onclick = () => serieForm(f, P.find(a => a.n === d.dataset.mi), d));
+}
+function serieForm(f, a, d) {
+  const deja = $('snF'); if (deja) { const ici = deja.parentNode === d; deja.remove(); if (ici) return; }
+  d.insertAdjacentHTML('beforeend', '<div id="snF" style="flex-basis:100%"><label for="snI">N° lu sur l\'étiquette</label><input id="snI" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done" style="width:100%;height:auto;font-size:19px;letter-spacing:1px;text-transform:uppercase" value="' + esc(a.serie) + '"><p class="err" id="snE" style="margin:6px 0"></p>' +
+    '<div style="display:flex;gap:8px"><button class="btn" id="snO" style="flex:1;font-size:16px;padding:11px">Enregistrer</button><button class="ret" id="snA" style="border-color:var(--line);color:var(--muted)">Annuler</button></div></div>');
+  let force = false; const i = $('snI'), o = $('snO'), e = $('snE');
+  $('snA').onclick = () => $('snF').remove();
+  i.oninput = () => { force = false; o.textContent = 'Enregistrer'; e.textContent = ''; };
+  i.onkeydown = k => { if (k.key === 'Enter') o.click(); };
+  o.onclick = async () => {
+    const v = i.value.trim().toUpperCase(); if (v === a.serie) { e.textContent = 'C\'est déjà ce numéro.'; return; }
+    if (!/\d/.test(v) || v.replace(/[^A-Z0-9]/g, '').length < 3) { e.textContent = 'Recopiez le numéro entier de l\'étiquette.'; return; }
+    o.disabled = true; o.textContent = 'Enregistrement…'; e.textContent = '';
+    let r; try { r = await api('serie_corriger', { n: a.n, cabId: f.id, cabinet: f.nom, ancien: a.serie, nouveau: v, force }); } catch (x) { r = { ok: false, message: x.message === 'code' ? 'Session expirée : rouvrez l\'application.' : 'Pas de réseau : rien n\'est changé, réessayez.' }; }
+    if (!$('snF') || !d.isConnected) return;
+    if (!r.ok) { o.disabled = false; force = !!r.doublon; o.textContent = force ? 'C\'est bien ce numéro, enregistrer' : 'Enregistrer'; e.textContent = r.message; return; }
+    // L'ancien numéro disparaît aussi du contrat et de la dernière fiche gardée sur le téléphone
+    (f.materiel || []).forEach(x => { if (a.serie && x.serie === a.serie) x.serie = r.serie; });
+    a.serie = r.serie; a.corrige = r.corrige; ls.set('dict_fiche', JSON.stringify(f)); if (navigator.vibrate) navigator.vibrate(60);
+    const y = scrollY; afficherFiche(f); scrollTo(0, y);
+    const n = document.querySelector('[data-mi="' + a.n + '"] .d'); if (n) n.insertAdjacentHTML('beforeend', '<span style="color:var(--ok);font-weight:700">✓ Numéro changé partout</span>');
+  };
+  i.focus(); i.setSelectionRange(i.value.length, i.value.length);
 }
 // ----- Envoyer le dossier technique / le plan par e-mail (artisan, architecte, praticien…) -----
 function formMailDt(f) {
