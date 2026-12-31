@@ -165,7 +165,9 @@
   const docteur = t => { const l = String(t || '').match(/\b[Dd][Rr]\.?\s+(?:[A-ZÀ-Ý][a-zà-ÿ-]+\s+)?[A-ZÀ-Ý][A-Za-zÀ-ÿ-]+/g) || []; return l.length === 1 ? l[0].replace(/^dr\.?/i, 'Dr') : ''; };
   // Même appareil, même docteur : le plus récent remplace l'ancien, qui reste visible et décoché
   function remplaces() { const v = C.lignes.filter(a => a.on && a.dr); v.forEach(a => { if (v.some(b => b !== a && b.on && net(b.dr) === net(a.dr) && b.date > a.date && net(b.base) === net(a.base))) { a.on = false; a.note = 'sans doute remplacé depuis'; } }); }
-  function ligne(x, date) { const a = { on: PRINCIPAL.test(x.categorie || '') || LISTE_SEULE.test(x.categorie || '') || (!!x.serie && /^autre$/i.test(x.categorie || '')), marque: x.marque || '', designation: propre(x.designation), serie: x.serie || '', categorie: x.categorie || 'Autre', date: isoDe(x.installeLe) || date || '', facture: x.facture || '', manuel: false }; a.fiche = ficheAuto(a); return a; }
+  // N° corrigé sur place par un technicien : il remplace celui de la facture
+  const vraie = (facture, serie) => (serie && C && C.corriges || {})[facture + '|' + String(serie).toUpperCase().replace(/[^A-Z0-9]/g, '')] || serie || '';
+  function ligne(x, date) { const a = { on: PRINCIPAL.test(x.categorie || '') || LISTE_SEULE.test(x.categorie || '') || (!!x.serie && /^autre$/i.test(x.categorie || '')), marque: x.marque || '', designation: propre(x.designation), serie: vraie(x.facture, x.serie), categorie: x.categorie || 'Autre', date: isoDe(x.installeLe) || date || '', facture: x.facture || '', manuel: false }; a.fiche = ficheAuto(a); return a; }
   // Une facture relue ou du matériel déjà enregistré ne crée pas de doublon ; un numéro manquant est complété
   function ajouterLignes(l) {
     l.forEach(a => {
@@ -181,7 +183,7 @@
     if (!r.ok) { b.disabled = false; b.textContent = t; alert(r.message); return; }
     C = Object.assign({ lignes: [], lues: {}, liaison: 2, joindre: false, tranche: true, journalier: null, ko: '' }, r);
     if (C.dossier) C.dossierId = C.dossier.id;
-    if (r.saisie && r.saisie.lignes) { C.lignes = r.saisie.lignes; C.date = r.saisie.date || C.date; C.liaison = r.saisie.liaison || 2; C.journalier = r.saisie.journalier || null; C.tranche = r.saisie.tranche !== false; (r.saisie.lues || []).forEach(c => { C.lues[c] = { ok: true }; }); C.lignes.forEach(a => { if (![SIMPLE, AUCUNE].includes(a.fiche) && !L.fiches.some(f => f.id === a.fiche)) a.fiche = ficheAuto(a); }); C.repris = true; }
+    if (r.saisie && r.saisie.lignes) { C.lignes = r.saisie.lignes; C.lignes.forEach(a => { a.serie = vraie(a.facture, a.serie); }); C.date = r.saisie.date || C.date; C.liaison = r.saisie.liaison || 2; C.journalier = r.saisie.journalier || null; C.tranche = r.saisie.tranche !== false; (r.saisie.lues || []).forEach(c => { C.lues[c] = { ok: true }; }); C.lignes.forEach(a => { if (![SIMPLE, AUCUNE].includes(a.fiche) && !L.fiches.some(f => f.id === a.fiche)) a.fiche = ficheAuto(a); }); C.repris = true; }
     else {
       ajouterLignes(r.parc.filter(a => !r.install || !a.install || a.install === r.install).map(a => ligne(a, C.date)));
       if (!C.lignes.some(a => a.on)) {
