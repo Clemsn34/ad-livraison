@@ -12,14 +12,45 @@ async function vjEnvoyer() {
 window.addEventListener('online', vjEnvoyer);
 const zoneJour = () => '<p class="err" id="err"></p><div id="ok"></div><div id="vjZ"></div>';
 function initJour(jour) { vjR = null; vjPour = ''; vjJour = jour || ''; vjCharger(); }
-async function vjCharger() {
-  const cle = vjPour + '|' + vjJour; $('err').textContent = ''; $('vjZ').innerHTML = '<div class="etat">Lecture du planning et des pièces…</div>';
-  let r; try { r = await api('vt_jour', { pour: vjPour, jour: vjJour }); } catch (e) { if (e.message === 'code') { ecranCode('Session expirée : entrez à nouveau votre code.'); return; } r = { ok: false, message: 'Connexion impossible.' }; }
-  if (MODE !== 'jour' || cle !== vjPour + '|' + vjJour || !$('vjZ')) return;
-  if (!r.ok) { $('vjZ').innerHTML = '<button class="ret" id="vjRe" style="border-color:var(--navy);color:var(--navy)">↻ Réessayer</button>'; $('err').textContent = r.message; $('vjRe').onclick = vjCharger; return; }
-  const att = vjAtt(); r.rdv.forEach(x => x.pieces.forEach(p => { const v = att[r.jour + '|' + p.cle]; if (v === 0) p.pris = ''; else if (v && !p.pris) p.pris = r.moi; })); vjEnvoyer();
-  $('ok').innerHTML = ''; vjR = r; vjPour = r.pour; vjJour = r.jour; vjMontrer();
+// Planning gardé sur le téléphone : affiché tout de suite, puis relu. 20 journées au plus, jamais un jour passé.
+const VJ_L = 'dict_vj_jours', vjAuj = () => new Date().toLocaleDateString('sv-SE');
+const vjLire = () => { try { return JSON.parse(ls.get(VJ_L) || '{}'); } catch (e) { return {}; } };
+function vjRanger(r) { const t = vjLire(), a = vjAuj(); t[r.pour + '|' + r.jour] = { ...r, vu: Date.now() }; Object.keys(t).filter(k => k.slice(-10) < a).forEach(k => delete t[k]); Object.keys(t).sort((x, y) => x.slice(-10) < y.slice(-10) ? -1 : 1).slice(20).forEach(k => delete t[k]); ls.set(VJ_L, JSON.stringify(t)); }
+const vjSaisie = () => { if ($('vjZ') && $('vjZ').querySelector('[data-ou].on')) return true; const a = document.activeElement; return !!a && $('vjZ') && $('vjZ').contains(a) && a.tagName === 'INPUT' && a.type !== 'checkbox' && a.value !== a.defaultValue; };
+const vjSig = r => JSON.stringify({ ...r, lu: 0, vu: 0 });
+function vjPoser(r) {
+  const att = vjAtt(); r.rdv.forEach(x => x.pieces.forEach(p => { const v = att[r.jour + '|' + p.cle]; if (v === 0) p.pris = ''; else if (v && !p.pris) p.pris = r.moi; }));
+  vjR = r; vjPour = r.pour; vjJour = r.jour; vjMontrer();
 }
+const vjEtat = (t, c) => { if ($('vjLu')) { $('vjLu').textContent = t; $('vjLu').style.color = c || ''; } };
+const vjLu = r => r.lu ? 'Planning lu ' + (new Date(r.lu).toDateString() === new Date().toDateString() ? 'à ' : 'hier à ') + new Date(r.lu).toLocaleTimeString('fr-FR', { hour: 'numeric', minute: '2-digit' }).replace(':', ' h ') : '';
+let vjNum = 0;
+async function vjCharger() {
+  const n = ++vjNum, pour = vjPour, jour = vjJour, perdu = () => n !== vjNum || MODE !== 'jour' || !$('vjZ'); let montre = '';
+  if (!vjR || pour !== vjR.pour || jour !== vjR.jour) $('ok').innerHTML = '';
+  $('err').textContent = ''; const local = jour && vjLire()[pour + '|' + jour];
+  if (local) { vjPoser(local); montre = vjSig(local); vjEtat(vjLu(local) + ', mise à jour…'); } else $('vjZ').innerHTML = '<div class="etat">Lecture du planning et des pièces…</div>';
+  // Vrai si l'affichage est à jour ; le serveur répond de mémoire, « frais » lui fait relire Extrabat
+  const lire = async frais => {
+    let r; try { r = await api('vt_jour', { pour, jour, ...(frais ? { frais: 1 } : {}) }); } catch (e) { if (e.message === 'code') { ls.del(VJ_L); if (!perdu()) ecranCode('Session expirée : entrez à nouveau votre code.'); return true; } r = { ok: false, message: 'Connexion impossible.' }; }
+    if (perdu()) return true;
+    if (!r.ok) {
+      if (montre) { vjEtat('⚠ ' + (r.message || 'Mise à jour impossible.') + ' ' + vjLu(vjR), 'var(--ko)'); return true; }
+      $('vjZ').innerHTML = '<button class="ret" id="vjRe" style="border-color:var(--navy);color:var(--navy)">↻ Réessayer</button>'; $('err').textContent = r.message; $('vjRe').onclick = vjCharger; return true;
+    }
+    vjRanger(r); vjEnvoyer(); if (vjSig(r) !== montre && !(montre && vjSaisie())) { vjPoser(r); montre = vjSig(r); }
+    const vieux = Date.now() - (r.lu || 0) > 10 * 60000; vjEtat(vjLu(r) + (vieux && !frais ? ', mise à jour…' : '')); return !vieux;
+  };
+  const bon = await lire(false); if (perdu()) return;
+  (async () => { if (!bon) await lire(true); if (!perdu()) vjSuite(); })();
+}
+// Les deux jours travaillés suivants sont rangés d'avance : la flèche › répond tout de suite
+let vjAv = false;
+async function vjSuite() {
+  if (vjAv || !vjR) return; vjAv = true; const p = vjR.pour, d = new Date(vjR.jour + 'T12:00:00');
+  try { for (let i = 0, n = 0; i < 4 && n < 2; i++) { d.setDate(d.getDate() + 1); if (d.getDay() % 6) n++; const j = d.toLocaleDateString('sv-SE'), t = vjLire()[p + '|' + j]; if (j < vjAuj() || (t && Date.now() - (t.vu || 0) < 10 * 60000)) continue; const r = await api('vt_jour', { pour: p, jour: j }); if (r.ok) vjRanger(r); } } catch (e) {} vjAv = false;
+}
+const VJ_OUTILS = ['Caisse d\'installation', 'Échelle', 'Perfo', 'Scie circulaire', 'Scellement chimique'];
 const vjH = h => h.replace(/^0/, '').replace(':', ' h ').replace(/ h 00$/, ' h');
 function vjMontrer() {
   const r = vjR, d = new Date(r.jour + 'T12:00:00'), moi = r.adresse !== undefined, chef = r.moi === 'Clément', qui = p => p.pris ? (p.pris === r.moi ? '✓ pris par vous' : '✓ pris par ' + p.pris) : '', bs = 'style="border-color:var(--navy);color:var(--navy)"', u = r.rdv[0];
@@ -29,6 +60,7 @@ function vjMontrer() {
   const carte = (x, i) => '<div class="pj-salle" style="margin-top:10px"><b style="color:var(--navy)">' + esc(vjH(x.heure) + ' · ' + x.client) + '</b><br><small class="dern">' + esc([{ sav: 'SAV', rev: 'Révision', inst: 'Installation' }[x.genre], x.titre].filter(Boolean).join(' · ')) + '</small>' +
     (x.adresse ? '<br><a href="https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(x.adresse) + '" target="_blank" rel="noopener">📍 ' + esc(x.adresse) + '</a>' + '<br><a href="https://waze.com/ul?q=' + encodeURIComponent(x.adresse) + '&navigate=yes" target="_blank" rel="noopener" style="display:inline-block;padding:8px 0">🚗 Y aller avec Waze</a>' : '<div class="dern">Pas d\'adresse dans Extrabat</div>') + (i && x.trajet !== null ? '<div class="dern">' + x.trajet + ' min de route depuis le rendez-vous précédent' + (x.bouchons ? ', bouchons habituels compris' : '') + '</div>' : '') +
     (x.retard ? '<div style="margin-top:6px;color:var(--ko);font-weight:700">⏰ En retard de ' + x.retard.min + ' min, arrivée vers ' + esc(vjH(x.retard.arrivee)) + ' <small style="font-weight:500">(signalé à ' + esc(vjH(x.retard.a)) + ')</small></div>' : '') +
+    (x.rappel ? '<div style="margin-top:4px;color:var(' + (x.rappel.etat === 'ok' ? '--ok' : '--ko') + ')">' + (x.rappel.etat === 'ok' ? '💬 SMS de rappel au cabinet à ' + esc(vjH(x.rappel.a)) : '⚠ SMS de rappel non envoyé : ' + (x.rappel.etat === 'sans' ? 'pas de portable dans Extrabat, ' : '') + 'cabinet à appeler') + '</div>' : '') +
     (moi && auj ? '<div style="margin-top:8px"><button class="ret" data-rt="' + esc(x.id) + '" ' + bs + '>⏰ ' + (x.retard ? 'Changer le retard' : 'Je suis en retard') + '</button><div class="chips" data-rtz="' + esc(x.id) + '" hidden style="margin-top:8px">' + [10, 15, 20, 30, 45, 60].map(n => '<button data-rtm="' + n + '">' + n + ' min</button>').join('') + (x.retard ? '<button data-rtm="0">Finalement à l\'heure</button>' : '') + '</div></div>' : '') +
     ((x.avec || []).length ? '<div style="margin-top:4px;color:var(--navy)">👥 Avec <b>' + esc(x.avec.length > 1 ? x.avec.slice(0, -1).join(', ') + ' et ' + x.avec[x.avec.length - 1] : x.avec[0]) + '</b></div>' : '') +
     (x.consigne ? '<div style="font-size:14.5px;margin-top:6px;white-space:pre-line">' + esc(x.consigne) + '</div>' : '') +
@@ -38,13 +70,15 @@ function vjMontrer() {
     }).join('') : x.piecesKo.length || x.memeCabinet ? '' : '<div class="dern" style="margin-top:6px">Aucune pièce notée pour ce cabinet</div>') +
     ((x.autres || []).length ? '<div class="dern" style="margin-top:6px">Matériel en commande pour ce client, non listé ici : ' + esc(x.autres.join(', ')) + '</div>' : '') +
     (x.piecesKo.length ? '<div style="color:var(--ko);font-size:14px;margin-top:6px">⚠ Liste incomplète, non lu : ' + esc(x.piecesKo.join(' et ')) + '. Vérifiez dans Extrabat.</div>' : '') +
-    (moi || chef ? '<div style="margin-top:8px">' + (x.genre === 'inst' && !x.pieces.some(p => /caisse d.installation/i.test(p.lib)) ? '<button class="ret" data-vite="' + esc(x.id) + '" ' + bs + '>+ Caisse d\'installation</button>' : '') + '<div style="display:flex;gap:8px;margin-top:6px"><input data-aj="' + esc(x.id) + '" maxlength="80" style="margin:0;flex:1;min-width:0" placeholder="Autre chose à prendre" aria-label="Chose à prendre à ajouter"><button class="ret" data-ajb="' + esc(x.id) + '" ' + bs + '>Ajouter</button></div></div>' : '') + '</div>';
+    (moi || chef ? '<div style="margin-top:8px"><button class="ret" data-ajo="' + esc(x.id) + '" ' + bs + (x.genre === 'inst' ? ' hidden' : '') + '>+ Outils et matériel à prendre</button><div data-ajz="' + esc(x.id) + '"' + (x.genre === 'inst' ? '' : ' hidden') + '><div class="dern">Touchez tout ce qu\'il faut, puis Ajouter.</div><div class="chips" style="margin:6px 0">' + VJ_OUTILS.filter(o => !x.pieces.some(p => p.lib.toLowerCase() === o.toLowerCase())).map(o => '<button data-ou="' + esc(o) + '" aria-pressed="false">' + esc(o) + '</button>').join('') + '</div><input data-aj="' + esc(x.id) + '" maxlength="80" style="margin:0" placeholder="Autre chose à prendre" aria-label="Chose à prendre à ajouter"><button class="btn" data-ajb="' + esc(x.id) + '" style="margin-top:8px">Ajouter</button></div></div>' : '') + '</div>';
   $('vjZ').innerHTML = (r.techs.length ? '<div class="chips" id="vjT">' + r.techs.map(t => '<button data-t="' + esc(t) + '" class="' + (t === r.pour ? 'on' : '') + '">' + esc(t) + '</button>').join('') + '</div>' : '') +
     '<div style="display:flex;gap:8px;align-items:center;margin:8px 0"><button class="ret" data-j="-1" aria-label="Jour précédent" ' + bs + '>‹</button><b style="flex:1;text-align:center;color:var(--navy)">' + esc(maj(d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }))) + '</b><button class="ret" data-j="1" aria-label="Jour suivant" ' + bs + '>›</button></div>' +
-    (r.alerte ? '<p class="err">' + esc(r.alerte) + '</p>' : '') +
+    '<div class="dern" id="vjLu" style="text-align:center;margin-bottom:8px">' + esc(vjLu(r)) + '</div>' + (r.alerte ? '<p class="err">' + esc(r.alerte) + '</p>' : '') +
     (moi && r.confirmer ? '<div class="pj-salle" style="border:2px solid #E3A72F;margin-bottom:10px"><b style="color:var(--navy)">' + (r.adresse ? 'Est-ce bien votre adresse ?' : 'D\'où partez-vous le matin ?') + '</b><div class="dern">' + (r.adresse && !/^\d/.test(r.adresse) ? 'Il manque le numéro : ajoutez-le. ' : '') + 'Elle sert à calculer votre heure de départ. Elle n\'est affichée qu\'à vous.</div><input id="vjCa" autocomplete="street-address" value="' + esc(r.adresse) + '" placeholder="Numéro, rue, code postal, ville"><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn" id="vjCo">C\'est mon adresse</button><button class="ret" id="vjCb" ' + bs + '>Je pars du bureau</button></div></div>' : '') +
     (u ? '<div class="pj-salle" style="background:var(--navy);color:#fff">' + (u.depart ? '🚗 Départ ' + (r.chezSoi ? 'du domicile' : 'du bureau') + ' à <b style="font-size:22px;color:#E3A72F">' + vjH(u.depart) + '</b><br><small>pour être à ' + esc(vjH(u.heure)) + ' chez ' + esc(u.client) + ' · ' + u.trajet + ' min de route' + (u.bouchons ? ' avec les bouchons habituels à cette heure, plus une petite marge' : ' sans bouchons, plus une marge pour les bouchons') + '</small>' : 'Heure de départ non calculée' + (u.adresse ? '' : ' : pas d\'adresse dans Extrabat')) + '</div>' + reste() + (r.conseils || []).map(c => '<div style="margin-top:8px;font-size:15px">💡 ' + esc(c) + '</div>').join('') + r.rdv.map(carte).join('') : '<div class="etat">Aucun SAV, révision ou installation ce jour-là.</div>') +
     (moi && r.trafic === false ? '<div class="pj-salle" style="margin-top:14px;border-color:#E3A72F"><label style="display:block;margin:0 0 8px">Clé TomTom (bouchons du matin)</label><input id="vjK" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" style="margin-top:0" placeholder="Collez la clé ici"><label style="display:flex;gap:8px;align-items:center;margin:8px 0;font-weight:500"><input type="checkbox" id="vjKv" style="width:22px;height:22px;flex:none">👁 Afficher le code</label><button class="btn" id="vjKe">Essayer et enregistrer</button><div class="dern" id="vjKm"></div></div>' : '') +
+    (moi && r.sms ? '<div class="pj-salle" style="margin-top:14px"><label style="display:block;margin:0 0 4px">SMS de rappel aux cabinets, la veille</label><div class="dern">' + (r.sms.actif ? '<b style="color:var(--ok)">✓ Activés</b>, envoyés par Extrabat entre 15 h 30 et 19 h 30, un seul par cabinet.' : '<b>Arrêtés.</b> Aucun SMS ne part.') + '</div>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="ret" id="vsP" ' + bs + '>Voir les prochains SMS</button><button class="' + (r.sms.actif ? 'ret' : 'btn') + '" id="vsA"' + (r.sms.actif ? ' style="border-color:var(--ko);color:var(--ko)"' : '') + '>' + (r.sms.actif ? 'Arrêter' : 'Activer') + '</button></div>' + '<div class="dern" id="vsM" style="white-space:pre-line;margin-top:8px"></div></div>' : '') +
     (moi ? '<div' + (r.confirmer ? ' hidden' : '') + '><label style="display:block;margin:18px 0 8px">Mon adresse de départ</label><input id="vjA" style="margin-top:0" autocomplete="street-address" value="' + esc(r.adresse) + '" placeholder="Vide = départ du bureau"><div class="dern">Sert seulement à calculer l\'heure de départ. Elle n\'est affichée qu\'à vous.</div><div style="margin:8px 0 18px"><button class="ret" id="vjAe" ' + bs + '>Enregistrer l\'adresse</button></div></div>' +
       '<label>Notifications sur mon téléphone</label><div class="dern">Vers 16 h la veille : pièces à prendre et heure de départ. Et dès qu\'un rendez-vous est ajouté ou déplacé dans votre agenda Extrabat.</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn" id="vjN">🔔 ' + (r.actif ? 'Activer aussi sur ce téléphone' : 'Activer') + '</button>' + (r.actif ? '<button class="ret" id="vjE" ' + bs + '>Recevoir un essai</button><button class="ret" id="vjC" style="border-color:var(--ko);color:var(--ko)">Couper</button>' : '') + '</div><div class="dern" id="vjM"></div>' : '');
   const z = $('vjZ');
@@ -52,11 +86,15 @@ function vjMontrer() {
   z.querySelectorAll('[data-j]').forEach(b => b.onclick = () => { d.setDate(d.getDate() + Number(b.dataset.j)); vjJour = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); vjCharger(); });
   z.querySelectorAll('[data-k]').forEach(c => c.onchange = () => {
     const k = c.dataset.k, a = vjAtt(); a[k] = c.checked ? 1 : 0; ls.set('dict_pris_att', JSON.stringify(a));
-    r.rdv.forEach(x => x.pieces.forEach(p => { if (r.jour + '|' + p.cle === k) { p.pris = c.checked ? r.moi : ''; z.querySelectorAll('[data-q]').forEach(q => { if (q.dataset.q === k) q.textContent = qui(p); }); } })); if ($('vjReste')) $('vjReste').outerHTML = reste(); vjEnvoyer();
+    r.rdv.forEach(x => x.pieces.forEach(p => { if (r.jour + '|' + p.cle === k) { p.pris = c.checked ? r.moi : ''; z.querySelectorAll('[data-q]').forEach(q => { if (q.dataset.q === k) q.textContent = qui(p); }); } })); if ($('vjReste')) $('vjReste').outerHTML = reste(); vjRanger(r); vjEnvoyer();
   });
   const noter = async (b, op, data) => { b.disabled = true; $('err').textContent = ''; let q; try { q = await api(op, { jour: r.jour, pour: r.pour, ...data }); } catch (e) { q = { ok: false, message: 'Connexion impossible : rien n\'a été changé.' }; } b.disabled = false; if (!q.ok) { $('err').textContent = q.message; $('err').scrollIntoView({ block: 'center' }); return; } vjCharger(); };
-  z.querySelectorAll('[data-ajb]').forEach(b => { const i = z.querySelector('[data-aj="' + b.dataset.ajb + '"]'); b.onclick = () => { if (i.value.trim()) noter(b, 'vt_ajouter', { rdv: b.dataset.ajb, lib: i.value }); else i.focus(); }; i.onkeydown = e => { if (e.key === 'Enter') b.click(); }; });
-  z.querySelectorAll('[data-vite]').forEach(b => b.onclick = () => noter(b, 'vt_ajouter', { rdv: b.dataset.vite, lib: 'Caisse d\'installation' }));
+  z.querySelectorAll('[data-ajo]').forEach(b => b.onclick = () => { b.hidden = true; z.querySelector('[data-ajz="' + b.dataset.ajo + '"]').hidden = false; });
+  z.querySelectorAll('[data-ajb]').forEach(b => {
+    const f = z.querySelector('[data-ajz="' + b.dataset.ajb + '"]'), i = f.querySelector('input'), pris = () => [...f.querySelectorAll('[data-ou].on')].map(o => o.dataset.ou).concat(i.value.trim() || []), dire = () => { const n = pris().length; b.textContent = n > 1 ? 'Ajouter les ' + n + ' choses' : 'Ajouter'; };
+    f.querySelectorAll('[data-ou]').forEach(o => o.onclick = () => { o.setAttribute('aria-pressed', o.classList.toggle('on')); dire(); }); i.oninput = dire;
+    b.onclick = () => { const l = pris(); if (l.length) noter(b, 'vt_ajouter', { rdv: b.dataset.ajb, libs: l }); else i.focus(); }; i.onkeydown = e => { if (e.key === 'Enter') b.click(); };
+  });
   z.querySelectorAll('[data-rt]').forEach(b => { const c = z.querySelector('[data-rtz="' + b.dataset.rt + '"]'); b.onclick = () => { c.hidden = !c.hidden; }; c.querySelectorAll('[data-rtm]').forEach(k => k.onclick = async () => {
     c.querySelectorAll('button').forEach(y => { y.disabled = true; }); $('err').textContent = ''; let q; try { q = await api('vt_retard', { rdv: b.dataset.rt, min: Number(k.dataset.rtm) }); } catch (e) { q = { ok: false, message: 'Pas de connexion : l\'agence n\'est PAS prévenue. Appelez le 04 69 96 03 60.' }; }
     if (!q.ok) { c.querySelectorAll('button').forEach(y => { y.disabled = false; }); $('err').textContent = q.message; $('err').scrollIntoView({ block: 'center' }); return; }
@@ -75,6 +113,12 @@ function vjMontrer() {
   if ($('vjK')) {
     $('vjKv').onchange = () => { $('vjK').type = $('vjKv').checked ? 'text' : 'password'; };
     $('vjKe').onclick = async () => { const b = $('vjKe'); b.disabled = true; $('vjKm').textContent = 'Essai en cours…'; let q; try { q = await api('vt_cle', { cle: $('vjK').value }); } catch (e) { q = { ok: false, message: 'Connexion impossible.' }; } b.disabled = false; $('vjKm').textContent = (q.ok ? '✓ Clé enregistrée. ' : '') + q.message; if (q.ok) { $('vjK').value = ''; b.hidden = true; } };
+  }
+  if ($('vsM')) {
+    const sms = async (b, corps, ok) => { b.disabled = true; $('vsM').textContent = 'Un instant…'; let q; try { q = await api('vt_sms', corps); } catch (e) { q = { ok: false, message: 'Connexion impossible.' }; } if (!$('vsM')) return; b.disabled = false; $('vsM').textContent = (q.ok ? '✓ ' : '') + (q.message || ''); if (q.ok) ok(q); };
+    const apres = async q => { await vjCharger(); if ($('vsM')) { $('vsM').textContent = '✓ ' + q.message; $('vsM').scrollIntoView({ block: 'center' }); } };
+      $('vsP').onclick = () => sms($('vsP'), { action: 'apercu' }, q => { $('vsM').textContent = q.l.length ? q.l.map(x => x.client + (x.mobile ? ' (' + x.mobile + ')' : ' : ⚠ pas de portable dans Extrabat, à appeler') + '\n' + x.texte + (x.texte.length > 160 ? ' [compté 2 SMS]' : '')).join('\n\n') : 'Aucun rendez-vous à rappeler le prochain jour travaillé.'; });
+      $('vsA').onclick = () => sms($('vsA'), { action: r.sms.actif ? 'arret' : 'actif' }, apres);
   }
   $('vjN').onclick = vjActiver;
   if ($('vjE')) $('vjE').onclick = agir($('vjE'), 'vt_essai', () => ({}), () => { $('vjM').textContent = '✓ Envoyée : elle doit arriver dans quelques secondes.'; });
