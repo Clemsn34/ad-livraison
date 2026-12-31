@@ -10,12 +10,16 @@
 
   // ---------- Reconnaître les fiches ----------
   // Lot exporté le 31/12/2026 : beaucoup de fichiers portent le nom d'une autre fiche, le bon nom est celui du titre écrit dessus (relu un par un)
-  const LOT = { 14: 'Belmont TB Compass', 15: 'Belmont Clesta', 13: 'Belmont Eurus S8 Swing', 16: 'Airel Quetin K2', 17: 'Airel Quetin Ortho', 18: 'Airel Quetin PE9', 19: 'Miglionico NG / NT', 20: 'Miglionico N1L', 26: 'Melag 40B+ / 44B+', 27: 'Melag 323', 28: 'Melag Melatherm MT10 / Melatherm 10', 29: 'Gamasonic SNC17 / SNC17ED', 30: 'Cattani Turbo-Smart', 31: '', 32: '', 33: '', 34: '', 35: '', 36: 'Carestream CS8100 3D / CS8100SC 3D', 37: 'Carestream CS8200 3D / CS8200SC 3D', 38: 'Vatech Green X', 39: '', 40: 'MGF compresseur', 41: 'NSK iCare+' };
-  // Vides : fiches qui citent les filtres d'un compresseur Dürr (Cattani, CS8100 2D, Vatech Smart 2), à corriger avant de les donner à un client
+  const LOT = { 14: 'Belmont TB Compass', 15: 'Belmont Clesta', 13: 'Belmont Eurus S8 Swing', 16: 'Airel Quetin K2', 17: 'Airel Quetin Ortho', 18: 'Airel Quetin PE9', 19: 'Miglionico NG / NT', 20: 'Miglionico N1L', 26: 'Melag 40B+ / 44B+', 27: 'Melag 323', 28: 'Melag Melatherm MT10 / Melatherm 10', 29: 'Gamasonic SNC17 / SNC17ED', 30: 'Cattani Turbo-Smart', 31: 'Cattani Micro-Smart', 32: 'Cattani compresseur 3 postes', 33: 'Cattani compresseur 2 postes', 34: '', 35: 'Carestream CS8100 2D / CS8100SC 2D', 36: 'Carestream CS8100 3D / CS8100SC 3D', 37: 'Carestream CS8200 3D / CS8200SC 3D', 38: 'Vatech Green X', 39: 'Vatech Smart 2', 40: 'MGF compresseur', 41: 'NSK iCare+' };
+  // Vide : la seconde « Cattani 2 postes », en double
+  // Fiches parties avec les filtres d'un compresseur Dürr : la colonne de gauche est refaite à l'ajout. Panoramiques : liste reprise telle quelle de la fiche
+  // sœur du même lot (n° indiqué). Cattani : aucune bonne source, donc des lignes à remplir par le technicien, sans référence inventée.
+  const RETOUCHE = { 31: 0, 32: 0, 33: 0, 35: 37, 39: 38 };
   // Nom de fichier → type et nom lisible (les noms du dossier du NAS sont connus)
   function deviner(fichier) {
     const b = String(fichier).normalize('NFC').replace(/\.\w+$/, ''), n = net(b);
-    const lot = /_20261231_033019_(\d{4})$/.exec(b); if (lot && LOT[+lot[1]] !== undefined) return LOT[+lot[1]] ? { type: 'maintenance', nom: LOT[+lot[1]] } : { type: 'corriger', nom: b.replace(/_\d{8}_.*$/, '') };
+    const lot = /_20261231_033019_(\d{4})$/.exec(b); if (lot && LOT[+lot[1]] !== undefined) return LOT[+lot[1]] ? { type: 'maintenance', nom: LOT[+lot[1]], retouche: RETOUCHE[+lot[1]] } : { type: 'double', nom: b.replace(/_\d{8}_.*$/, '') };
+    if (/^(ancienne|doublon) /.test(n)) return { type: 'ignorer', nom: b };   // fiches gardées sur le NAS mais remplacées
     if (/^skm /.test(n) || /^sans titre a4$/.test(n)) return { type: 'ignorer', nom: b };
     if (/^sans titre a4/.test(n)) return { type: 'intercalaires', nom: 'Sommaire des intercalaires' };
     if (/^alternative dentaire a4/.test(n)) return { type: 'coordonnees', nom: 'Dernière page (logo et adresse)' };
@@ -66,24 +70,34 @@
     const J = 86400000, l = D.installations.filter(i => i.statut !== 'Annulée' && !fait[i.n]).map(i => ({ i, d: jour(i.date) })).filter(x => tout || (x.d && x.d - auj < 45 * J && auj - x.d < 120 * J)).sort((a, b) => (b.d || 0) - (a.d || 0));
     main.innerHTML = '<h2>📒 Classeurs de suivi du matériel</h2><p class="sub">Choisissez le client : le matériel et les numéros de série viennent de sa facture, les fiches s\'ajoutent toutes seules et le classeur se range dans son dossier.</p>' +
       (L.fiches.length ? '' : '<div class="card" style="border-color:var(--gold);background:#FFF8E8"><b style="color:var(--navy)">Première utilisation : ajoutez les fiches</b><p class="meta">Ouvrez « Les fiches » en bas de page, cliquez sur « Ajouter des fiches », puis sélectionnez tous les fichiers du dossier Z:\\CLASSEUR CARNET D ENTRETIEN. C\'est à faire une seule fois.</p></div>') +
-      '<div class="card"><div class="toolbar" style="margin:0"><input id="clQ" list="cabs" placeholder="Nom du cabinet" style="flex:1;min-width:200px"><button class="btn" id="clGo">Préparer son classeur</button></div><p class="err" id="clE"></p></div>' + datalistCabs() +
+      '<div class="card"><b style="color:var(--navy);font-size:15px">Client déjà installé</b><div class="meta" style="margin-bottom:8px">Retrouve tout le matériel qu\'il nous a acheté, dans toutes ses factures.</div><div class="toolbar" style="margin:0"><input id="clQ" list="cabs" placeholder="Nom du cabinet ou du praticien" style="flex:1;min-width:200px"><button class="btn" id="clGo">Retrouver son matériel</button></div><p class="err" id="clE"></p><div id="clCh"></div></div>' + datalistCabs() +
       '<div class="sec grp">Installations sans classeur <em>' + l.length + '</em></div>' +
       (l.map(x => '<div class="card"><div class="row" style="flex-wrap:wrap"><div style="flex:1;min-width:220px"><b style="color:var(--navy);font-size:15px">' + esc(x.i.cabinet) + '</b>' + (x.i.praticien && x.i.praticien !== x.i.cabinet ? ' · ' + esc(x.i.praticien) : '') + '<div class="meta">' + esc(x.i.date) + ' · ' + esc(x.i.statut) + (x.i.materiel ? ' · ' + esc(String(x.i.materiel).slice(0, 160)) : '') + '</div></div><button class="btn" data-n="' + esc(x.i.n) + '">Préparer</button></div></div>').join('') || '<div class="vide">Rien en attente.</div>') +
       '<button class="btn-light" id="clTout">' + (tout ? 'Seulement les installations récentes' : 'Voir toutes les installations') + '</button>' +
       '<div class="sec grp">Classeurs faits <em>' + L.faits.length + '</em></div>' + (L.faits.slice(0, 40).map(f => '<div class="card"><div class="row" style="flex-wrap:wrap"><div style="flex:1;min-width:220px"><b style="color:var(--navy)">' + esc(f.cabinet) + '</b><div class="meta">' + esc(f.date) + ' · ' + f.appareils + ' appareils · par ' + esc(f.par) + ' · dossier « ' + esc(f.dossier) + ' »</div></div><button class="btn" data-imp="' + esc(f.id) + '">🖨 Imprimer</button><button class="btn-light" data-ouvrir="' + esc(f.id) + '">⬇ Télécharger</button><button class="btn-light" data-n="' + esc(f.install) + '" data-cid="' + esc(f.cabId) + '" data-cab="' + esc(f.cabinet) + '">Refaire</button></div></div>').join('') || '<div class="vide">Aucun classeur pour l\'instant.</div>') +
       '<div class="sec grp">Les fiches <em>' + L.fiches.length + '</em></div><button class="btn-light" id="clVF">' + (voirFiches ? 'Fermer' : 'Voir et ajouter des fiches') + '</button><div id="clF"></div>';
-    main.querySelectorAll('[data-n]').forEach(b => { b.onclick = () => preparer(b, b.dataset.n ? { n: b.dataset.n } : { cabId: b.dataset.cid, cabinet: b.dataset.cab }); });
+    main.querySelectorAll('[data-n]').forEach(b => { b.onclick = () => preparer(b, b.dataset.n ? { n: b.dataset.n } : { cabId: b.dataset.cid, cabinet: b.dataset.cab, complet: true }); });
     main.querySelectorAll('[data-ouvrir]').forEach(b => { b.onclick = () => pratOuvrir(b, b.dataset.ouvrir); });
     main.querySelectorAll('[data-imp]').forEach(b => { b.onclick = () => imprimerFait(b); });
     $('clTout').onclick = () => { tout = !tout; accueil(); };
     $('clVF').onclick = () => { voirFiches = !voirFiches; accueil(); if (voirFiches) $('clF').scrollIntoView({ block: 'start' }); };
-    $('clGo').onclick = e => {
-      const v = $('clQ').value.trim(), c = D.cabinets.find(x => net(x.nom) === net(v));
-      if (!c) { $('clE').textContent = 'Choisissez le cabinet dans la liste.'; return; }
-      const i = D.installations.filter(x => x.cabId === c.id && x.statut !== 'Annulée').sort((a, b) => (jour(b.date) || 0) - (jour(a.date) || 0))[0];
-      preparer(e.currentTarget, i ? { n: i.n } : { cabId: c.id, cabinet: c.nom });
+    $('clGo').onclick = async e => {
+      const b = e.currentTarget, v = $('clQ').value.trim(), c = D.cabinets.find(x => net(x.nom) === net(v)); if (v.length < 3) { $('clE').textContent = 'Tapez au moins 3 lettres du nom.'; return; }
+      if (c) { preparer(b, { cabId: c.id, cabinet: c.nom, complet: true }); return; }
+      b.disabled = true; b.textContent = 'Recherche…'; await chercherExb(v, $('clCh'), x => { const k = D.cabinets.find(y => net(y.nom) === net(x.nom)); return { cabId: k ? k.id : '', cabinet: x.nom, exId: x.id, complet: true }; }); b.disabled = false; b.textContent = 'Retrouver son matériel';
     };
+    $('clQ').onkeydown = e => { if (e.key === 'Enter') $('clGo').click(); };
     if (voirFiches) listeFiches();
+  }
+
+  // Fiches Extrabat qui ressemblent au nom tapé
+  async function chercherExb(q, z, quoi) {
+    z.innerHTML = '<div class="meta">Recherche dans Extrabat…</div>';
+    let r; try { r = await api('install_exb_chercher', { q }); } catch (e) { r = { ok: false, message: 'Connexion impossible.' }; }
+    if (!z.isConnected) return;
+    const l = r.ok ? r.propositions || [] : [];
+    z.innerHTML = l.length ? '<div class="meta">Choisissez sa fiche Extrabat :</div>' + l.map((x, i) => '<div class="row" style="padding:7px 0;border-bottom:1px solid var(--line)"><div style="flex:1"><b style="color:var(--navy)">' + esc(x.nom) + '</b><div class="meta">' + esc([x.adresse, x.tel].filter(Boolean).join(' · ')) + '</div></div><button class="btn-light" data-x="' + i + '">C\'est lui</button></div>').join('') : '<div class="meta">' + esc(r.ok ? 'Aucune fiche trouvée pour « ' + q + ' ».' : r.message) + '</div>';
+    z.querySelectorAll('[data-x]').forEach(b => { b.onclick = () => preparer(b, quoi(l[b.dataset.x])); });
   }
 
   // ---------- Les fiches ----------
@@ -108,16 +122,29 @@
     const j = await new Promise(r => c.toBlob(r, 'image/jpeg', .92));
     return j.size < f.size || f.type !== 'image/png' ? { mime: 'image/jpeg', blob: j } : { mime: 'image/png', blob: f };
   }
+  async function retoucher(f, no, fs) {
+    const im = await image(f), c = document.createElement('canvas'), g = c.getContext('2d'); c.width = im.naturalWidth; c.height = im.naturalHeight; g.drawImage(im, 0, 0);
+    const k = c.width / 2000, x = 60 * k, y = 400 * k, l = 520 * k, h = 930 * k;
+    g.fillStyle = '#fff'; g.fillRect(x, y, l, h);
+    if (no) {
+      const s = fs.find(q => q.name.includes('_20261231_033019_' + String(no).padStart(4, '0'))); if (!s) throw new Error('à envoyer en même temps que toutes les autres fiches du dossier');
+      const i2 = await image(s), k2 = i2.naturalWidth / 2000; g.drawImage(i2, 60 * k2, 400 * k2, 520 * k2, 930 * k2, x, y, l, h);
+    } else {
+      g.fillStyle = '#0a3fa8'; g.font = Math.round(36 * k) + 'px "Segoe UI", Arial, sans-serif'; g.fillText('Pièces remplacées :', 97 * k, 500 * k);
+      g.strokeStyle = '#9aa3b2'; g.lineWidth = Math.max(1, 2 * k); for (let i = 0; i < 8; i++) { g.beginPath(); g.moveTo(97 * k, (590 + i * 90) * k); g.lineTo(560 * k, (590 + i * 90) * k); g.stroke(); }
+    }
+    return new Promise(r => c.toBlob(r, 'image/png'));
+  }
   async function ajouterFiches(fs) {
-    const e = $('clUE'), ko = []; let ok = 0, passe = 0, corr = 0; if (!fs.length) return; $('clUp').disabled = true;
+    const e = $('clUE'), ko = []; let ok = 0, passe = 0, corr = 0, dbl = 0; if (!fs.length) return; $('clUp').disabled = true;
     for (let i = 0; i < fs.length; i++) {
       const f = fs[i], d = deviner(f.name); e.style.color = 'var(--muted)'; e.textContent = 'Envoi ' + (i + 1) + ' sur ' + fs.length + ' : ' + f.name + '…';
-      if (d.type === 'ignorer') { passe++; continue; } if (d.type === 'corriger') { corr++; continue; }
-      try { const a = await alleger(f), r = await api('cl_fiche_ajouter', { nom: d.nom, type: d.type, mime: a.mime, base64: await b64(a.blob) }); if (!r.ok) throw new Error(r.message); L.fiches = L.fiches.filter(x => !(r.remplace || []).includes(x.id)).concat(r.fiche); ok++; }
+      if (d.type === 'ignorer') { passe++; continue; } if (d.type === 'double') { dbl++; continue; }
+      try { const a = await alleger(d.retouche === undefined ? f : await retoucher(f, d.retouche, fs)), r = await api('cl_fiche_ajouter', { nom: d.nom, type: d.type, mime: a.mime, base64: await b64(a.blob) }); if (!r.ok) throw new Error(r.message); L.fiches = L.fiches.filter(x => !(r.remplace || []).includes(x.id)).concat(r.fiche); ok++; if (d.retouche !== undefined) corr++; }
       catch (x) { ko.push(f.name + ' (' + x.message + ')'); }
     }
     L.fiches.sort((a, b) => a.nom.localeCompare(b.nom)); accueil();
-    const z = $('clUE'); if (z) { z.style.color = ko.length ? '' : 'var(--ok)'; z.textContent = ok + ' fiche(s) ajoutée(s).' + (passe ? ' ' + passe + ' modèle(s) d\'impression laissé(s) de côté.' : '') + (corr ? ' ' + corr + ' fiche(s) non reprise(s) : filtres d\'un compresseur Dürr sur un autre appareil, à corriger.' : '') + (ko.length ? ' Non ajoutées : ' + ko.join(', ') : ''); }
+    const z = $('clUE'); if (z) { z.style.color = ko.length ? '' : 'var(--ok)'; z.textContent = ok + ' fiche(s) ajoutée(s).' + (passe ? ' ' + passe + ' modèle(s) d\'impression laissé(s) de côté.' : '') + (corr ? ' ' + corr + ' fiche(s) corrigée(s) : les filtres d\'un compresseur Dürr y étaient restés.' : '') + (dbl ? ' ' + dbl + ' fiche en double laissée de côté.' : '') + (ko.length ? ' Non ajoutées : ' + ko.join(', ') : ''); }
   }
   async function lireFiche(id) {
     if (!cacheFiches[id]) { const r = await api('cl_fiche', { id }); if (!r.ok) throw new Error(r.message); cacheFiches[id] = { mime: r.mime, octets: octets(r.base64) }; }
@@ -130,13 +157,21 @@
   const frDe = s => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s || ''); return m ? m[3] + '/' + m[2] + '/' + m[1] : ''; };
   // « Belmont EXPO fauteuil … ambidextre sans » : mots coupés en fin de ligne de facture et mention d'exposition retirés
   const propre = s => String(s || '').replace(/\sEXPO(?=\s)/, '').replace(/(\s+(sans|avec|et|de|du|des|pour|sur|en|à|N))+\s*$/i, '').trim();
+  // Écritures vues dans les vraies factures : « n°série AC25… », « n° T534… », « BELMONT Option DURR DENTAL CAS1 … n° … »
+  const propreFacture = t => String(t || '').replace(/(sans\s+)?n\s*[°º]\s*(?:de\s+)?s[ée]rie\s*:?[ \t]*(?=[A-Z0-9\-\/]*\d)/gi, (x, sans) => sans ? x : 'N° ').replace(/\bn[°º]/g, 'N°').replace(/(^|\n)[A-ZÉ ]{2,20} Option (?=D[UÜ]RR DENTAL)/g, '$1');
+  const lireLignes = t => lireFactureMateriel(propreFacture(t));
+  // Client déjà installé : les pièces détachées sans numéro de série restent visibles, décochées
+  const PIECE = /^(?:\S+ )?(pompe|r[ée]servoir|moteur de|vanne|membrane|roulette|bocal|raccord|filtre|platine|extension|v[ée]rin|frein|cordon|cartouche|sonde|joint|tuyau|carte|kit|cache|touche|bloc|ampoule|interrupteur|[ée]lectrovanne|embout|poign[ée]e|robinet|ressort)\b/i;
+  const docteur = t => { const l = String(t || '').match(/\b[Dd][Rr]\.?\s+(?:[A-ZÀ-Ý][a-zà-ÿ-]+\s+)?[A-ZÀ-Ý][A-Za-zÀ-ÿ-]+/g) || []; return l.length === 1 ? l[0].replace(/^dr\.?/i, 'Dr') : ''; };
+  // Même appareil, même docteur : le plus récent remplace l'ancien, qui reste visible et décoché
+  function remplaces() { const v = C.lignes.filter(a => a.on && a.dr); v.forEach(a => { if (v.some(b => b !== a && b.on && net(b.dr) === net(a.dr) && b.date > a.date && net(b.base) === net(a.base))) { a.on = false; a.note = 'sans doute remplacé depuis'; } }); }
   function ligne(x, date) { const a = { on: PRINCIPAL.test(x.categorie || '') || LISTE_SEULE.test(x.categorie || '') || (!!x.serie && /^autre$/i.test(x.categorie || '')), marque: x.marque || '', designation: propre(x.designation), serie: x.serie || '', categorie: x.categorie || 'Autre', date: isoDe(x.installeLe) || date || '', facture: x.facture || '', manuel: false }; a.fiche = ficheAuto(a); return a; }
   // Une facture relue ou du matériel déjà enregistré ne crée pas de doublon ; un numéro manquant est complété
   function ajouterLignes(l) {
     l.forEach(a => {
       const s = cleSerie(a.serie), d = net(a.designation), meme = C.lignes.find(b => s ? cleSerie(b.serie) === s : !b.serie && net(b.designation) === d && b.facture === a.facture);
       if (meme) return;
-      const vide = s && C.lignes.find(b => !b.serie && net(b.designation) === d); if (vide) { vide.serie = a.serie; vide.facture = a.facture; return; }
+      const vide = s && !C.complet && C.lignes.find(b => !b.serie && net(b.designation) === d); if (vide) { vide.serie = a.serie; vide.facture = a.facture; return; }
       C.lignes.push(a);
     });
   }
@@ -151,9 +186,9 @@
       ajouterLignes(r.parc.filter(a => !r.install || !a.install || a.install === r.install).map(a => ligne(a, C.date)));
       if (!C.lignes.some(a => a.on)) {
         // Factures de matériel proches de l'installation (sinon la plus récente)
-        const m = C.factures.filter(f => f.materiel), p = m.filter(f => !C.date || Math.abs(new Date(f.date) - new Date(C.date)) < 100 * 86400000), pres = C.date ? p : m.slice(0, 1);
+        const m = C.factures.filter(f => f.materiel), p = m.filter(f => !C.date || Math.abs(new Date(f.date) - new Date(C.date)) < 100 * 86400000), pres = C.complet ? m : C.date ? p : m.slice(0, 1);
         window.scrollTo(0, 0); ecran();
-        for (const f of pres.slice(0, 5)) await lireFacture(f.code, true);
+        let k = 0; for (const f of C.complet ? pres : pres.slice(0, 5)) { if (!C) return; const z = $('clE'); if (z) z.textContent = 'Lecture des factures : ' + (++k) + ' sur ' + pres.length + '…'; await lireFacture(f.code, true); } if (C) { C.ko = ''; if (C.complet) remplaces(); }
       }
     }
     window.scrollTo(0, 0); if (C) ecran();
@@ -161,13 +196,20 @@
   async function lireFacture(code, muet) {
     code = String(code).toUpperCase().replace(/\s/g, ''); const f = C.factures.find(x => x.code === code), c = C; if (c.lues[code] && c.lues[code].ok) return;
     c.ko = ''; let txt = '', b = null, err = '';
-    try { const r = await api('facture_pdf', { code }); if (r.ok) { b = r.base64; code = r.code || code; txt = await textePdf(b); } else err = r.message; } catch (e) { err = e.message; }
-    let l = txt ? lireFactureMateriel(txt) : [];
-    if (!l.length && f && f.texte) l = lireFactureMateriel('\n' + f.texte);   // PDF absent : lignes lues dans Extrabat
+    // Client déjà installé : les lignes d'Extrabat suffisent (rapide), le PDF seulement si rien n'y est reconnu
+    let l = c.complet && f && f.texte ? lireLignes('\n' + f.texte) : [];
+    if (!l.length) try { const r = await api('facture_pdf', { code }); if (r.ok) { b = r.base64; code = r.code || code; txt = await textePdf(b); } else err = r.message; } catch (e) { err = e.message; }
+    if (!l.length) l = txt ? lireLignes(txt) : [];
+    if (!l.length && f && f.texte) l = lireLignes('\n' + f.texte);   // PDF absent : lignes lues dans Extrabat
     if (C !== c) return;
     if (!l.length) { c.ko = err && !f ? err : 'Aucun appareil reconnu dans ' + code + ' : ajoutez-le à la main.'; if (!muet) ecran(); return; }
-    c.ko = ''; c.lues[code] = { ok: true, base64: b }; const date = c.date || (f && f.date) || ''; if (!c.date) c.date = date;
-    ajouterLignes(l.map(x => ligne(Object.assign({ facture: code }, x), date))); if (!muet) ecran();
+    c.ko = ''; c.lues[code] = { ok: true, base64: b }; const date = (c.complet ? f && f.date : c.date || (f && f.date)) || c.date || ''; if (!c.date && !c.complet) c.date = date;
+    ajouterLignes(l.map(x => {
+      const a = ligne(Object.assign({ facture: code }, x), date); if (!c.complet) return a;
+      a.designation = a.designation.replace(/\s+(1\/2 heure|Forfait|Remise en fonction)\b.*$/i, '').replace(/^(CATTANI .{6,}?)\s+(Moteur )?Aspiration Cattani.*$/i, '$1'); a.designation = a.designation.replace(/\s+(Standard ambidextre|avec capot d.insonorisation|avec crachoir|int[ée]gr[ée] dans le fauteuil).*$/i, ''); a.base = a.designation;
+      if (!a.serie && PIECE.test(a.designation.slice(a.marque.length).trim())) { a.on = false; a.fiche = AUCUNE; }
+      a.dr = f ? docteur(f.titre) : ''; if (a.dr) a.designation += ' (' + a.dr + ')'; return a;
+    })); if (!muet) ecran();
   }
   const pris = () => C.lignes.filter(a => a.on), comptes = () => pris().filter(a => !LISTE_SEULE.test(a.categorie));
   // La fiche d'entretien journalier du fauteuil va dans tous les classeurs (choix de Clément, 31/12/2026)
@@ -185,17 +227,18 @@
     const fm = L.fiches.filter(f => f.type === 'maintenance'), optF = a => '<option value="' + SIMPLE + '">Fiche simple (sans modèle)</option><option value="' + AUCUNE + '"' + (a.fiche === AUCUNE ? ' selected' : '') + '>Pas de fiche</option>' + fm.map(f => '<option value="' + esc(f.id) + '"' + (f.id === a.fiche ? ' selected' : '') + '>' + esc(f.nom) + '</option>').join('');
     const connus = C.factures.map(f => f.code), mat = C.factures.filter(f => C.toutes || f.materiel || C.lues[f.code]).concat(Object.keys(C.lues).filter(c => !connus.includes(c)).map(c => ({ code: c })));
     const nb = f => C.lues[f.code] ? C.lignes.filter(a => a.facture === f.code).length : 0;
-    main.innerHTML = '<div class="toolbar"><button class="btn-light" id="clR">← Retour</button></div><h2>📒 ' + esc(C.cabinet) + '</h2><p class="sub">' + (C.repris ? 'Repris du dernier classeur fait pour ce cabinet. ' : '') + 'Vérifiez les appareils et les numéros de série, puis fabriquez le classeur.</p>' +
-      '<div class="card"><div class="g2"><div><label style="margin-top:0">Date d\'installation</label><input type="date" id="clD" value="' + esc(C.date) + '"></div><div><label style="margin-top:0">Ajouter une facture par son numéro</label><div class="row" style="gap:6px"><input id="clFa" placeholder="FA0005719, FA0005720"><button class="btn-light" id="clL">Lire</button></div></div></div>' +
-      (C.factures.length || mat.length ? '<label>Factures de cette installation : cochez-en autant qu\'il faut</label><div class="chips">' + mat.map(f => '<label><input type="checkbox" data-fa="' + esc(f.code) + '"' + (C.lues[f.code] ? ' checked' : '') + '>' + esc(f.code) + (f.date ? ' · ' + frDe(f.date) : '') + (f.titre ? ' · ' + esc(f.titre.slice(0, 45)) : '') + (nb(f) ? ' · <b>' + nb(f) + ' ligne' + (nb(f) > 1 ? 's' : '') + '</b>' : '') + '</label>').join('') + (C.factures.some(f => !f.materiel) ? '<button class="btn-light" id="clTf" style="padding:5px 12px;font-size:13px">' + (C.toutes ? 'Seulement le matériel' : 'Voir toutes ses factures (' + C.factures.length + ')') + '</button>' : '') + '</div>' : '') +
-      '<p class="err" id="clE" style="margin-bottom:0">' + esc(C.ko || C.alerte || '') + '</p></div>' +
-      '<div id="clEt" style="margin:10px 0"></div><div class="tw"><table><tr><th></th><th>Appareil</th><th>N° de série</th><th>Installé le</th><th>Fiche de maintenance</th></tr>' + C.lignes.map((a, i) => '<tr' + (a.on ? '' : ' style="opacity:.55"') + '><td><input type="checkbox" data-i="' + i + '" data-k="on" style="width:20px;height:20px"' + (a.on ? ' checked' : '') + '></td><td><input data-i="' + i + '" data-k="designation" value="' + esc(a.designation) + '" style="min-width:250px"><div class="meta">' + esc([a.categorie, a.facture].filter(Boolean).join(' · ')) + '</div></td><td><input data-i="' + i + '" data-k="serie" value="' + esc(a.serie) + '" placeholder="à compléter" style="min-width:130px' + (a.on && !a.serie.trim() ? ';border-color:var(--ko);background:#FDECEA' : '') + '"></td><td><input type="date" data-i="' + i + '" data-k="date" value="' + esc(a.date) + '" style="min-width:135px"></td><td><select data-i="' + i + '" data-k="fiche" style="min-width:190px">' + optF(a) + '</select></td></tr>').join('') + '</table></div>' +
+    main.innerHTML = '<div class="toolbar"><button class="btn-light" id="clR">← Retour</button></div><h2>📒 ' + esc(C.cabinet) + '</h2><p class="sub">' + (C.repris ? 'Repris du dernier classeur fait pour ce cabinet. ' : '') + (C.complet ? 'Tout le matériel retrouvé dans ses factures. Décochez ce qu\'il n\'a plus. La date proposée est celle de la facture. ' : '') + 'Vérifiez les appareils et les numéros de série, puis fabriquez ou imprimez le classeur.</p>' +
+      '<div class="card"><div class="g2"><div><label style="margin-top:0">Date d\'installation' + (C.complet ? ' (la même pour tous, facultatif)' : '') + '</label><input type="date" id="clD" value="' + esc(C.date) + '"></div><div><label style="margin-top:0">Ajouter une facture par son numéro</label><div class="row" style="gap:6px"><input id="clFa" placeholder="FA0005719, FA0005720"><button class="btn-light" id="clL">Lire</button></div></div></div>' +
+      (C.factures.length || mat.length ? '<label>' + (C.complet ? 'Ses factures de matériel' : 'Factures de cette installation') + ' : cochez-en autant qu\'il faut</label><div class="chips">' + mat.map(f => '<label><input type="checkbox" data-fa="' + esc(f.code) + '"' + (C.lues[f.code] ? ' checked' : '') + '>' + esc(f.code) + (f.date ? ' · ' + frDe(f.date) : '') + (f.titre ? ' · ' + esc(f.titre.slice(0, 45)) : '') + (nb(f) ? ' · <b>' + nb(f) + ' ligne' + (nb(f) > 1 ? 's' : '') + '</b>' : '') + '</label>').join('') + (C.factures.some(f => !f.materiel) ? '<button class="btn-light" id="clTf" style="padding:5px 12px;font-size:13px">' + (C.toutes ? 'Seulement le matériel' : 'Voir toutes ses factures (' + C.factures.length + ')') + '</button>' : '') + '</div>' : '') +
+      '<p class="err" id="clE" style="margin-bottom:0">' + esc(C.ko || C.alerte || '') + '</p>' + (C.nonRelie ? '<div class="row" style="gap:6px;margin-top:8px"><input id="clXq" value="' + esc(C.cabinet) + '"><button class="btn-light" id="clX">Chercher dans Extrabat</button></div><div id="clXz"></div>' : '') + '</div>' +
+      '<div id="clEt" style="margin:10px 0"></div><div class="tw"><table><tr><th></th><th>Appareil</th><th>N° de série</th><th>Installé le</th><th>Fiche de maintenance</th></tr>' + C.lignes.map((a, i) => '<tr' + (a.on ? '' : ' style="opacity:.55"') + '><td><input type="checkbox" data-i="' + i + '" data-k="on" style="width:20px;height:20px"' + (a.on ? ' checked' : '') + '></td><td><input data-i="' + i + '" data-k="designation" value="' + esc(a.designation) + '" style="min-width:250px"><div class="meta">' + esc([a.categorie, a.facture, a.note].filter(Boolean).join(' · ')) + '</div></td><td><input data-i="' + i + '" data-k="serie" value="' + esc(a.serie) + '" placeholder="à compléter" style="min-width:130px' + (a.on && !a.serie.trim() ? ';border-color:var(--ko);background:#FDECEA' : '') + '"></td><td><input type="date" data-i="' + i + '" data-k="date" value="' + esc(a.date) + '" style="min-width:135px"></td><td><select data-i="' + i + '" data-k="fiche" style="min-width:190px">' + optF(a) + '</select></td></tr>').join('') + '</table></div>' +
       (C.lignes.length ? '' : '<div class="vide" style="margin-bottom:10px">' + (Object.keys(C.lues).length ? 'Aucun appareil.' : 'Lecture de la facture… Si rien n\'apparaît, tapez son numéro au-dessus.') + '</div>') + '<button class="btn-light" id="clP">+ Ajouter un appareil</button>' +
       '<div class="card" style="margin-top:12px"><label style="margin-top:0">Entretien journalier</label><div class="chips" id="clJ"></div><div class="g2"><div><label>Pages du cahier de liaison</label><input type="number" id="clN" min="1" max="10" value="' + C.liaison + '"></div><div><label>Dossier du praticien</label><select id="clDo"><option value="">' + (C.dossierId ? '' : '⚠ ') + 'Choisir le dossier…</option><option value="+"' + (C.dossierId === '+' ? ' selected' : '') + '>➕ Créer un dossier « ' + esc(C.praticien || C.cabinet) + ' »</option>' + L.dossiers.slice().sort((a, b) => a.nom.localeCompare(b.nom, 'fr')).map(d => '<option value="' + esc(d.id) + '"' + (d.id === C.dossierId ? ' selected' : '') + '>' + esc(d.nom) + '</option>').join('') + '</select></div></div>' +
       '<div class="chips" style="margin-top:10px"><label><input type="checkbox" id="clT"' + (C.tranche ? ' checked' : '') + '>Tranches à découper, juste avant la dernière page</label><label><input type="checkbox" id="clFj"' + (C.joindre ? ' checked' : '') + '>Joindre les factures lues</label></div></div>' +
       '<p class="err" id="clE2"></p><div class="toolbar"><button class="btn" id="clFab">📒 Fabriquer et ranger dans son dossier</button><button class="btn-light" id="clIm">🖨 Imprimer tout le classeur</button><button class="btn-light" id="clAp">👁 Aperçu</button></div><div id="clOk"></div>';
+    if ($('clX')) $('clX').onclick = () => chercherExb($('clXq').value.trim(), $('clXz'), x => Object.assign({ exId: x.id }, C.install ? { n: C.install } : { cabId: C.cabId, cabinet: C.cabinet, complet: true }));
     $('clR').onclick = () => { C = null; accueil(); window.scrollTo(0, 0); };
-    $('clD').onchange = e => { const av = C.date; C.date = e.target.value; C.lignes.forEach(a => { if (!a.date || a.date === av) a.date = C.date; }); ecran(); };
+    $('clD').onchange = e => { const av = C.date; C.date = e.target.value; C.lignes.forEach(a => { if (C.complet ? C.date : !a.date || a.date === av) a.date = C.date; }); ecran(); };
     $('clL').onclick = async e => { const b = e.currentTarget, l = $('clFa').value.toUpperCase().match(/FA\s?\d{5,8}/g) || []; if (!l.length) { $('clE').textContent = 'N° de facture attendu au format FA0005719.'; return; } b.disabled = true; const ko = []; for (const c of l) { b.textContent = 'Lecture…'; await lireFacture(c, true); if (C && C.ko) ko.push(C.ko); } if (C) { C.ko = ko.join(' '); ecran(); } };
     // Cocher lit la facture et ajoute ses appareils, décocher les retire de l'écran
     main.querySelectorAll('[data-fa]').forEach(b => { b.onchange = async () => { const code = b.dataset.fa, y = scrollY; main.querySelectorAll('[data-fa]').forEach(x => { x.disabled = true; }); if (b.checked) { $('clE').textContent = 'Lecture de ' + code + '…'; await lireFacture(code, true); } else { C.lues = Object.fromEntries(Object.entries(C.lues).filter(q => q[0] !== code)); C.lignes = C.lignes.filter(a => a.facture !== code); C.ko = ''; } if (C) { ecran(); scrollTo(0, y); } }; });
@@ -278,7 +321,8 @@
     for (const f of parType('couverture')) await page(f.id);
     // Votre matériel : la liste, avec les numéros de série
     { let pg = null, y = 0, n = 0; const tete = () => { pg = doc.addPage(P); if (logo) lieu(pg, logo, 460, 735, 90, 76); ecrire(pg, 'Votre matériel', 45, 775, 26, reg, bleu); ecrire(pg, c.cabinet, 45, 750, 14, reg, gris, 390); y = 705; pg.drawRectangle({ x: 45, y: y - 8, width: 505, height: 24, color: petrole }); [['Appareil', 53], ['N° de série', 330], ['Installé le', 470]].forEach(q => ecrire(pg, q[0], q[1], y, 11, gras, blanc)); y -= 32; }; tete();
-      lignes.forEach(a => { if (y < 90) tete(); if (n++ % 2 === 0) pg.drawRectangle({ x: 45, y: y - 9, width: 505, height: 26, color: fond }); ecrire(pg, a.designation, 53, y, 10.5, reg, noir, 268); if (a.serie.trim()) ecrire(pg, a.serie, 330, y, 10.5, gras, nuit, 132); ecrire(pg, date(a), 470, y, 10.5); y -= 26; });
+      lignes.forEach(a => { if (y < 90) tete(); if (n++ % 2 === 0) pg.drawRectangle({ x: 45, y: y - 9, width: 505, height: 26, color: fond }); const mots = lisible(a.designation).split(' '), haut = []; while (mots.length && reg.widthOfTextAtSize(haut.concat(mots[0]).join(' '), 9.5) <= 268) haut.push(mots.shift());
+        if (mots.length && haut.length) { ecrire(pg, haut.join(' '), 53, y + 5, 9.5, reg, noir, 268); ecrire(pg, mots.join(' '), 53, y - 5.5, 9.5, reg, noir, 268); } else ecrire(pg, a.designation, 53, y, 10.5, reg, noir, 268); if (a.serie.trim()) ecrire(pg, a.serie, 330, y, 10.5, gras, nuit, 132); ecrire(pg, date(a), 470, y, 10.5); y -= 26; });
       ecrire(pg, 'Une panne, une question ? Alternative Dentaire : 04 69 96 03 60 · technique@alternativedentaire.fr', 45, 48, 10, reg, bleu, 505); }
     for (const f of parType('intercalaires')) await page(f.id);
     dire('Cahier de liaison…'); for (let i = 0; i < c.liaison; i++) for (const f of parType('liaison').slice(0, 1)) await page(f.id);
