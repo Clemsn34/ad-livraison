@@ -136,7 +136,7 @@
   const LECT_OPS = { souscr: ['souscriptions'], clients: ['clients'], installs: ['chantiers'], prets: ['prets'], atelier: ['atelier'], revs: ['revisions', 'ctr_liste'], financement: ['proj_catalogue'], conso: ['conso'], pretsc: ['prets_conso'], demandes: ['demandes', 'projets', 'resultats'], docs: ['docs_societe'], devis: ['devis_init'], conges: ['conges'], formations: ['form_liste', 'form_suivi'], instr: ['instr_liste'], pieces: ['piece_liste'], publier: ['publications'], prospects: ['prospects'] };
   const LECT = { factures: 1 }; Object.keys(LECT_OPS).forEach(k => LECT_OPS[k].forEach(o => { LECT[o] = 1; }));
   // Appels qui ne modifient rien : ils ne périment pas la mémoire
-  const SANS_EFFET = /^(init|login|form_liste|form_suivi|form_fournisseurs|form_traiteur|form_visuel|form_convertir|rch_prep|pret_photo_ouvrir|cab_docs|client_dossiers|fiche_client|parc_cabinet|doc_recherche|doc_dossier|doc_panne|sav_versions|sav_partie|sav_page|sav_doc|resultats|projets|postes|doublons|devis_liste|exb_fiche|modele_textes|modele_apercu|doc_fichier|cab_doc_ouvrir|doc_ouvrir|facture_pdf|factures_envoyees|traduire|tache_infos|install_exb_chercher|tache_photo_ouvrir|notif_etat|install_exb_etat|souscriptions|sous_test_pdf|cabInfo|accesLire|parcRenouveler)$/;
+  const SANS_EFFET = /^(ri_prepare|ri_apercu|init|login|form_liste|form_suivi|form_fournisseurs|form_traiteur|form_visuel|form_convertir|rch_prep|pret_photo_ouvrir|cab_docs|client_dossiers|fiche_client|parc_cabinet|doc_recherche|doc_dossier|doc_panne|sav_versions|sav_partie|sav_page|sav_doc|resultats|projets|postes|doublons|devis_liste|exb_fiche|modele_textes|modele_apercu|doc_fichier|cab_doc_ouvrir|doc_ouvrir|facture_pdf|factures_envoyees|traduire|tache_infos|install_exb_chercher|tache_photo_ouvrir|notif_etat|install_exb_etat|souscriptions|sous_test_pdf|cabInfo|accesLire|parcRenouveler)$/;
   const MEM = {}, EN_COURS = {}, ATTENTE = {}; let GEN = 0, saisie = false, TABS = [];
   const cleMem = op => cleCache() + '|' + op;
   const bdd = new Promise(res => { try { const q = indexedDB.open('agence_lect', 1); q.onupgradeneeded = () => q.result.createObjectStore('l'); q.onsuccess = () => res(q.result); q.onerror = () => res(null); q.onblocked = () => res(null); } catch (e) { res(null); } });
@@ -290,7 +290,7 @@
       D.estAD ? [['demandes', 'Demandes des cabinets'], ['doctech', 'Pannes et docs'], ['financement', 'Financement']] : [], D.prospects ? [['prospects', 'Prospects']] : [], D.voitTout ? [['souscr', 'Souscriptions']] : [], [['formations', 'Formations'], ['conges', 'Congés'], ['docs', 'Documents'], ['aide', 'Mode d\'emploi']]);
     // Le gérant voit tout, dans les deux applis
     if (D.voitTout) { /* tous les onglets */ }
-    else if (APP === 'conso') tabs = [['taches', 'Mes tâches', retard], ['clients', 'Clients']].concat(D.publier !== false ? [['publier', 'Publier']] : [], [['conso', 'Consommables'], ['pretsc', 'Prêts'], ['demandes', 'Demandes des cabinets']], D.prospects ? [['prospects', 'Prospects']] : [], [['formations', 'Formations'], ['conges', 'Congés'], ['docs', 'Documents'], ['aide', 'Mode d\'emploi']]);
+    else if (APP === 'conso') tabs = [['taches', 'Mes tâches', retard], ['clients', 'Clients']].concat(D.publier !== false ? [['publier', 'Publier']] : [], [['conso', 'Consommables'], ['pretsc', 'Prêts'], ['instr', 'Réparations instruments'], ['demandes', 'Demandes des cabinets']], D.prospects ? [['prospects', 'Prospects']] : [], [['formations', 'Formations'], ['conges', 'Congés'], ['docs', 'Documents'], ['aide', 'Mode d\'emploi']]);
     else if (D.estAD) tabs = tabs.filter(t => t[0] !== 'conso' && t[0] !== 'pretsc');
     TABS = tabs.map(t => t[0]);
     if (onglet !== 'recherche' && !tabs.some(t => t[0] === onglet)) onglet = 'taches';
@@ -2063,31 +2063,34 @@ function reduirePhotoBrute(file) {
   async function atMaj(b, n) { const v = id => document.getElementById(id).value.trim(); b.disabled = true; const r = await api('atelier_maj', { n, reparation: v('aeR'), panne: v('aeP'), serie: v('aeS'), notes: v('aeN') }); if (!r.ok) { b.disabled = false; alert(r.message); return; } atEdit = ''; AT = null; vueAtelier(); }
 
   // ---------------- Réparations d'instruments (fournisseur) ----------------
-  let IN = null, inEdit = '';
+  let IN = null, inEdit = '', inEq = APP === 'conso' ? 'Consommable' : 'Matériel';  // inEq : fiches de quelle équipe ('' = toutes)
   const IN_SUIV = { 'À récupérer chez le praticien': ['Récupéré'], 'Récupéré': ['Demande de devis faite'], 'Demande de devis faite': ['Devis fait'], 'Devis fait': ['Devis accepté', 'Devis refusé'], 'Devis accepté': ['Retour demandé'], 'Devis refusé': ['Retour demandé'], 'Retour demandé': ['Retourné au client'] };
   async function vueInstr() {
     const main = document.getElementById('main');
     if (!IN) { main.innerHTML = '<h2>Réparations d\'instruments</h2><p class="sub">Chargement…</p>'; const d = await api('instr_liste'); if (!d.ok) { main.innerHTML = '<div class="vide">' + esc(d.message) + '</div>'; return; } IN = d; }
+    if (D.conso) await pcoCharger();   // prêts du consommable reliés aux réparations
+    const vue = l => l.filter(o => !inEq || (o.equipe || 'Matériel') === inEq), enCours = vue(IN.enCours), finis = vue(IN.finis), nbEq = q => IN.enCours.filter(o => !q || (o.equipe || 'Matériel') === q).length;
     const gb = g => g === 'Sous garantie' ? '<span class="bdg v">Sous garantie</span>' : g === 'Hors garantie' ? '<span class="bdg r">Hors garantie</span>' : '<span class="bdg o">Garantie à vérifier</span>';
-    const carte = o => '<div class="card"><div class="row" style="align-items:flex-start"><div style="flex:1"><b style="color:var(--navy)">' + esc([o.type, o.marque, o.modele].filter(Boolean).join(' · ')) + '</b> ' + gb(o.garantie) + (o.origine === 'Appli praticien' ? ' <span class="bdg">📱 demandé par le praticien</span>' : '') +
+    const carte = o => '<div class="card"><div class="row riL"><div class="riT"><b style="color:var(--navy)">' + esc([o.type, o.marque, o.modele].filter(Boolean).join(' · ')) + '</b> ' + gb(o.garantie) + (o.origine === 'Appli praticien' ? ' <span class="bdg">📱 demandé par le praticien</span>' : '') + (!inEq ? ' <span class="bdg">' + (o.equipe === 'Consommable' ? '📦 Consommable' : '🦷 Matériel') + '</span>' : '') +
       '<div class="meta"><b style="color:var(--text)">' + esc(o.cabinet) + '</b>' + (o.contact ? ' · ' + esc(o.contact) : '') + (o.tel ? ' · ' + esc(o.tel) : '') + (o.serie ? ' · N° de série ' + esc(o.serie) : '') + ' · ' + esc(o.n) + '</div>' +
       '<div class="meta">🔧 Panne du ' + esc(o.datePanne || o.cree) + ' : ' + esc(o.panne || '—') + '</div>' +
       (o.garantieInfo || o.garantieDemandee ? '<div class="meta">' + esc(o.garantieInfo) + (o.garantieDemandee ? ' · <b>prise sous garantie demandée</b>' : '') + '</div>' : '') +
       '<div class="meta">' + Object.keys(o.etapes).filter(k => o.etapes[k]).map(k => esc(k) + ' le ' + esc(o.etapes[k]) + (q => q ? ' par <b>' + esc(q) + '</b>' : '')(((String(o.historique || '').split('\n').filter(l => l.indexOf(k) >= 0).pop() || '').match(/\(([^()]+)\)\s*$/) || [])[1])).join(' · ') + (o.montant ? ' · devis ' + esc(o.montant) + ' €' : '') + (o.dossier ? ' · dossier ' + esc(o.dossier) : '') + '</div>' +
       (o.notes ? '<div class="meta">' + esc(o.notes) + '</div>' : '') +
-      '<div class="meta"' + (o.renvoi && o.renvoi !== 'Agence' ? ' style="color:var(--navy);font-weight:700"' : '') + '>📦 Renvoi après réparation : ' + esc(inRenvoiTxt(o)) + '</div>' +
+      '<div class="meta"' + (o.renvoi && o.renvoi !== 'Agence' ? ' style="color:var(--navy);font-weight:700"' : '') + '>📦 Renvoi après réparation : ' + esc(inRenvoiTxt(o)) + '</div>' + (D.conso && o.equipe === 'Consommable' ? pcoReparation(o) : '') + riCarte(o) +
       (inEdit === o.n ? '<div style="margin-top:8px"><div class="g3"><div><label>N° de dossier / RMA</label><input id="ieD" value="' + esc(o.dossier) + '"></div><div><label>Montant du devis (€ TTC)</label><input id="ieM" value="' + esc(o.montant) + '"></div><div><label>Garantie</label><select id="ieG">' + ['À vérifier', 'Sous garantie', 'Hors garantie'].map(x => '<option' + (x === o.garantie ? ' selected' : '') + '>' + x + '</option>').join('') + '</select></div></div>' +
         '<div class="g2"><div><label>N° de série</label><input id="ieS" value="' + esc(o.serie) + '"></div><div><label>Notes</label><input id="ieN" value="' + esc(o.notes) + '"></div></div>' +
         '<div class="g2"><div><label>Une fois réparé, renvoyer</label><select id="ieR" data-c="' + esc(o.cabinet) + '" data-i="' + esc(o.cabId || '') + '" onchange="inRenvoiDetail(this,this.dataset.c,this.dataset.i)">' + IN_RENVOIS.map(x => '<option value="' + x + '"' + (x === (o.renvoi || 'Agence') ? ' selected' : '') + '>' + IN_RENVOI_LIB[x] + '</option>').join('') + '</select></div><div><label>Adresse de renvoi (client ou autre)</label><input id="ieRa" value="' + esc(o.renvoiAdr || '') + '" placeholder="N° et rue, code postal, ville"><div class="meta" id="ieRc"></div></div></div>' +
+        '<label>Suivi par</label><select id="ieQ" style="width:auto"><option value="">Équipe matériel</option><option value="Consommable"' + (o.equipe === 'Consommable' ? ' selected' : '') + '>Équipe consommable</option></select>' +
         '<div class="toolbar" style="margin-top:6px"><button class="btn" onclick="inMaj(this,\'' + esc(o.n) + '\')">Enregistrer</button><button class="btn-light" onclick="inEdit=\'\';vueInstr()">Annuler</button></div></div>' : '') + '</div>' +
-      '<div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end">' + (IN_SUIV[o.statut] || []).map(s => '<button class="btn-light" onclick="inEtape(this,\'' + esc(o.n) + '\',\'' + esc(s).replace(/'/g, '\\\'') + '\')">› ' + esc(s) + '</button>').join('') +
+      '<div class="riBt">' + (IN_SUIV[o.statut] || []).map(s => '<button class="btn-light" onclick="inEtape(this,\'' + esc(o.n) + '\',\'' + esc(s).replace(/'/g, '\\\'') + '\')">› ' + esc(s) + '</button>').join('') +
       (o.statut !== 'Retourné au client' ? '<button class="btn-light" onclick="inEdit=\'' + esc(o.n) + '\';vueInstr()">✎ Détails</button>' : '') + '<button class="btn-light" title="Réimprimer le bon de réparation" onclick="inBon(IN.enCours.concat(IN.finis).find(x => x.n === \'' + esc(o.n) + '\'))">🖨 Bon</button>' + '<button class="btn-light" style="color:var(--ko)" onclick="inSuppr(this,\'' + esc(o.n) + '\')">🗑 Supprimer</button></div></div></div>';
-    let h = '<h2>Réparations d\'instruments</h2><p class="sub">Turbines, contre-angles, détartreurs… envoyés chez le fournisseur. Créez la fiche ici avec « + Nouvel instrument » (le bon de réparation s\'imprime à la fin) ; sur le téléphone, les techniciens passent par Dicter, et le praticien peut le demander depuis son appli. W&amp;H, KaVo et Sirona : on ne fait pas, orienter vers La Clinique de l\'Instrument.</p>' +
-      '<div class="toolbar"><button class="btn" onclick="inNouv=!inNouv;vueInstr()">' + (inNouv ? 'Fermer' : '+ Nouvel instrument') + '</button><span class="bdg">' + IN.enCours.length + ' en cours</span><button class="btn-light" onclick="perime();IN=null;vueInstr()">↻ Actualiser</button></div>';
+    let h = '<h2>Réparations d\'instruments</h2><p class="sub">Turbines, contre-angles, détartreurs… envoyés chez le fournisseur. Créez la fiche ici avec « + Nouvel instrument » (le bon de réparation s\'imprime à la fin) ; ' + (APP === 'conso' ? 'vous voyez à qui il est, où il en est et depuis quand.' : 'sur le téléphone, les techniciens passent par Dicter, et le praticien peut le demander depuis son appli.') + ' W&amp;H, KaVo et Sirona : on ne fait pas, orienter vers La Clinique de l\'Instrument.</p>' +
+      '<div class="toolbar"><button class="btn" onclick="inNouv=!inNouv;vueInstr()">' + (inNouv ? 'Fermer' : '+ Nouvel instrument') + '</button><span class="bdg">' + enCours.length + ' en cours</span><button class="btn-light" onclick="perime();IN=null;PTC=null;vueInstr()">↻ Actualiser</button><span style="flex:1"></span>' + [['Consommable', '📦 Consommable'], ['Matériel', '🦷 Matériel'], ['', 'Tout']].map(q => '<button class="btn-light" style="padding:5px 11px;font-size:13px' + (inEq === q[0] ? ';background:var(--navy);color:#fff' : '') + '" onclick="inEq=\'' + q[0] + '\';if(inNouv)inLire();vueInstr()">' + q[1] + ' (' + nbEq(q[0]) + ')</button>').join('') + '</div>';
     if (inNouv) h += inForm();
-    IN.statuts.filter(st => st !== 'Retourné au client').forEach(st => { const l = IN.enCours.filter(o => o.statut === st); if (l.length) h += '<div class="sec">' + esc(st) + ' (' + l.length + ')</div>' + l.map(carte).join(''); });
-    if (!IN.enCours.length) h += '<div class="vide">Aucun instrument en réparation.</div>';
-    if (IN.finis.length) h += '<div class="sec">Derniers retournés au client</div>' + IN.finis.map(carte).join('');
+    IN.statuts.filter(st => st !== 'Retourné au client').forEach(st => { const l = enCours.filter(o => o.statut === st); if (l.length) h += '<div class="sec">' + esc(st) + ' (' + l.length + ')</div>' + l.map(carte).join(''); });
+    if (!enCours.length) h += '<div class="vide">Aucun instrument en réparation.</div>';
+    if (finis.length) h += '<div class="sec">Derniers retournés au client</div>' + finis.map(carte).join('');
     main.innerHTML = h;
   }
   // Nouvel instrument : même formulaire que dans Dicter, mais directement dans l'Agence (ordinateur)
@@ -2113,6 +2116,10 @@ function reduirePhotoBrute(file) {
   async function inAdrClient(cabinet, cabId) {
     const c = cabId ? null : (D.cabinets || []).find(x => x.nom.toLowerCase() === String(cabinet || '').toLowerCase());
     try {
+      if (!D.estAD) {   // équipe consommable : pas d'accès à l'Extrabat matériel, adresse de la fiche client
+        const id = cabId || (c ? c.id : ''), k = id ? await api('clients') : null, f = k && k.ok ? k.clients.find(x => x.id === id) : null;
+        return f && f.adresse ? { adresse: [f.adresse, (f.cp + ' ' + f.ville).trim()].filter(Boolean).join(', '), choix: [] } : { adresse: '', choix: [], msg: 'Pas d\'adresse sur la fiche client : tapez-la.' };
+      }
       const r = await api('exb_fiche', { cabId: cabId || (c ? c.id : ''), nom: cabinet });
       if (r.ok && r.lie && r.client && r.client.adresse) return { adresse: r.client.adresse, choix: [] };
       const l = r.ok ? (r.candidats || []).filter(x => x.adresse) : [];
@@ -2178,9 +2185,10 @@ function reduirePhotoBrute(file) {
     b.disabled = true; b.textContent = 'Enregistrement…';
     try {
       const st = F.etape === 'Demande de devis faite' ? 'Récupéré' : F.etape;
-      const r = await api('instr_ajouter', Object.assign({}, F, { serie: F.serie.toUpperCase(), cabId: c ? c.id : '', statut: st })); if (!r.ok) throw new Error(r.message);
+      const r = await api('instr_ajouter', Object.assign({}, F, { equipe: APP === 'conso' ? 'Consommable' : '', serie: F.serie.toUpperCase(), cabId: c ? c.id : '', statut: st })); if (!r.ok) throw new Error(r.message);
       let f = r.fiche;
       if (F.etape === 'Demande de devis faite') { try { const r2 = await api('instr_maj', { n: r.n, statut: F.etape }); if (r2.ok && r2.fiche) f = r2.fiche; } catch (e) {} }
+      if (APP === 'conso' && f.equipe !== 'Consommable') { inEq = ''; alert('Hors garantie : cette réparation passe à l\'équipe matériel, qui est prévenue.'); }
       inBon(f, w); INF = null; inNouv = false; IN = null; vueInstr();
     } catch (e) { if (w) w.close(); b.disabled = false; b.textContent = '✓ Enregistrer et imprimer le bon de réparation'; err.textContent = 'Non enregistré : ' + e.message; }
   }
@@ -2188,7 +2196,7 @@ function reduirePhotoBrute(file) {
     if (!x) return;
     w = w || window.open('', '_blank');
     if (!w) { alert('Autorisez les fenêtres pour imprimer le bon.'); return; }
-    const logo = 'https://clemsn34.github.io/ad-livraison/agence/logo.png', auj = new Date().toLocaleDateString('fr-FR');
+    const cs = x.equipe === 'Consommable', mel = (cs ? 'consommable' : 'contact') + '@alternativedentaire.fr', logo = 'https://clemsn34.github.io/ad-livraison/' + (cs ? 'consommable' : 'agence') + '/logo.png', auj = new Date().toLocaleDateString('fr-FR');
     const ligne = (l, v) => v ? '<tr><th>' + esc(l) + '</th><td>' + esc(v) + '</td></tr>' : '';
     const achat = x.garantieInfo && /acheté le/.test(x.garantieInfo) ? x.garantieInfo.replace(/\s*\(.*\)$/, '') : '';
     w.document.write('<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bon de réparation ' + esc(x.n) + '</title><style>' +
@@ -2197,13 +2205,13 @@ function reduirePhotoBrute(file) {
       'table{width:100%;border-collapse:collapse}th{width:34%;text-align:left;background:#EEF2F8;color:#0F2347;padding:7px 9px;font-size:13px;border:1px solid #DCE3EE}td{padding:7px 9px;border:1px solid #DCE3EE}' +
       '.gar{margin-top:12px;padding:10px 12px;border-radius:8px;font-weight:700}.oui{background:#E7F5EC;color:#1E8449}.non{background:#FFF4DC;color:#8A5A00}.sig{display:flex;gap:20px;margin-top:28px}.sig div{flex:1;border-top:1px solid #9AA6B8;padding-top:6px;font-size:12px;color:#5A6880;height:60px}' +
       '.no{margin-top:22px}@media print{.no{display:none}body{margin:12mm}}</style></head><body>' +
-      '<header><img src="' + logo + '" alt=""><div><h1>Bon de réparation</h1><div class="ad"><b>Alternative Dentaire</b> · 10 rue de la Prade, 34880 Lavérune<br>04 69 96 03 60 · contact@alternativedentaire.fr</div></div><div class="num">N°<br><b>' + esc(x.n) + '</b><br><span class="ad">' + auj + '</span></div></header>' +
+      '<header><img src="' + logo + '" alt=""><div><h1>Bon de réparation</h1><div class="ad"><b>Alternative Dentaire' + (cs ? ' Consommable' : '') + '</b> · 10 rue de la Prade, 34880 Lavérune<br>04 69 96 03 60 · ' + mel + '</div></div><div class="num">N°<br><b>' + esc(x.n) + '</b><br><span class="ad">' + auj + '</span></div></header>' +
       '<h2>Instrument</h2><table>' + ligne('Marque', x.marque) + ligne('Instrument', x.type) + ligne('Modèle / référence', x.modele) + ligne('N° de série', x.serie || 'non relevé') + '</table>' +
       '<h2>Panne constatée</h2><table>' + ligne('Description', x.panne) + ligne('Date de la panne', x.datePanne) + '</table>' +
       '<div class="gar ' + (x.garantieDemandee ? 'oui' : 'non') + '">' + (x.garantieDemandee ? '☑ Prise sous garantie demandée' + (achat ? ' · ' + esc(achat) : '') : '☐ Hors garantie : merci de nous adresser un devis avant toute réparation') + '</div>' +
       '<h2>Praticien et suivi</h2><table>' + ligne('Praticien / cabinet', x.cabinet) + ligne('Contact', x.contact) + ligne('Notre référence', x.n) + ligne('Votre n° de dossier', x.dossier) + '</table>' +
       '<h2>Retour de l\'instrument réparé</h2><div class="gar" style="background:#0F2347;color:#fff;font-size:15px">📦 À renvoyer ' + (x.renvoi === 'Cabinet' ? 'directement chez le client : ' + esc(x.cabinet) + (x.renvoiAdr ? '<br><span style="color:#E3A72F">' + esc(x.renvoiAdr).replace(/\n/g, '<br>') + '</span>' : '') : x.renvoi === 'Autre adresse' ? 'à l\'adresse suivante :<br><span style="color:#E3A72F">' + esc(x.renvoiAdr || '').replace(/\n/g, '<br>') + '</span>' : 'à l\'agence : <span style="color:#E3A72F">' + esc(IN_AD_ADR) + '</span>') + '</div>' +
-      '<p class="ad" style="margin-top:14px">Merci d\'envoyer le devis et le suivi à <b>contact@alternativedentaire.fr</b> en rappelant la référence <b>' + esc(x.n) + '</b>, et de renvoyer l\'instrument réparé ' + (x.renvoi && x.renvoi !== 'Agence' ? '<b>à l\'adresse indiquée ci-dessus</b> (et non à l\'agence)' : 'à l\'agence, à l\'adresse ci-dessus') + '.</p>' +
+      '<p class="ad" style="margin-top:14px">Merci d\'envoyer le devis et le suivi à <b>' + mel + '</b> en rappelant la référence <b>' + esc(x.n) + '</b>, et de renvoyer l\'instrument réparé ' + (x.renvoi && x.renvoi !== 'Agence' ? '<b>à l\'adresse indiquée ci-dessus</b> (et non à l\'agence)' : 'à l\'agence, à l\'adresse ci-dessus') + '.</p>' +
       '<div class="sig"><div>Remis par Alternative Dentaire</div><div>Reçu par le fournisseur</div></div>' +
       '<div class="no"><button onclick="window.print()" style="font:inherit;font-size:16px;padding:12px 18px;border-radius:10px;border:2px solid #E3A72F;background:#0F2347;color:#fff;font-weight:700">🖨 Imprimer</button></div>' +
       '<script>setTimeout(function(){try{window.print()}catch(e){}},600)<\/script></body></html>');
@@ -2212,10 +2220,10 @@ function reduirePhotoBrute(file) {
   async function inEtape(b, n, st) {
     const data = { n, statut: st };
     if (st === 'Devis fait') { const mt = prompt('Montant du devis (€ TTC) ? Laissez vide si vous ne l\'avez pas encore.', ''); if (mt === null) return; if (mt.trim()) data.montant = mt.trim(); }
-    b.disabled = true; const r = await api('instr_maj', data); if (!r.ok) { b.disabled = false; alert(r.message); return; } IN = null; vueInstr();
+    b.disabled = true; const r = await api('instr_maj', data); if (!r.ok) { b.disabled = false; alert(r.message); return; } if (r.alerte) alert(r.alerte); IN = null; vueInstr();
   }
   async function inSuppr(b, n) { if (!confirm('Supprimer définitivement la fiche ' + n + ' ?')) return; b.disabled = true; const r = await api('instr_suppr', { n }); if (!r.ok) { b.disabled = false; alert(r.message); return; } IN = null; vueInstr(); }
-  async function inMaj(b, n) { const v = id => document.getElementById(id).value.trim(); b.disabled = true; const r = await api('instr_maj', { n, dossier: v('ieD'), montant: v('ieM'), garantie: v('ieG'), serie: v('ieS'), notes: v('ieN'), renvoi: v('ieR'), renvoiAdr: v('ieR') === 'Agence' ? '' : v('ieRa') });
+  async function inMaj(b, n) { const v = id => document.getElementById(id).value.trim(); b.disabled = true; const r = await api('instr_maj', { n, dossier: v('ieD'), montant: v('ieM'), garantie: v('ieG'), serie: v('ieS'), notes: v('ieN'), renvoi: v('ieR'), renvoiAdr: v('ieR') === 'Agence' ? '' : v('ieRa'), equipe: v('ieQ') });
     if (!r.ok) { b.disabled = false; alert(r.message); return; } inEdit = ''; IN = null; vueInstr(); }
 
   // ---------------- Retours de pièces détachées (garantie / échange standard) ----------------
@@ -2291,8 +2299,8 @@ function reduirePhotoBrute(file) {
   async function pcMaj(b, n) { const v = id => document.getElementById(id).value.trim(); b.disabled = true; const r = await api('piece_maj', { n, mode: v('peMo'), reference: v('peRf'), serie: v('peSe'), commande: v('peCm'), rma: v('peRm'), suivi: v('peSv'), montant: v('peMt'), notes: v('peNo'), casier: v('peCa') }); if (!r.ok) { b.disabled = false; alert(r.message); return; } pcEdit = ''; PCS = null; vuePieces(); }
 
   // ---------------- Rubriques, recherche globale, liens entre onglets ----------------
-  const RUBRIQUES = [['jour', '🗂️ Administratif', ['taches', 'demandes', 'conges']], ['sav', '🔧 SAV', ['doctech', 'pieces', 'instr', 'prets', 'atelier', 'revs']],
-    ['cab', '👥 Cabinets', ['clients', 'installs']], ['com', '💶 Commercial', ['prospects', 'souscr', 'devis', 'financement', 'formations']], ['conso', '📦 Consommables', ['conso', 'pretsc']], ['docs', '📁 Documents', ['docs', 'publier', 'aide']]];
+  const RUBRIQUES = [['jour', '🗂️ Administratif', ['taches', 'demandes', 'conges']], ['sav', '🔧 SAV', ['doctech', 'pieces', 'prets', 'atelier', 'revs']],
+    ['cab', '👥 Cabinets', ['clients', 'installs']], ['com', '💶 Commercial', ['prospects', 'souscr', 'devis', 'financement', 'formations']], ['conso', '📦 Consommables', ['conso', 'pretsc', 'instr']], ['docs', '📁 Documents', ['docs', 'publier', 'aide']]];
   let RQ = '';
   function rechercher(v) { RQ = v; clearTimeout(window.__rq); window.__rq = setTimeout(() => { if (RQ.trim().length >= 2) { onglet = 'recherche'; afficher(); } else if (onglet === 'recherche') { onglet = 'taches'; afficher(); } }, 250); }
   // ---------------- Formations (AFGSU, présentations…) : tableau, visuel (photo, flyer) et page d'inscription ----------------
@@ -3003,12 +3011,12 @@ function reduirePhotoBrute(file) {
   async function chargerSuivis() {
     const p = [];
     if (D.estAD && !PCS) p.push(api('piece_liste').then(d => { if (d.ok) PCS = d; }).catch(() => {}));
-    if (D.estAD && !IN) p.push(api('instr_liste').then(d => { if (d.ok) IN = d; }).catch(() => {}));
+    if ((D.estAD || D.conso) && !IN) p.push(api('instr_liste').then(d => { if (d.ok) IN = d; }).catch(() => {}));
     await Promise.all(p);
   }
   function allerTache(n) { const t = D.taches.find(x => x.n === n); filtreTaches = t && mesTaches().includes(t) ? 'moi' : 'tous'; infosEdit = ''; RQ = ''; aller('taches'); setTimeout(() => { const e = [...document.querySelectorAll('.card.tache')].find(c => c.innerHTML.includes("cocher(\'' + n + '\'")); if (e) { e.scrollIntoView({ block: 'center' }); e.style.boxShadow = '0 0 0 3px var(--gold)'; } }, 50); }
   function allerCab(id, nom) { clFiltre = nom || ''; clOuvert = id; CL = CL || null; RQ = ''; aller('clients'); }
-  function allerInstr() { RQ = ''; IN = null; aller('instr'); }
+  function allerInstr() { RQ = ''; IN = null; inEq = ''; aller('instr'); }
   const lienT = t => '<div class="card" style="padding:8px 12px;cursor:pointer" onclick="allerTache(\'' + esc(t.n) + '\')"><b>📝 ' + esc(t.titre) + '</b><div class="meta">' + esc([t.n, t.cabinet, t.statut, t.pour ? 'pour ' + t.pour : '', t.echeance ? 'échéance ' + t.echeance : ''].filter(Boolean).join(' · ')) + '</div></div>';
   const lienP = o => '<div class="card" style="padding:8px 12px;cursor:pointer" onclick="allerPiece(\'' + esc(o.n) + '\')"><b>⚙️ ' + esc([o.type, o.reference ? 'réf. ' + o.reference : ''].filter(Boolean).join(' · ') || 'Pièce') + '</b> <span class="bdg' + (o.statut === 'En casier' ? ' v' : '') + '">' + esc(o.statut === 'En casier' ? '📦 en casier' + (o.casier ? ' « ' + o.casier + ' »' : '') : o.statut) + '</span><div class="meta">' + esc([o.n, o.cabinet, o.appareil, o.mode].filter(Boolean).join(' · ')) + '</div></div>';
   const lienI = o => '<div class="card" style="padding:8px 12px;cursor:pointer" onclick="allerInstr()"><b>🔩 ' + esc([o.type, o.marque, o.modele].filter(Boolean).join(' · ')) + '</b> <span class="bdg">' + esc(o.statut) + '</span><div class="meta">' + esc([o.n, o.cabinet, o.serie ? 'n° ' + o.serie : ''].filter(Boolean).join(' · ')) + '</div></div>';
@@ -3894,7 +3902,7 @@ function reduirePhotoBrute(file) {
       '<p><b>Publier pour les cabinets</b> (tout le monde sauf les techniciens, Mathylda et Sabrina) : une actualité, un événement (soirée, formation, atelier…) ou une fiche PDF. Remplissez, joignez le document si besoin, cliquez « Publier » : c\'est en ligne tout de suite dans Mon Cabinet AD de tous les cabinets, avec une notification. « Retirer » l\'enlève.</p>' +
       '<p><b>Devis entretien</b> : choisissez le cabinet, cochez ses appareils et les quantités, puis envoyez. Le praticien reçoit le devis PDF (prix TTC par mois) dans Mon Cabinet AD, rubrique « Mes documents », avec une notification. Le devis est aussi noté dans l\'onglet « Devis entretien » du tableau.</p>' +
       '<p><b>Consommables</b> : les commandes et produits à recommander d\'AD Stock. Bouton « Traité » quand c\'est fait.</p>' +
-      (D.conso ? '<p><b>Prêts du consommable</b> (rubrique Consommables) : « + Nouveau prêt », ce qui est prêté (selle…), à qui et depuis quand. « Récupéré ✓ » quand il revient, ou « vendu » si le client le garde. Avec une date de retour, l\'équipe consommable est prévenue quand elle est dépassée.</p>' : '') +
+      (D.conso ? '<p><b>Prêts du consommable</b> (rubrique Consommables) : « + Nouveau prêt », ce qui est prêté (selle…), à qui et depuis quand. « Récupéré ✓ » quand il revient, ou « vendu » si le client le garde. Avec une date de retour, l\'équipe consommable est prévenue quand elle est dépassée.</p><p><b>Réparations d\'instruments</b> : « + Nouvel instrument » crée la fiche et le bon à glisser dans le colis, puis la fiche avance étape par étape. « Prêter un instrument » note le prêt fait pendant la réparation. Les fiches du consommable et du matériel sont séparées ; « Tout » montre les deux. Vendu par le consommable et sous garantie : c\'est le consommable qui suit. Hors garantie : la fiche passe seule à l\'équipe matériel, qui fait le devis. <b>« 📄 Faire le devis »</b> (Agence et Dictée) reprend notre forfait de réparation : n° de série, panne, aperçu, puis envoi au praticien qui valide en ligne.</p>' : '') +
       '<p><b>Demandes des cabinets</b> : « ➕ Tâche » transforme une demande en tâche, déjà remplie (cabinet, demande, contact) : choisissez à qui, la date, les techniciens et le temps à prévoir. Pannes (notifiées au responsable technique), devis, opportunités et étudiants.</p>' +
       '<p style="color:var(--muted)">Les modèles de tâches (quoi, pour quel rôle, combien de jours avant ou après l\'installation) se modifient dans l\'onglet « Modèles de tâches » du tableau. L\'accès à cette page se gère dans l\'onglet « Équipe agence ».</p></div>';
   }
@@ -3909,6 +3917,7 @@ function reduirePhotoBrute(file) {
   charger().catch(e => { if (e.message !== 'expire') document.getElementById('main').innerHTML = '<div class="vide">Connexion impossible. Rechargez la page.</div>'; });
 </script>
 <script src="prets.js"></script>
+<script src="devis-rep.js"></script>
 <script>if ("serviceWorker" in navigator) { navigator.serviceWorker.register("sw.js").catch(function () {}); }</script>
 </body>
 </html>
