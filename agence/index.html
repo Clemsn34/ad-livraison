@@ -131,7 +131,7 @@
   }
   // ---------------- Vitesse : les lectures sont gardées en mémoire ET sur l'appareil ----------------
   // Un onglet s'affiche tout de suite avec les dernières données connues, puis se met à jour tout seul en arrière-plan.
-  const LECT_OPS = { souscr: ['souscriptions'], clients: ['clients'], installs: ['chantiers'], prets: ['prets'], atelier: ['atelier'], revs: ['revisions', 'ctr_liste'], financement: ['proj_catalogue'], conso: ['conso'], demandes: ['demandes', 'projets', 'resultats'], docs: ['docs_societe'], devis: ['devis_init'], conges: ['conges'], formations: ['form_liste', 'form_suivi'], instr: ['instr_liste'], pieces: ['piece_liste'], publier: ['publications'], prospects: ['prospects'] };
+  const LECT_OPS = { souscr: ['souscriptions'], clients: ['clients'], installs: ['chantiers'], prets: ['prets'], atelier: ['atelier'], revs: ['revisions', 'ctr_liste'], financement: ['proj_catalogue'], conso: ['conso'], pretsc: ['prets_conso'], demandes: ['demandes', 'projets', 'resultats'], docs: ['docs_societe'], devis: ['devis_init'], conges: ['conges'], formations: ['form_liste', 'form_suivi'], instr: ['instr_liste'], pieces: ['piece_liste'], publier: ['publications'], prospects: ['prospects'] };
   const LECT = { factures: 1 }; Object.keys(LECT_OPS).forEach(k => LECT_OPS[k].forEach(o => { LECT[o] = 1; }));
   // Appels qui ne modifient rien : ils ne périment pas la mémoire
   const SANS_EFFET = /^(init|login|form_liste|form_suivi|form_fournisseurs|form_traiteur|form_visuel|form_convertir|rch_prep|pret_photo_ouvrir|cab_docs|client_dossiers|fiche_client|parc_cabinet|doc_recherche|doc_dossier|doc_panne|sav_versions|sav_partie|sav_page|sav_doc|resultats|projets|postes|doublons|devis_liste|exb_fiche|modele_textes|modele_apercu|doc_fichier|cab_doc_ouvrir|doc_ouvrir|facture_pdf|factures_envoyees|traduire|tache_infos|install_exb_chercher|tache_photo_ouvrir|notif_etat|install_exb_etat|souscriptions|sous_test_pdf|tdv_client|tdv_materiel|tdv_apercu|tdv_liste|tdv_modele|cabInfo|accesLire|parcRenouveler|cl_liste|cl_prep|cl_fiche)$/;
@@ -147,7 +147,7 @@
   function perime() { GEN++; Object.keys(MEM).forEach(k => { MEM[k].v = false; }); Object.keys(ATTENTE).forEach(k => delete ATTENTE[k]); }
   // Changement de personne sur l'appareil : on oublie tout
   function memVider() { memPret.then(() => { perime(); Object.keys(MEM).forEach(k => delete MEM[k]); bdd.then(db => { if (db) try { db.transaction('l', 'readwrite').objectStore('l').clear(); } catch (e) {} }); }); }
-  const MEM_SET = { clients: r => { if (CL) CL = r.clients; }, chantiers: r => { if (CH) CH = r; }, prets: r => { if (PT) PT = r; }, atelier: r => { if (AT) AT = r; }, instr_liste: r => { if (IN) IN = r; }, piece_liste: r => { if (PCS) PCS = r; },
+  const MEM_SET = { clients: r => { if (CL) CL = r.clients; }, chantiers: r => { if (CH) CH = r; }, prets: r => { if (PT) PT = r; }, prets_conso: r => { if (typeof PTC !== 'undefined' && PTC && !pcoForm) PTC = r; }, atelier: r => { if (AT) AT = r; }, instr_liste: r => { if (IN) IN = r; }, piece_liste: r => { if (PCS) PCS = r; },
     conges: r => { if (CG) CG = r; }, publications: r => { if (PB) PB = r; }, devis_init: r => { if (DV) DV = r; }, prospects: r => { if (PR) PR = r; }, factures: r => { if (FAC) FAC = r; } };
   // Données plus récentes arrivées en arrière-plan : on met l'écran à jour, sauf si la personne a déjà cliqué ou tapé dans l'onglet
   function majVue(op, r) {
@@ -284,12 +284,12 @@
     document.getElementById('moi').innerHTML = esc(D.moi.prenom + ' ' + D.moi.nom) + '<small>' + esc(D.moi.poste || D.moi.role) + ' · ' + esc(D.moi.societe) +
       (D.partage ? ' · <a href="#" onclick="changerQui();return false" style="color:inherit">changer</a>' : '') + '</small>';
     const retard = mesTaches().filter(t => t.statut !== 'Fait' && jour(t.echeance) && jour(t.echeance) <= auj).length;
-    let tabs = [['taches', 'Mes tâches', retard]].concat(D.estAD ? [['clients', 'Clients'], ['installs', 'Installations']].concat(APP !== 'conso' && !/googleusercontent/.test(location.hostname) ? [['classeurs', 'Classeurs']] : []) : [], D.prets ? [['prets', 'Prêts']].concat(D.estAD ? [['atelier', 'Atelier']] : []) : [], D.estAD || estConsoSoc(D.moi && D.moi.societe) ? [['instr', 'Réparations instruments']] : [], D.estAD ? [['pieces', 'Retours pièces']] : [], D.devis ? [['devis', 'Devis entretien']] : [], D.publier !== false ? [['publier', 'Publier']] : [], D.revisions ? [['revs', 'Révisions']] : [], D.conso ? [['conso', 'Consommables']] : [],
+    let tabs = [['taches', 'Mes tâches', retard]].concat(D.estAD ? [['clients', 'Clients'], ['installs', 'Installations']].concat(APP !== 'conso' && !/googleusercontent/.test(location.hostname) ? [['classeurs', 'Classeurs']] : []) : [], D.prets ? [['prets', 'Prêts']].concat(D.estAD ? [['atelier', 'Atelier']] : []) : [], D.estAD || estConsoSoc(D.moi && D.moi.societe) ? [['instr', 'Réparations instruments']] : [], D.estAD ? [['pieces', 'Retours pièces']] : [], D.devis ? [['devis', 'Devis entretien']] : [], D.publier !== false ? [['publier', 'Publier']] : [], D.revisions ? [['revs', 'Révisions']] : [], D.conso ? [['conso', 'Consommables'], ['pretsc', 'Prêts']] : [],
       D.estAD ? [['demandes', 'Demandes des cabinets'], ['doctech', 'Pannes et docs']].concat(APP !== 'conso' && !/googleusercontent/.test(location.hostname) ? [['dsav', 'Devis SAV']] : [], [['financement', 'Financement']]) : [], D.prospects ? [['prospects', 'Prospects']] : [], D.voitTout ? [['souscr', 'Souscriptions']].concat(APP !== 'conso' && !/googleusercontent/.test(location.hostname) ? [['dmat', 'Devis matériel'], ['sdev', 'Suivi devis matériel']] : []) : [], [['formations', 'Formations'], ['conges', 'Congés'], ['docs', 'Documents'], ['aide', 'Mode d\'emploi']]);
     // Le gérant voit tout, dans les deux applis
     if (D.voitTout) { /* tous les onglets */ }
-    else if (APP === 'conso') tabs = [['taches', 'Mes tâches', retard], ['clients', 'Clients']].concat(D.publier !== false ? [['publier', 'Publier']] : [], [['conso', 'Consommables'], ['demandes', 'Demandes des cabinets']], D.prospects ? [['prospects', 'Prospects']] : [], [['formations', 'Formations'], ['conges', 'Congés'], ['docs', 'Documents'], ['aide', 'Mode d\'emploi']]);
-    else if (D.estAD) tabs = tabs.filter(t => t[0] !== 'conso');
+    else if (APP === 'conso') tabs = [['taches', 'Mes tâches', retard], ['clients', 'Clients']].concat(D.publier !== false ? [['publier', 'Publier']] : [], [['conso', 'Consommables'], ['pretsc', 'Prêts'], ['demandes', 'Demandes des cabinets']], D.prospects ? [['prospects', 'Prospects']] : [], [['formations', 'Formations'], ['conges', 'Congés'], ['docs', 'Documents'], ['aide', 'Mode d\'emploi']]);
+    else if (D.estAD) tabs = tabs.filter(t => t[0] !== 'conso' && t[0] !== 'pretsc');
     TABS = tabs.map(t => t[0]);
     if (onglet !== 'recherche' && !tabs.some(t => t[0] === onglet)) onglet = 'taches';
     // Rubriques (une ligne) puis sous-onglets de la rubrique ouverte
@@ -300,7 +300,7 @@
     document.body.classList.toggle('dsv', onglet === 'dsav');   // devis d'intervention : bandeau réduit, tout tient à l'écran
     document.getElementById('sousnav').innerHTML = sous.length > 1 ? sous.map(t => '<button class="' + (onglet === t[0] ? 'on' : '') + '" onclick="aller(\'' + t[0] + '\')">' + t[1] + (t[2] ? '<span class="nb">' + t[2] + '</span>' : '') + '</button>').join('') : '';
     const rq = document.getElementById('rechQ'); if (rq && document.activeElement !== rq) rq.value = RQ;
-    ({ recherche: vueRecherche, taches: vueTaches, clients: vueClients, installs: vueInstalls, conso: vueConso, demandes: vueDemandes, orga: vueOrga, docs: vueDocs, revs: vueRevs, chantiers: vueChantiers, devis: vueDevis, prets: vuePrets, atelier: vueAtelier, instr: vueInstr, pieces: vuePieces, publier: vuePublier, aide: vueAide, doctech: vueDocTech, prospects: vueProspects, souscr: vueSouscr, financement: vueFinancement, conges: vueConges, formations: vueFormations, dmat: vueDevisMat, sdev: vueSuiviDevis, classeurs: () => { if (window.vueClasseurs) vueClasseurs(); else document.getElementById('main').innerHTML = '<div class="vide">Chargement… Rechargez la page si rien ne s\'affiche.</div>'; }, dsav: () => { if (window.vueDevisPc) vueDevisPc(); else document.getElementById('main').innerHTML = '<div class="vide">Chargement… Rechargez la page si rien ne s\'affiche.</div>'; } })[onglet]();
+    ({ recherche: vueRecherche, taches: vueTaches, clients: vueClients, installs: vueInstalls, conso: vueConso, demandes: vueDemandes, orga: vueOrga, docs: vueDocs, revs: vueRevs, chantiers: vueChantiers, devis: vueDevis, prets: vuePrets, pretsc: () => vuePretsC(), atelier: vueAtelier, instr: vueInstr, pieces: vuePieces, publier: vuePublier, aide: vueAide, doctech: vueDocTech, prospects: vueProspects, souscr: vueSouscr, financement: vueFinancement, conges: vueConges, formations: vueFormations, dmat: vueDevisMat, sdev: vueSuiviDevis, classeurs: () => { if (window.vueClasseurs) vueClasseurs(); else document.getElementById('main').innerHTML = '<div class="vide">Chargement… Rechargez la page si rien ne s\'affiche.</div>'; }, dsav: () => { if (window.vueDevisPc) vueDevisPc(); else document.getElementById('main').innerHTML = '<div class="vide">Chargement… Rechargez la page si rien ne s\'affiche.</div>'; } })[onglet]();
   }
   function aller(o) {
     onglet = o; PD = []; facVue = false; saisie = false;
@@ -2285,7 +2285,7 @@ function reduirePhotoBrute(file) {
 
   // ---------------- Rubriques, recherche globale, liens entre onglets ----------------
   const RUBRIQUES = [['jour', '🗂️ Administratif', ['taches', 'demandes', 'conges']], ['sav', '🔧 SAV', ['doctech', 'dsav', 'pieces', 'instr', 'prets', 'atelier', 'revs']],
-    ['cab', '👥 Cabinets', ['clients', 'installs', 'classeurs']], ['com', '💶 Commercial', ['prospects', 'souscr', 'dmat', 'sdev', 'devis', 'financement', 'formations']], ['conso', '📦 Consommables', ['conso']], ['docs', '📁 Documents', ['docs', 'publier', 'aide']]];
+    ['cab', '👥 Cabinets', ['clients', 'installs', 'classeurs']], ['com', '💶 Commercial', ['prospects', 'souscr', 'dmat', 'sdev', 'devis', 'financement', 'formations']], ['conso', '📦 Consommables', ['conso', 'pretsc']], ['docs', '📁 Documents', ['docs', 'publier', 'aide']]];
   let RQ = '';
   function rechercher(v) { RQ = v; clearTimeout(window.__rq); window.__rq = setTimeout(() => { if (RQ.trim().length >= 2) { onglet = 'recherche'; afficher(); } else if (onglet === 'recherche') { onglet = 'taches'; afficher(); } }, 250); }
   // ---------------- Formations (AFGSU, présentations…) : tableau, visuel (photo, flyer) et page d'inscription ----------------
@@ -3967,6 +3967,7 @@ function reduirePhotoBrute(file) {
       '<p><b>Publier pour les cabinets</b> (tout le monde sauf les techniciens, Mathylda et Sabrina) : une actualité, un événement (soirée, formation, atelier…) ou une fiche PDF. Remplissez, joignez le document si besoin, cliquez « Publier » : c\'est en ligne tout de suite dans Mon Cabinet AD de tous les cabinets, avec une notification. « Retirer » l\'enlève.</p>' +
       '<p><b>Devis entretien</b> : choisissez le cabinet, cochez ses appareils et les quantités, puis envoyez. Le praticien reçoit le devis PDF (prix TTC par mois) dans Mon Cabinet AD, rubrique « Mes documents », avec une notification. Le devis est aussi noté dans l\'onglet « Devis entretien » du tableau.</p>' +
       '<p><b>Consommables</b> : les commandes et produits à recommander d\'AD Stock. Bouton « Traité » quand c\'est fait.</p>' +
+      (D.conso ? '<p><b>Prêts du consommable</b> (rubrique Consommables) : « + Nouveau prêt », ce qui est prêté (selle…), à qui et depuis quand. « Récupéré ✓ » quand il revient, ou « vendu » si le client le garde. Avec une date de retour, l\'équipe consommable est prévenue quand elle est dépassée.</p>' : '') +
       '<p><b>Demandes des cabinets</b> : « ➕ Tâche » transforme une demande en tâche, déjà remplie (cabinet, demande, contact) : choisissez à qui, la date, les techniciens et le temps à prévoir. Pannes (notifiées au responsable technique), devis, opportunités et étudiants.</p>' +
       '<p style="color:var(--muted)">Les modèles de tâches (quoi, pour quel rôle, combien de jours avant ou après l\'installation) se modifient dans l\'onglet « Modèles de tâches » du tableau. L\'accès à cette page se gère dans l\'onglet « Équipe agence ».</p></div>';
   }
@@ -3983,6 +3984,7 @@ function reduirePhotoBrute(file) {
 <script src="devis-pc.js"></script>
 <script src="classeurs.js"></script>
 <script src="../dicter/devis-sav.js"></script>
+<script src="../consommable/prets.js"></script>
 <script>if ("serviceWorker" in navigator) { navigator.serviceWorker.register("sw.js").catch(function () {}); }</script>
 </body>
 </html>
