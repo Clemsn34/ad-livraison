@@ -471,7 +471,7 @@ async function chercherSerie(q) {
 }
 function carteSerie(o) {
   const g = o.garantie, nom = o.cabinet || o.client || 'Client inconnu', autres = [o.serie].concat((o.autres || []).map(x => x.s)).filter(s => s && s !== (o.trouve || o.serie));
-  const gar = o.pret || o.reparation ? '' : !g || g.etat === 'inconnue' ? pastille('Garantie : durée inconnue', 'o') : g.etat === 'oui' ? pastille('✓ Sous garantie jusqu\'au ' + esc(g.fin), 'v') : pastille('Hors garantie depuis le ' + esc(g.fin), 'r');
+  const gar = o.pret || o.reparation ? '' : g && g.averif ? pastille('Garantie à vérifier sur la facture : ' + esc(g.averif), 'o') : !g || g.etat === 'inconnue' ? pastille('Garantie : durée inconnue', 'o') : g.etat === 'oui' ? pastille('✓ Sous garantie jusqu\'au ' + esc(g.fin), 'v') : pastille('Hors garantie depuis le ' + esc(g.fin), 'r');
   const conso = o.conso && !o.transfere && !o.passe, sav = o.pret ? 'Parc de prêt, à nous' : o.reparation ? 'Réparation facturée' : 'SAV : ' + (conso ? 'consommable' : 'matériel');
   return '<div class="mat" style="margin-bottom:8px;flex-wrap:wrap" data-sn="1"><div class="d" style="min-width:0;overflow-wrap:anywhere"><b style="font-size:18px">👤 ' + esc(nom) + '</b>' + (o.ville ? '<span>' + esc(o.ville) + '</span>' : '') +
     '<div style="font-weight:600;margin-top:6px">' + esc(o.designation) + '</div><span>N° <b style="font-size:14.5px">' + esc(o.trouve || o.serie) + '</b>' + (autres.length ? ' (aussi ' + esc(autres.join(', ')) + ')' : '') + '</span>' +

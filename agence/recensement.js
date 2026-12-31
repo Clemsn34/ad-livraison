@@ -6,6 +6,7 @@ const rcMin = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').repla
 
 function rcBadge(g) {
   if (!g) return '';
+  if (g.averif) return '<span class="bdg o" title="La facture ne permet pas de trancher">Garantie à vérifier sur la facture : ' + esc(g.averif) + '</span>';
   if (g.etat === 'inconnue') return '<span class="bdg o" title="Ni la facture ni la feuille « Garanties » ne donnent la durée">Garantie : durée inconnue</span>';
   return '<span class="bdg ' + (g.etat === 'oui' ? 'v">✓ Sous garantie jusqu\'au ' : 'r">Hors garantie depuis le ') + esc(g.fin) + '</span>' + (g.depuis === 'facture' ? '<span class="meta">compté depuis la facture</span>' : '');
 }
