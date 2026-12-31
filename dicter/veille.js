@@ -19,10 +19,10 @@ async function vjVoirAbo() {
   vjAbo = e; ls.set('dict_vj_ici', e ? '1' : '0'); if (vjR && MODE === 'jour' && $('vjNz') && $('vjNz').dataset.ici !== String(vjIci(vjR)) && !vjSaisie()) vjMontrer();
 }
 function initJour(jour) { vjR = null; vjPour = ''; vjJour = jour || ''; vjAOuv = false; vjCharger(); vjVoirAbo(); }
-// Planning gardé sur le téléphone : affiché tout de suite, puis relu. 20 journées au plus, jamais un jour passé.
+// Planning gardé sur le téléphone : affiché tout de suite, puis relu. 90 journées au plus (12 jours, toute l'équipe), jamais un jour passé.
 const VJ_L = 'dict_vj_jours', vjAuj = () => new Date().toLocaleDateString('sv-SE');
 const vjLire = () => { try { return JSON.parse(ls.get(VJ_L) || '{}'); } catch (e) { return {}; } };
-function vjRanger(r) { const t = vjLire(), a = vjAuj(); t[r.pour + '|' + r.jour] = { ...r, vu: Date.now() }; Object.keys(t).filter(k => k.slice(-10) < a).forEach(k => delete t[k]); Object.keys(t).sort((x, y) => x.slice(-10) < y.slice(-10) ? -1 : 1).slice(20).forEach(k => delete t[k]); ls.set(VJ_L, JSON.stringify(t)); }
+function vjRanger(l, depuis) { const t = vjLire(), a = vjAuj(); [].concat(l).forEach(r => { const k = r.pour + '|' + r.jour; if (!depuis || !t[k] || (t[k].vu || 0) < depuis) t[k] = { ...r, vu: Date.now() }; }); Object.keys(t).filter(k => k.slice(-10) < a).forEach(k => delete t[k]); Object.keys(t).sort((x, y) => x.slice(-10) < y.slice(-10) ? -1 : 1).slice(90).forEach(k => delete t[k]); ls.set(VJ_L, JSON.stringify(t)); }
 const vjSaisie = () => { if ($('vjZ') && $('vjZ').querySelector('[data-ou].on')) return true; const a = document.activeElement; return !!a && $('vjZ') && $('vjZ').contains(a) && a.tagName === 'INPUT' && a.type !== 'checkbox' && a.value !== a.defaultValue; };
 const vjSig = r => JSON.stringify({ ...r, lu: 0, vu: 0 });
 function vjPoser(r) {
@@ -35,7 +35,8 @@ let vjNum = 0;
 async function vjCharger() {
   const n = ++vjNum, pour = vjPour, jour = vjJour, perdu = () => n !== vjNum || MODE !== 'jour' || !$('vjZ'); let montre = '';
   if (!vjR || pour !== vjR.pour || jour !== vjR.jour) $('ok').innerHTML = '';
-  $('err').textContent = ''; const local = jour && vjLire()[pour + '|' + jour];
+  $('err').textContent = ''; const ouvre = !pour && !jour; let k0 = (pour || MOI) + '|' + jour; if (ouvre) { try { const o = JSON.parse(ls.get('dict_vj_ouvre') || '{}'); if (o.m && o.m !== MOI) ls.del(VJ_L); else if (o.le === vjAuj()) k0 = o.k; } catch (e) {} }   // à l'ouverture : la journée montrée la dernière fois aujourd'hui, le temps que le serveur réponde
+  const local = vjLire()[k0];
   if (local) { vjPoser(local); montre = vjSig(local); vjEtat(vjLu(local) + ', mise à jour…'); } else $('vjZ').innerHTML = '<div class="etat">Lecture du planning et des pièces…</div>';
   // Vrai si l'affichage est à jour ; le serveur répond de mémoire, « frais » lui fait relire Extrabat
   const lire = async frais => {
@@ -45,17 +46,17 @@ async function vjCharger() {
       if (montre) { vjEtat('⚠ ' + (r.message || 'Mise à jour impossible.') + ' ' + vjLu(vjR), 'var(--ko)'); return true; }
       $('vjZ').innerHTML = '<button class="ret" id="vjRe" style="border-color:var(--navy);color:var(--navy)">↻ Réessayer</button>'; $('err').textContent = r.message; $('vjRe').onclick = vjCharger; return true;
     }
-    vjRanger(r); vjEnvoyer(); if (vjSig(r) !== montre && !(montre && vjSaisie())) { vjPoser(r); montre = vjSig(r); }
+    vjRanger(r); if (ouvre) ls.set('dict_vj_ouvre', JSON.stringify({ le: vjAuj(), m: MOI, k: r.pour + '|' + r.jour })); vjEnvoyer(); if (vjSig(r) !== montre && !(montre && vjSaisie())) { vjPoser(r); montre = vjSig(r); }
     const vieux = Date.now() - (r.lu || 0) > 10 * 60000; vjEtat(vjLu(r) + (vieux && !frais ? ', mise à jour…' : '')); return !vieux;
   };
   const bon = await lire(false); if (perdu()) return;
   (async () => { if (!bon) await lire(true); if (!perdu()) vjSuite(); })();
 }
-// Les deux jours travaillés suivants sont rangés d'avance : la flèche › répond tout de suite
-let vjAv = false;
+// Tous les jours gardés par le serveur arrivent en une fois (Clément, 31/12/2026) : d'abord la personne montrée, puis ses collègues ; flèches et prénoms répondent ensuite tout de suite
+let vjAv = false; const vjTout = {};
 async function vjSuite() {
-  if (vjAv || !vjR) return; vjAv = true; const p = vjR.pour, d = new Date(vjR.jour + 'T12:00:00');
-  try { for (let i = 0, n = 0; i < 4 && n < 2; i++) { d.setDate(d.getDate() + 1); if (d.getDay() % 6) n++; const j = d.toLocaleDateString('sv-SE'), t = vjLire()[p + '|' + j]; if (j < vjAuj() || (t && Date.now() - (t.vu || 0) < 10 * 60000)) continue; const r = await api('vt_jour', { pour: p, jour: j }); if (r.ok) vjRanger(r); } } catch (e) {} vjAv = false;
+  if (vjAv || !vjR) return; vjAv = true; const l = [vjR.pour, ...(vjR.techs || [])].filter((p, i, t) => t.indexOf(p) === i);
+  try { for (const p of l) { const t = Date.now(); if (t - (vjTout[p] || 0) < 10 * 60000) continue; const r = await api('vt_jours', { pour: p }); if (!r.ok) break; vjTout[p] = t; if (r.jours.length) vjRanger(r.jours, t); } } catch (e) {} vjAv = false;
 }
 const VJ_OUTILS = ['Caisse d\'installation', 'Échelle', 'Perfo', 'Scie circulaire', 'Scellement chimique', 'Laser'];
 const vjH = h => h.replace(/^0/, '').replace(':', ' h ').replace(/ h 00$/, ' h');
