@@ -216,7 +216,14 @@ function appel(fonction) {
 function idAppareil() {
   try { var i = localStorage.getItem('ad_appareil'); if (!i) { i = Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem('ad_appareil', i); } return i; } catch (e) { return ''; }
 }
+// Ouverte depuis Dictée (écran « Livraison ») : c'est Dictée qui connecte la personne, sans deuxième code à taper
+var DICTEE = null; try { if (window.parent !== window && window.parent.livJeton) DICTEE = window.parent; } catch (e) {}
 function envoyer(fonction, args) {
+  if (!DICTEE) return poster(fonction, args);
+  var avec = function (neuf) { return DICTEE.livJeton(neuf).then(function (j) { S.code = j.jeton; S.nom = j.nom; return poster(fonction, [j.jeton].concat(args.slice(1))); }); };
+  return avec(false).catch(function (e) { if (/session expirée/i.test(String(e))) return avec(true); throw e; });
+}
+function poster(fonction, args) {
   return fetch(API_URL, { method: 'POST', body: JSON.stringify({ fn: fonction, args: args, dev: idAppareil() }), redirect: 'follow' })
     .then(function (rep) { return rep.json(); }, function () { throw { reseau: true }; })
     .then(function (r) { if (!r.ok) throw (r.message || 'Erreur du service.'); return r.data; });
@@ -248,13 +255,15 @@ function viderFile() {
   if (!f.length || envoiFileEnCours) { majPastilleFile(); return; }
   envoiFileEnCours = true;
   var un = f[0];
-  envoyer(un.fn, un.args).then(function () {
+  // gardée avec la connexion du moment : renvoyée avec celle d'aujourd'hui
+  envoyer(un.fn, S.code ? [S.code].concat(un.args.slice(1)) : un.args).then(function () {
     var g = lireFile(); g.shift(); ecrireFile(g); envoiFileEnCours = false; majPastilleFile();
     if (!g.length) toast('✅ Réseau revenu : tout a été envoyé', 'var(--vert)');
     viderFile();
   }, function (e) {
     envoiFileEnCours = false;
-    if (e && e.reseau) { majPastilleFile(); return; }        // toujours pas de réseau : on réessaiera
+    // pas de réseau, connexion à refaire, service occupé : une livraison signée n'est jamais jetée, on réessaiera
+    if ((e && e.reseau) || !/introuvable|déjà livrée|obligatoire/i.test(String(e))) { majPastilleFile(); return; }
     var g = lireFile(); g.shift(); ecrireFile(g);            // refusé par le serveur : on l'écarte et on prévient
     toast('⚠ Une action en attente n\'a pas pu être enregistrée : ' + e, 'var(--rouge)');
     viderFile();
@@ -286,6 +295,12 @@ function bip(bon) {
 // ======================================================================
 function ecranConnexion(message) {
   S.ecran = 'connexion';
+  if (DICTEE) {
+    entete('Préparation & livraison', false); barreBas('');
+    $('ecran').innerHTML = '<div class="vide"><div class="gros">🚐</div><p>' + esc(message || 'Connexion impossible.') + '</p></div>' +
+      '<button class="btn" onclick="chargerListe()">Réessayer</button>';
+    return;
+  }
   entete('Préparation & livraison', false);
   $('barre-bas').style.display = 'none';
   $('ecran').innerHTML =
@@ -315,7 +330,8 @@ function deconnexion() { effacer('ad_code'); S.code = ''; ecranConnexion(); }
 function entete(sous, retourVisible) {
   $('sous-titre').textContent = sous;
   $('btn-retour').style.display = retourVisible ? 'block' : 'none';
-  $('btn-quitter').style.display = (!retourVisible && S.code) ? 'block' : 'none';
+  $('btn-quitter').style.display = (!retourVisible && (S.code || DICTEE)) ? 'block' : 'none';
+  if (DICTEE) { $('btn-quitter').textContent = '‹ Dictée'; $('btn-quitter').onclick = function () { DICTEE.livFermer(); }; }
 }
 
 // ======================================================================
@@ -323,8 +339,29 @@ function entete(sous, retourVisible) {
 // ======================================================================
 function chargerListe() {
   attente(true, 'Chargement des commandes…');
-  appel('mobListe', S.code).then(function (l) { S.liste = l; attente(false); ecranListe(); })
-    .catch(function (e) { attente(false); if (/code|accès/i.test(e)) ecranConnexion(e); else toast(e, 'var(--rouge)'); });
+  appel('mobListe', S.code).then(function (l) { S.liste = l; attente(false); if (S.cible) ouvrirCible(); else ecranListe(); })
+    .catch(function (e) { attente(false); if (/code|accès/i.test(e) || (DICTEE && !S.liste.length)) ecranConnexion(e); else toast(e, 'var(--rouge)'); });
+}
+// ---------- arrivée depuis un rendez-vous de « Ma journée » : la commande de ce praticien ----------
+function arriver(client) { S.cible = client || ''; S.note = ''; chargerListe(); }
+function motsNom(s) {
+  return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().split(/[^A-Z]+/).filter(function (m) {
+    return m.length > 1 && !/^(DR|DRS|DOCTEUR|DOCTEURS|MADAME|MONSIEUR|MME|CABINET|DENTAIRE|CENTRE|SELARL|SELAS|SCM|SCP|SARL|ET|DE|DU|LA|LE|DES|LES)$/.test(m); });
+}
+/** 2 = même nom, 1 = l'un contient l'autre (« MARTIN » et « MARTIN Julie ») : à choisir, jamais ouvert tout seul */
+function memeNom(a, b) {
+  a = motsNom(a); b = motsNom(b); var c = a.length <= b.length ? a : b, l = c === a ? b : a;
+  if (!c.length || c.some(function (m) { return l.indexOf(m) < 0; })) return 0;
+  return l.some(function (m) { return c.indexOf(m) < 0; }) ? 1 : 2;
+}
+function ouvrirCible() {
+  var nom = S.cible; S.cible = '';
+  var l = S.liste.filter(function (c) { return memeNom(c.praticien, nom); }), ouvertes = l.filter(function (c) { return c.statut !== 'Livrée'; });
+  if (ouvertes.length === 1 && memeNom(ouvertes[0].praticien, nom) === 2) { ouvrir(ouvertes[0].id, true); return; }
+  if (!l.length) { S.note = 'Aucune commande au nom de « ' + nom + ' » : elle n\'a pas encore été envoyée depuis le logiciel.'; S.onglet = 'prep'; ecranListe(); return; }
+  S.ecran = 'liste'; S.cmd = null; entete(nom, true);
+  $('ecran').innerHTML = '<p style="margin:0 0 12px;color:var(--gris)">' + (l.length > 1 ? 'Choisissez la commande à ouvrir.' : 'Est-ce bien la commande de ce praticien ?') + '</p>' + l.map(carteCommande).join('');
+  barreBas('<button class="btn second" onclick="ecranListe()">Voir toutes les commandes</button>');
 }
 function ecranListe() {
   S.ecran = 'liste'; S.cmd = null;
@@ -342,29 +379,31 @@ function ecranListe() {
   if (S.onglet === 'article') { ecranArticle(groupes, onglet); return; }
   var h = '<div class="onglets">' + onglet('prep', '📦 Préparer') + onglet('livr', '🚐 Livrer') + onglet('fait', '✅ Livrées') +
     '<button onclick="S.onglet=\'article\';ecranListe()">🔎 Article</button></div>';
+  if (S.note) { h += '<div class="ecart" style="margin:0 0 12px">' + esc(S.note) + '</div>'; S.note = ''; }
   var l = groupes[S.onglet];
   if (!l.length) {
     h += '<div class="vide"><div class="gros">' + ({ prep: '📦', livr: '🚐', fait: '✅' })[S.onglet] + '</div>' +
       ({ prep: 'Aucune commande à préparer.', livr: 'Aucune commande à livrer.', fait: 'Aucune livraison ces 7 derniers jours.' })[S.onglet] + '</div>';
   }
-  l.forEach(function (c) {
+  h += l.map(carteCommande).join('');
+  $('ecran').innerHTML = h;
+  barreBas('<button class="btn second" onclick="chargerListe()">🔄 Actualiser</button>');
+}
+function carteCommande(c) {
     var past = c.statut === 'À préparer' ? '<span class="pastille p-prep">À préparer</span>'
       : c.statut === 'Prête à livrer' ? '<span class="pastille p-pret">Prête · ' + esc(c.preparee_par) + '</span>'
       : '<span class="pastille p-livre">Livrée ' + esc(c.livree_le) + '</span>';
-    h += '<div class="carte cmd" onclick="ouvrir(\'' + esc(c.id) + '\')"><div class="num">N°' + esc(c.id) + '</div>' +
+    return '<div class="carte cmd" onclick="ouvrir(\'' + esc(c.id) + '\')"><div class="num">N°' + esc(c.id) + '</div>' +
       '<div class="info"><div class="prat">' + esc(c.praticien) + '</div><div class="meta">' + c.lignes + ' article' +
       (c.lignes > 1 ? 's' : '') + ' · envoyée ' + esc(c.envoyee) + '</div><div style="margin-top:6px">' + past + '</div></div>' +
       '<div style="font-size:24px;color:var(--rose)">›</div></div>';
-  });
-  $('ecran').innerHTML = h;
-  barreBas('<button class="btn second" onclick="chargerListe()">🔄 Actualiser</button>');
 }
 function barreBas(html) { var b = $('barre-bas'); b.innerHTML = html; b.style.display = html ? 'block' : 'none'; }
 
 // ======================================================================
 // Une commande : préparation ou livraison
 // ======================================================================
-function ouvrir(id) {
+function ouvrir(id, direct) {
   attente(true, 'Ouverture de la commande…');
   appel('mobDetail', S.code, id).then(function (d) {
     attente(false);
@@ -377,7 +416,7 @@ function ouvrir(id) {
         : (S.mode === 'vue' ? (l.qte_livree || 0) : 0);
     });
     if (S.mode === 'livr') { S.cartons = d.cartons || 1; ecranCartons(); } else ecranCommande();
-  }).catch(function (e) { attente(false); toast(e, 'var(--rouge)'); });
+  }).catch(function (e) { attente(false); if (direct) ecranListe(); toast(e, 'var(--rouge)'); });
 }
 // ---------- livraison : on compte les cartons, on ne rescanne pas les articles ----------
 function ecranCartons() {
@@ -916,11 +955,21 @@ function validerLivraison() {
 // ======================================================================
 // Navigation
 // ======================================================================
+/** Bouton « retour » du téléphone, dans Dictée : ferme la caméra ou la fenêtre, sinon un écran en arrière. Faux = rien à fermer. */
+function reculer() {
+  if ($('video-zone').style.display === 'block') { arreterCamera(); return true; }
+  if ($('modale').style.display === 'flex') { fermerModale(); return true; }
+  if ($('btn-retour').style.display !== 'block') return false;
+  retour(); return true;
+}
 function retour() {
   if (S.ecran === 'signature') { if (S.mode === 'livr') ecranCartons(); else ecranCommande(); return; }
   chargerListe();
 }
+// Page gardée sur le téléphone : elle s'ouvre aussi là où ça ne capte pas
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
 (function demarrer() {
+  if (DICTEE) { arriver(DICTEE.livCible()); return; }
   S.code = lire('ad_code', ''); S.nom = lire('ad_nom', '');
   if (S.code) chargerListe(); else ecranConnexion();
 })();
