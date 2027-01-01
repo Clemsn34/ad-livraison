@@ -26,8 +26,9 @@ function pcoPreterPour(n) {
   aller('pretsc');
 }
 
+// Dans Dictée, l'écran est dans une zone à lui, sous les boutons
 async function vuePretsC() {
-  const main = document.getElementById('main');
+  const main = document.getElementById('pcoZone') || document.getElementById('main');
   if (!PTC) { main.innerHTML = '<h2>Prêts</h2><p class="sub">Chargement…</p>'; const d = await api('prets_conso'); if (!d.ok) { main.innerHTML = '<div class="vide">' + esc(d.message) + '</div>'; return; } PTC = d; }
   const f = pcoSimple(pcoFiltre), ok = x => !f || pcoSimple([x.type, x.article, x.serie, x.cabinet, x.praticien, x.par, x.notes].join(' ')).includes(f);
   const cours = PTC.cours.filter(ok).sort((a, b) => (b.retard - a.retard) || (a.le < b.le ? -1 : a.le > b.le ? 1 : 0)), finis = PTC.finis.filter(ok), retard = PTC.cours.filter(x => x.retard).length;
