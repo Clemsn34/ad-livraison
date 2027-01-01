@@ -2,7 +2,7 @@
 // La page ../livraison/ reste la même appli, seule ou ici ; elle appelle livJeton, livCible et livFermer.
 let LIV_CIBLE = '', livAppel = null;
 const livAttente = () => { try { return JSON.parse(ls.get('ad_file_attente') || '[]').length; } catch (e) { return 0; } };
-const livBouton = () => '<button id="mL" class="dsav liv">🚐 Livraison' + (livAttente() ? ' · ' + livAttente() + ' en attente d\'envoi' : '') + '</button>';
+const livBouton = c => '<button id="mL" type="button" class="' + (c || '') + (CONSO || livAttente() ? ' liv' : '') + '"><i>🚐</i><span>Livraison</span>' + (livAttente() ? '<small>' + livAttente() + ' en attente d\'envoi</small>' : '') + '</button>';
 function livCible() { const c = LIV_CIBLE; LIV_CIBLE = ''; return c; }
 /** Connexion à AD Livraison : donnée par le serveur de Dictée à la personne déjà connectée, gardée jusqu'à son échéance */
 function livJeton(neuf) {
@@ -27,9 +27,9 @@ function livOuvrir(client) {
 function livFermer() { if (livVisible()) history.back(); }
 // Bouton « retour » du téléphone : un écran en arrière dans la livraison, puis Dictée
 addEventListener('popstate', () => {
-  if (!livVisible()) return; const w = $('livZ').contentWindow;
+  if (!livVisible()) { retourAccueil(); return; } const w = $('livZ').contentWindow;
   if (w.reculer && w.reculer()) { history.pushState({ liv: 1 }, ''); return; }
-  $('livZ').hidden = true; document.body.style.overflow = ''; if ($('mL')) { $('mL').outerHTML = livBouton(); livBrancher(); }
+  $('livZ').hidden = true; document.body.style.overflow = ''; if ($('mL')) { $('mL').outerHTML = livBouton($('mL').classList.contains('l') ? 'l' : ''); livBrancher(); }
 });
 function livBrancher() { if ($('mL')) $('mL').onclick = () => livOuvrir(''); }
 // Livraison signée là où ça ne capte pas : envoyée dès l'ouverture de Dictée, sans rouvrir l'écran

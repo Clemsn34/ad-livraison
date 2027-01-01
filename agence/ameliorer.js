@@ -44,7 +44,7 @@
   async function relire() { const r = await appel('am_liste'); if (r.ok) { L = r.liste; bouton(); if (id('amZ')) dessinerListe(); } else if (id('amZ') && !L) id('amZ').innerHTML = '<p class="amR">' + e(r.message) + '</p>'; }
 
   // Écran où se trouve la personne : lu sur les boutons allumés
-  function ecran() { if (COMP) return String(PAR.get('ecran') || '').slice(0, 60); const t = s => { const x = document.querySelector(s); return x && x.firstChild ? x.firstChild.textContent.replace(/[^\p{L}\p{N}' ’-]/gu, ' ').replace(/\s+/g, ' ').trim() : ''; }; return dicter ? t('.modes .on') : t('#sousnav .on') || t('#nav .on'); }
+  function ecran() { if (COMP) return String(PAR.get('ecran') || '').slice(0, 60); const t = s => { const x = document.querySelector(s); return x && x.firstChild ? x.firstChild.textContent.replace(/[^\p{L}\p{N}' ’-]/gu, ' ').replace(/\s+/g, ' ').trim() : ''; }; return dicter ? t('.barre b') || 'Accueil' : t('#sousnav .on') || t('#nav .on'); }
 
   function ouvrir() {
     if (id('amF')) return; if (!jeton) jeton = String(Date.now());

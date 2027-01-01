@@ -17,7 +17,7 @@
   header { background: var(--navy); color: #fff; padding: 14px 18px 12px; border-bottom: 3px solid var(--gold); display: flex; align-items: center; gap: 10px; }
   header b { font-size: 17px; } header small { display: block; color: #AFC0DA; font-size: 12px; }
   #ver { background: none; border: 0; padding: 4px 12px 4px 0; color: #AFC0DA; font: inherit; font-size: 12px; text-align: left; }
-  header a { margin-left: auto; color: #AFC0DA; font-size: 13px; text-decoration: none; border: 1px solid #3A4D73; border-radius: 16px; padding: 4px 10px; }
+  header a { margin-left: auto; color: #AFC0DA; font-size: 13px; text-decoration: none; border: 1px solid #3A4D73; border-radius: 16px; padding: 4px 10px; white-space: nowrap; }
   main { flex: 1; padding: 18px; display: flex; flex-direction: column; gap: 12px; max-width: 560px; width: 100%; margin: 0 auto; }
   .mic { align-self: center; width: 132px; height: 132px; border-radius: 50%; border: 0; background: var(--navy); box-shadow: 0 0 0 5px var(--gold), 0 8px 24px rgba(15,35,71,.25); display: grid; place-items: center; margin: 10px 0 4px; cursor: pointer; }
   .mic.on { background: var(--ko); box-shadow: 0 0 0 5px #F5B7B1, 0 8px 24px rgba(192,57,43,.35); animation: pulse 1.2s infinite; }
@@ -46,15 +46,22 @@
   .dern { font-size: 13.5px; color: var(--muted); }
   .dern div { padding: 6px 0; border-top: 1px solid var(--line); }
   .dern b { color: #1F4FA8; }
-  .modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(62px, 1fr)); gap: 6px; background: #E4E9F2; border-radius: 12px; padding: 4px; }
-  .modes button { font: inherit; font-size: 14.5px; font-weight: 700; border: 0; border-radius: 9px; padding: 10px; background: transparent; color: var(--muted); }
-  .modes.m5 { grid-template-columns: repeat(3, 1fr); }
-  .modes.m5 button { padding: 10px 3px; font-size: 13.5px; hyphens: manual; }
-  .modes .devis { grid-column: span 2; } .modes .dsav { grid-column: 1 / -1; }
+  /* Accueil : les fonctions rangées par usage ; dans une fonction, seulement une barre de retour */
+  .acc { display: flex; flex-direction: column; gap: 16px; } .acc section { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+  .acc h2 { grid-column: 1 / -1; margin: 0; font-size: 14px; font-weight: 700; color: var(--muted); }
+  .acc section button { grid-column: span 2; min-width: 0; min-height: 78px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; font: inherit; font-size: 14px; font-weight: 700; line-height: 1.2; color: var(--navy); background: #fff; border: 1.5px solid var(--line); border-radius: 12px; padding: 9px 4px; cursor: pointer; }
+  .acc section button i { font-style: normal; font-size: 23px; line-height: 1; } .acc section button.l { grid-column: span 3; } .acc section button.xl { grid-column: 1 / -1; }
+  .acc section button small { font-size: 12px; font-weight: 600; }
+  @media (max-width: 359px) { .acc section button { font-size: 12.5px; padding: 9px 2px; } }
+  .acc-t { display: flex; background: var(--navy); border-radius: 14px; color: #fff; } .acc-t button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+  #mT { flex: 1; text-align: left; padding: 16px; font-size: 18px; font-weight: 700; } #mT small { display: block; font-size: 13.5px; font-weight: 400; color: #C9D5E8; margin-top: 2px; }
+  #mM { width: 60px; height: 60px; margin: 10px 12px 10px 0; border-radius: 50%; background: var(--gold); display: grid; place-items: center; }
+  .barre { display: flex; align-items: center; gap: 12px; } .barre b { font-size: 18px; color: var(--navy); min-width: 0; }
+  .barre button { font: inherit; font-size: 15px; font-weight: 700; color: var(--navy); background: #fff; border: 1.5px solid var(--line); border-radius: 10px; padding: 10px 14px 10px 11px; white-space: nowrap; cursor: pointer; }
+  .acc button:focus-visible, .barre button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
   .fcalc { background: #fff; border: 1.5px solid #DCE3EE; border-radius: 12px; padding: 10px 12px; margin: 8px 0; }
   .fcalc .d { display: flex; align-items: baseline; gap: 8px; } .fcalc .d b { font-size: 19px; color: var(--navy); margin-left: auto; }
   .fcalc .p { font-size: 13.5px; color: #374151; margin-top: 5px; border-top: 1px dashed #DCE3EE; padding-top: 5px; }
-  .modes button.on { background: #fff; color: var(--navy); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
   .mat { display: flex; gap: 12px; align-items: center; background: #fff; border: 1.5px solid var(--line); border-radius: 12px; padding: 11px 12px; }
   .mat input { width: 24px; height: 24px; flex-shrink: 0; accent-color: var(--navy); }
   #plist, #pcours { display: flex; flex-direction: column; gap: 8px; }
@@ -97,7 +104,7 @@
   .pj-add button { font: inherit; font-size: 14px; font-weight: 700; border: 1.5px dashed var(--navy); color: var(--navy); background: #fff; border-radius: 10px; padding: 8px 12px; }
   .pj-sw { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 600; margin: 0; color: var(--text); }
   .pj-sw input { width: 22px; height: 22px; accent-color: var(--navy); }
-  .liv { background: #B92C79 !important; border-color: #B92C79; color: #fff !important; }
+  .acc section .liv { background: #B92C79; border-color: #B92C79; color: #fff; }
   #livZ { position: fixed; inset: 0; width: 100%; height: 100%; height: 100dvh; border: 0; background: #F4F4F7; z-index: 60; } #livZ[hidden] { display: none; }
   .sav .bdg { display: inline-block; font-size: 11.5px; font-weight: 700; padding: 2px 9px; border-radius: 20px; background: #EAF0FA; color: var(--navy); margin-right: 4px; } .sav .bdg.r { background: #FDECEA; color: var(--ko); } .sav .bdg.v { background: #E7F5EC; color: var(--ok); } .sav .bdg.o { background: #FFF4DC; color: #8A5A00; }
   .sav .g2, .sav .g3 { display: grid; grid-template-columns: 1fr; gap: 4px; } .sav .card label { display: block; margin: 10px 0 4px; } .sav .sub { color: var(--muted); margin: 0 0 12px; } .sav h2 { margin: 0 0 4px; font-size: 20px; color: var(--navy); } .sav select { width: 100%; font: inherit; font-size: 17px; padding: 11px 12px; border: 1.5px solid var(--line); border-radius: 10px; background: #fff; color: var(--text); } .sav .card .toolbar .btn { width: auto; padding: 10px 16px; font-size: 16px; } .sav .card .err { text-align: left; }
@@ -107,7 +114,7 @@
   .ifr small { display: block; font-size: 10px; } .ifr.f { background: #DDEBFA; color: var(--navy); } .ifr.c { background: var(--navy); color: #fff; font-weight: 700; }
   .igar { background: #fff; border: 1.5px solid var(--line); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
   .isel { width: 100%; font: inherit; font-size: 16px; padding: 10px; border: 1.5px solid var(--line); border-radius: 10px; background: #fff; }
-  body.bureau > header, .bureau .modes, .bureau #etat { display: none; } .bureau .mic { width: 60px; height: 60px; margin: 6px 0 0; } .bureau .mic svg { width: 28px; height: 28px; } .bureau main { max-width: 900px; }
+  body.bureau > header, .bureau .barre, .bureau #etat { display: none; } .bureau .mic { width: 60px; height: 60px; margin: 6px 0 0; } .bureau .mic svg { width: 28px; height: 28px; } .bureau main { max-width: 900px; }
   #iZone { display: flex; flex-direction: column; gap: 10px; }
 </style>
 </head>
@@ -185,9 +192,28 @@ function decouper(txt) {
 // ----- Dictée -----
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let reco = null, ecoute = false, texteBase = '';
+// ----- Accueil (demande de Clément, 01/01/2027) : une tuile par fonction, rangées par usage ; chacun ne voit que les siennes -----
+const TITRES = { tache: '📝 Tâche', jour: '📅 Ma journée', fiche: '🔎 Fiche client', panne: '🛠 SAV', bon: '✍️ Bon d\'intervention', dsav: '🧾 Devis SAV', piece: '⚙️ Pièces', instr: '🔩 Instruments', pret: '🔧 Prêt', devis: '📋 Devis matériel', fin: '💶 Financement', quest: '🎒 Questionnaire 1re installation' };
+function ecranAccueil() {
+  const g = (titre, l) => { l = l.filter(Boolean); const n = l.length; return !n ? '' : '<section><h2>' + titre + '</h2>' + l.map((m, i) => {
+    const c = n === 1 ? 'xl' : n % 3 === 1 && i >= n - 4 || n % 3 === 2 && i >= n - 2 ? 'l' : ''; if (m === 'liv') return livBouton(c);
+    const t = TITRES[m], e = t.indexOf(' '); return '<button type="button" data-m="' + m + '" class="' + c + '"><i>' + t.slice(0, e) + '</i><span>' + t.slice(e + 1) + '</span></button>'; }).join('') + '</section>'; };
+  $('main').innerHTML = '<div class="acc"><div class="acc-t"><button id="mT" type="button" data-m="tache">Nouvelle tâche<small>Dicter ou écrire</small></button>' +
+    (SR ? '<button id="mM" type="button" aria-label="Dicter une tâche tout de suite"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#0F2347" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8"/></svg></button>' : '') + '</div>' +
+    (CONSO ? g('Tous les jours', ['liv', JOUR_OK && 'jour', 'fiche', 'pret', QUEST_OK && 'quest']) :
+      g('Tous les jours', [JOUR_OK && 'jour', 'fiche']) + g('Dépannage', ['panne', DEVIS_OK && 'bon', 'dsav', 'piece', 'instr', 'pret']) +
+      g('Vente', [DEVIS_OK && 'devis', DEVIS_OK && 'fin']) + g('Consommable', [LIV_OK && 'liv', QUEST_OK && 'quest'])) + '</div>';
+  livBrancher();
+  document.querySelectorAll('.acc [data-m]').forEach(b => b.onclick = () => ouvrirMode(b.dataset.m));
+  if ($('mM')) $('mM').onclick = () => { ouvrirMode('tache'); demarrer(); };
+}
+function ouvrirMode(m) { MODE = m; if (m !== 'jour') ls.set('dict_mode', m); arreter(); ecranDictee(false); scrollTo(0, 0); }
+function retourAccueil() { if (MODE === 'accueil') return; MODE = 'accueil'; ls.del('dict_mode'); arreter(); ecranDictee(false); scrollTo(0, 0); }
 function ecranDictee(auto) {
-  if ((MODE === 'devis' || MODE === 'fin' || MODE === 'bon') && !DEVIS_OK || MODE === 'jour' && !JOUR_OK || MODE === 'quest' && !QUEST_OK) { MODE = 'tache'; ls.set('dict_mode', MODE); }
-  $('main').innerHTML = '<div class="modes m5">' + (CONSO ? livBouton() : '') + '<button id="mT" class="' + (MODE === 'tache' ? 'on' : '') + '">📝 Tâche</button><button id="mP" class="' + (MODE === 'pret' ? 'on' : '') + '">🔧 Prêt</button><button id="mF" class="' + (MODE === 'fiche' ? 'on' : '') + '">🔎 Fiche client</button>' + (D && D.estAD === false ? (JOUR_OK ? '<button id="mJ" class="dsav ' + (MODE === 'jour' ? 'on' : '') + '">📅 Ma journée</button>' : '') : '<button id="mD" class="' + (MODE === 'panne' ? 'on' : '') + '">🛠 SAV</button><button id="mI" class="' + (MODE === 'instr' ? 'on' : '') + '">🔩 Instru&shy;ments</button><button id="mR" class="' + (MODE === 'piece' ? 'on' : '') + '">⚙️ Pièces</button>' + (!D || D.estAD !== false ? '<button id="mS" class="dsav ' + (MODE === 'dsav' ? 'on' : '') + '">🧾 Devis SAV</button>' : '') + (JOUR_OK ? '<button id="mJ" class="dsav ' + (MODE === 'jour' ? 'on' : '') + '">📅 Ma journée</button>' : '') + (DEVIS_OK ? '<button id="mB" class="dsav ' + (MODE === 'bon' ? 'on' : '') + '">✍️ Bon d\'intervention</button><button id="mV" class="devis ' + (MODE === 'devis' ? 'on' : '') + '">📋 Devis matériel</button>' + livBouton() + '<button id="mN" class="' + (MODE === 'fin' ? 'on' : '') + '">💶 Finan&shy;cement</button>' : '')) + (QUEST_OK ? '<button id="mQ" class="dsav ' + (MODE === 'quest' ? 'on' : '') + '">🎒 Questionnaire 1re installation</button>' : '') + '</div>' +
+  if ((MODE === 'devis' || MODE === 'fin' || MODE === 'bon') && !DEVIS_OK || MODE === 'jour' && !JOUR_OK || MODE === 'quest' && !QUEST_OK) MODE = 'accueil';
+  if (MODE === 'accueil') { ecranAccueil(); return; }
+  if (!document.body.classList.contains('bureau') && !(history.state && (history.state.m || history.state.liv))) history.pushState({ m: 1 }, '');
+  $('main').innerHTML = '<div class="barre"><button id="mA" type="button">‹ Accueil</button><b>' + TITRES[MODE] + '</b></div>' +
     '<button class="mic' + (MODE === 'panne' || MODE === 'bon' || MODE === 'pret' && CONSO ? ' petit' : '') + '" id="mic"aria-label="Dicter"><svg width="58" height="58" viewBox="0 0 24 24" fill="none" stroke="#E3A72F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8"/></svg></button>' +
     '<div class="etat" id="etat">' + (SR ? (MODE === 'pret' ? 'Dictez le cabinet et le matériel prêté' : MODE === 'devis' ? 'Le micro dicte la note du projet' : MODE === 'dsav' ? 'Le micro dicte l\'intervention à prévoir' : MODE === 'bon' ? 'Le micro dicte votre rapport d\'intervention' : MODE === 'instr' ? 'Le micro dicte la panne de l\'instrument' : MODE === 'piece' ? 'Le micro dicte la nature de la panne' : MODE === 'panne' ? 'Dites une pièce, un appareil ou un code erreur' : MODE === 'fiche' ? 'Dites un cabinet ou un n° de série' : 'Touchez le micro et dictez la tâche') : 'Dictez avec le micro du clavier') + '</div>' +
     (MODE === 'devis' ? '<div id="devis"></div>' : MODE === 'dsav' ? zoneDevisSav() : MODE === 'bon' ? zoneBonSav() : MODE === 'instr' ? zoneInstr() : MODE === 'piece' ? zonePiece() : MODE === 'panne' ? zonePanne() : MODE === 'fiche' ? zoneFiche() : MODE === 'pret' ? (CONSO ? zonePretC() : zonePret()) : '<label>1. Praticien / cabinet (vide = tâche interne)</label><input id="cab" list="cabs" placeholder="Tapez le nom : Dr Marty…" autocomplete="off">' +
@@ -197,22 +223,10 @@ function ecranDictee(auto) {
     '<label>Urgence</label><div class="chips" id="urg">' + [['Urgent', '🔴'], ['Moyen', '🟠'], ['Pas urgent', '🟢']].map(([u, i]) => '<button data-u="' + u + '" class="' + (u === 'Pas urgent' ? 'on' : '') + '">' + i + ' ' + u + '</button>').join('') + '</div>' +
     '<label class="btn" style="display:block;text-align:center;background:#fff;color:var(--navy);border:1.5px solid var(--line);margin-top:10px;cursor:pointer">📷 Ajouter une photo (pièce cassée, à commander…)<input type="file" accept="image/*" multiple style="display:none" id="phIn"></label><div id="phL">' + htmlPhotos() + '</div>' +
     '<p class="err" id="err"></p><button class="btn" id="go">Ajouter la tâche</button><div id="ok"></div><div class="dern" id="dern"></div>');
-  livBrancher();
-  $('mT').onclick = () => { MODE = 'tache'; ls.set('dict_mode', MODE); arreter(); ecranDictee(false); };
-  $('mP').onclick = () => { MODE = 'pret'; ls.set('dict_mode', MODE); arreter(); ecranDictee(false); };
-  $('mF').onclick = () => { MODE = 'fiche'; ls.set('dict_mode', MODE); arreter(); ecranDictee(false); };
-  if ($('mV')) $('mV').onclick = () => { MODE = 'devis'; ls.set('dict_mode', MODE); arreter(); ecranDictee(false); };
-  if ($('mI')) $('mI').onclick = () => { MODE = 'instr'; ls.set('dict_mode', MODE); arreter(); ecranDictee(false); };
-  if ($('mR')) $('mR').onclick = () => { MODE = 'piece'; ls.set('dict_mode', MODE); arreter(); ecranDictee(false); };
-  if ($('mD')) $('mD').onclick = () => { MODE = 'panne'; ls.set('dict_mode', MODE); arreter(); ecranDictee(false); };
-  if ($('mS')) $('mS').onclick = () => { MODE = 'dsav'; ls.set('dict_mode', MODE); arreter(); ecranDictee(false); };
-  if ($('mJ')) $('mJ').onclick = () => { MODE = 'jour'; arreter(); ecranDictee(false); };
-  if ($('mB')) $('mB').onclick = () => { MODE = 'bon'; ls.set('dict_mode', MODE); arreter(); ecranDictee(false); };
-  if ($('mN')) $('mN').onclick = () => { MODE = 'fin'; ls.set('dict_mode', MODE); arreter(); ecranDictee(false); };
-  if (MODE === 'jour') { const mo = document.querySelector('#main .modes'); $('main').innerHTML = ''; $('main').appendChild(mo); mo.insertAdjacentHTML('afterend', zoneJour()); initJour(JOUR_OUVRIR); JOUR_OUVRIR = ''; return; }
-  if ($('mQ')) $('mQ').onclick = () => { MODE = 'quest'; ls.set('dict_mode', MODE); arreter(); ecranDictee(false); };
-  if (MODE === 'quest') { const mo = document.querySelector('#main .modes'); $('main').innerHTML = ''; $('main').appendChild(mo); const q = document.createElement('div'); $('main').appendChild(q); vueQuestionnaire(q); return; }
-  if (MODE === 'fin') { const mo = document.querySelector('#main .modes'); $('main').innerHTML = ''; $('main').appendChild(mo); mo.insertAdjacentHTML('afterend', zoneFinCalc()); initFinCalc(); return; }
+  $('mA').onclick = () => { if (history.state && history.state.m) history.back(); else retourAccueil(); };
+  if (MODE === 'jour') { const mo = document.querySelector('#main .barre'); $('main').innerHTML = ''; $('main').appendChild(mo); mo.insertAdjacentHTML('afterend', zoneJour()); initJour(JOUR_OUVRIR); JOUR_OUVRIR = ''; return; }
+  if (MODE === 'quest') { const mo = document.querySelector('#main .barre'); $('main').innerHTML = ''; $('main').appendChild(mo); const q = document.createElement('div'); $('main').appendChild(q); vueQuestionnaire(q); return; }
+  if (MODE === 'fin') { const mo = document.querySelector('#main .barre'); $('main').innerHTML = ''; $('main').appendChild(mo); mo.insertAdjacentHTML('afterend', zoneFinCalc()); initFinCalc(); return; }
   $('mic').onclick = () => ecoute ? arreter() : demarrer();
   if (MODE === 'pret' && CONSO) { initPretC(); return; }
   if (MODE === 'pret') { initPret(); if (PRE_CAB) { $('pcab').value = PRE_CAB; cabManuel = true; PRE_CAB = ''; listePret(); } return; }
@@ -247,9 +261,9 @@ function demarrer() {
   const form = MODE === 'dsav' || MODE === 'bon'; if (form && !$('dsDesc')) return;
   const champ = form ? 'dsDesc' : MODE === 'piece' ? 'ppanne' : MODE === 'instr' ? 'ipanne' : MODE === 'pret' ? 'ptx' : MODE === 'fiche' ? 'ftx' : MODE === 'panne' ? 'dtx' : MODE === 'devis' ? 'jnote' : 'tx';
   texteBase = MODE !== 'panne' && $(champ).value ? $(champ).value.trim() + ' ' : '';
-  reco.onresult = e => { let s = ''; for (let i = 0; i < e.results.length; i++) s += e.results[i][0].transcript; $(champ).value = texteBase + s; if (MODE === 'pret') { if (!CONSO) appliquerPret(); } else if (form) { DS.desc = $('dsDesc').value; dsChange(); } else if (MODE === 'instr' || MODE === 'piece') { /* panne enregistrée à la fin */ } else if (MODE === 'fiche' || MODE === 'panne') { /* recherche à la fin de la phrase */ } else if (MODE === 'devis') { PJ.note = $('jnote').value; sauverPJ(); } else appliquer(true); };
-  reco.onerror = e => { $('etat').textContent = e.error === 'not-allowed' ? 'Micro refusé : autorisez-le dans les réglages du navigateur.' : e.error === 'no-speech' ? 'Rien entendu. Touchez le micro pour réessayer.' : 'Dictée interrompue. Touchez le micro.'; };
-  reco.onend = () => { ecoute = false; if (MODE === 'pret' && CONSO) { $('mic').classList.remove('on'); $('etat').textContent = 'Vérifiez, puis enregistrez le prêt'; dicterPretC(); return; } if (form) { $('mic').classList.remove('on'); $('etat').textContent = MODE === 'bon' ? 'Rapport noté' : 'Intervention notée'; return; } if (MODE === 'devis') { $('mic').classList.remove('on'); $('etat').textContent = 'Note ajoutée'; return; } if (MODE === 'piece') { $('mic').classList.remove('on'); $('etat').textContent = 'Panne notée'; if (PF && $('ppanne')) { PF.panne = $('ppanne').value.trim(); ls.set('dict_pf', JSON.stringify(PF)); } return; } if (MODE === 'instr') { $('mic').classList.remove('on'); $('etat').textContent = 'Panne notée'; if (IF && $('ipanne')) { IF.panne = $('ipanne').value.trim(); ls.set('dict_if', JSON.stringify(IF)); } return; } if (MODE === 'panne' && $('dtx') && $('dtx').value.trim()) { $('mic').classList.remove('on'); chercherPanne(); return; } if (MODE === 'fiche' && $('ftx') && $('ftx').value.trim()) { $('mic').classList.remove('on'); chercherFiche(); return; } $('mic').classList.remove('on'); if (($(MODE === 'pret' ? 'ptx' : MODE === 'fiche' ? 'ftx' : 'tx').value || '').trim() && !/Micro refusé|Rien entendu|interrompue/.test($('etat').textContent)) $('etat').textContent = MODE === 'pret' ? 'Cochez le matériel prêté' : 'Vérifiez puis « Ajouter la tâche »'; };
+  reco.onresult = e => { if (!$(champ)) return; let s = ''; for (let i = 0; i < e.results.length; i++) s += e.results[i][0].transcript; $(champ).value = texteBase + s; if (MODE === 'pret') { if (!CONSO) appliquerPret(); } else if (form) { DS.desc = $('dsDesc').value; dsChange(); } else if (MODE === 'instr' || MODE === 'piece') { /* panne enregistrée à la fin */ } else if (MODE === 'fiche' || MODE === 'panne') { /* recherche à la fin de la phrase */ } else if (MODE === 'devis') { PJ.note = $('jnote').value; sauverPJ(); } else appliquer(true); };
+  reco.onerror = e => { if ($('etat')) $('etat').textContent = e.error === 'not-allowed' ? 'Micro refusé : autorisez-le dans les réglages du navigateur.' : e.error === 'no-speech' ? 'Rien entendu. Touchez le micro pour réessayer.' : 'Dictée interrompue. Touchez le micro.'; };
+  reco.onend = () => { ecoute = false; if (!$('mic')) return; if (MODE === 'pret' && CONSO) { $('mic').classList.remove('on'); $('etat').textContent = 'Vérifiez, puis enregistrez le prêt'; dicterPretC(); return; } if (form) { $('mic').classList.remove('on'); $('etat').textContent = MODE === 'bon' ? 'Rapport noté' : 'Intervention notée'; return; } if (MODE === 'devis') { $('mic').classList.remove('on'); $('etat').textContent = 'Note ajoutée'; return; } if (MODE === 'piece') { $('mic').classList.remove('on'); $('etat').textContent = 'Panne notée'; if (PF && $('ppanne')) { PF.panne = $('ppanne').value.trim(); ls.set('dict_pf', JSON.stringify(PF)); } return; } if (MODE === 'instr') { $('mic').classList.remove('on'); $('etat').textContent = 'Panne notée'; if (IF && $('ipanne')) { IF.panne = $('ipanne').value.trim(); ls.set('dict_if', JSON.stringify(IF)); } return; } if (MODE === 'panne' && $('dtx') && $('dtx').value.trim()) { $('mic').classList.remove('on'); chercherPanne(); return; } if (MODE === 'fiche' && $('ftx') && $('ftx').value.trim()) { $('mic').classList.remove('on'); chercherFiche(); return; } $('mic').classList.remove('on'); if (($(MODE === 'pret' ? 'ptx' : MODE === 'fiche' ? 'ftx' : 'tx').value || '').trim() && !/Micro refusé|Rien entendu|interrompue/.test($('etat').textContent)) $('etat').textContent = MODE === 'pret' ? 'Cochez le matériel prêté' : 'Vérifiez puis « Ajouter la tâche »'; };
   try { reco.start(); ecoute = true; $('mic').classList.add('on'); $('etat').textContent = 'Je vous écoute…'; } catch (e) {}
 }
 function arreter() { try { reco && reco.stop(); } catch (e) {} }
@@ -318,7 +332,9 @@ function derniers() {
   $('dern').innerHTML = l.length ? '<div style="border:0;font-weight:700;color:var(--navy)">Dernières tâches dictées</div>' + l.map(x => '<div>' + esc(x.d) + ' · ' + (x.c ? '<b>' + esc(x.c) + '</b> : ' : '') + esc(x.t) + (x.p !== MOI ? ' <i>(' + esc(x.p) + ')</i>' : '') + '</div>').join('') : '';
 }
 // ----- Prêt de matériel : « Thomasset, une turbine NSK et un détartreur » -----
-let MODE = ['pret', 'fiche', 'panne', 'devis', 'instr', 'piece', 'fin', 'dsav', 'bon', 'quest'].indexOf(ls.get('dict_mode')) >= 0 ? ls.get('dict_mode') : 'tache', PRETS = null, PRE_CAB = '';
+// Appli quittée depuis moins de 30 minutes (photo, appel, mise à jour) : on retrouve son écran ; sinon, l'accueil
+addEventListener('visibilitychange', () => { if (document.hidden) ls.set('dict_vu', Date.now()); }); addEventListener('pagehide', () => ls.set('dict_vu', Date.now()));
+let MODE = Date.now() - (+ls.get('dict_vu') || 0) < 30 * 60000 && ['tache', 'pret', 'fiche', 'panne', 'devis', 'instr', 'piece', 'fin', 'dsav', 'bon', 'quest'].includes(ls.get('dict_mode')) ? ls.get('dict_mode') : 'accueil', PRETS = null, PRE_CAB = '';
 try { PRETS = JSON.parse(ls.get('dict_prets') || 'null'); } catch (e) {}
 function zonePret() {
   return '<label>Ce que vous avez dicté</label><textarea id="ptx" style="min-height:64px" placeholder="Ex. : Dr Marty, une turbine NSK et un détartreur"></textarea>' +
@@ -1949,6 +1965,7 @@ let JOUR_OUVRIR = '';
 if (JOUR_OK && new URLSearchParams(location.search).has('jour')) { MODE = 'jour'; const j = new URLSearchParams(location.search).get('jour'); JOUR_OUVRIR = /^\d{4}-\d\d-\d\d$/.test(j) ? j : ''; history.replaceState(null, '', './'); }
 if (DEVIS_OK && window.top !== window && new URLSearchParams(location.search).get('bureau') === 'materiel') { MODE = 'devis'; document.body.classList.add('bureau'); }
 if (DEVIS_URL) { MODE = 'devis'; ls.set('dict_mode', MODE); try { history.replaceState(null, '', location.pathname); } catch (e) {} }
+if (MODE === 'accueil' && history.state) history.replaceState(null, '');
 if (!TOKEN && !ls.get('ag_code')) ecranCode(); else ecranDictee(false);
 // Nouvelle version : prise tout de suite si on n'a encore rien touché, sinon proposée (les saisies en cours sont gardées sur le téléphone)
 if ('serviceWorker' in navigator) {
