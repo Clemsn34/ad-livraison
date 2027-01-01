@@ -1294,9 +1294,10 @@ function afficherDevis() {
     (PJ.recap ? blocEnvoi() : '') +
     '<div class="sec">Consommable</div>' +
     '<label class="pj-sw"><input type="checkbox" id="jconso"' + (PJ.conso ? ' checked' : '') + '>Envoyer le questionnaire consommable (1re installation) au praticien</label>' +
-    '<p style="margin:0;font-size:13px;color:var(--muted)">' + (PJ.consoEtat ? '✓ ' + esc(PJ.consoEtat) + (PJ.conso ? ' · il sera renvoyé' : '') : 'E-mail séparé, envoyé à la validation du devis. Ses réponses partent directement à Jessika.') + '</p>' +
+    '<p style="margin:0;font-size:13px;color:var(--muted)">' + (PJ.consoEtat ? '✓ ' + esc(PJ.consoEtat) + (PJ.conso ? ' · il sera renvoyé' : '') : consoSeul() ? 'Aucun matériel coché : seul le questionnaire part, sans devis. Ses réponses partent directement à Jessika.' : 'E-mail séparé, envoyé à la validation du devis. Ses réponses partent directement à Jessika.') + '</p>' +
+    (consoSeul() ? '<p class="err" id="err"></p><button class="btn" id="jgoc">✉ Envoyer le questionnaire seul</button><div id="ok"></div>' :
     '<p style="margin:0;font-size:13px;color:var(--muted)">📄 ' + (PJ.reprise && PJ.exbAvant ? 'Une nouvelle version du devis brouillon sera créée dans Extrabat à la validation.' : 'Le devis brouillon est créé dans Extrabat dès la validation.') + '</p>' +
-    '<p class="err" id="err"></p><button class="ret" id="jvoir" style="align-self:stretch;border-color:var(--gold);color:var(--navy);padding:12px;font-size:16px">👁 Voir les PDF</button><button class="btn" id="jsave">💾 Enregistrer sans envoyer</button><small style="color:var(--muted);text-align:center;margin-top:-4px">Sans e-mail ni devis Extrabat · à retrouver dans l\'Agence, Commercial, Suivi devis matériel</small><button class="ret" id="jgo" style="align-self:center;border-color:var(--navy);color:var(--navy)">' + (PJ.recap ? '👁 Voir les PDF puis envoyer' : PJ.reprise ? '✓ Valider le devis modifié' : '✓ Valider le devis') + '</button><div id="ok"></div>' +
+    '<p class="err" id="err"></p><button class="ret" id="jvoir" style="align-self:stretch;border-color:var(--gold);color:var(--navy);padding:12px;font-size:16px">👁 Voir les PDF</button><button class="btn" id="jsave">💾 Enregistrer sans envoyer</button><small style="color:var(--muted);text-align:center;margin-top:-4px">Sans e-mail ni devis Extrabat · à retrouver dans l\'Agence, Commercial, Suivi devis matériel</small><button class="ret" id="jgo" style="align-self:center;border-color:var(--navy);color:var(--navy)">' + (PJ.recap ? '👁 Voir les PDF puis envoyer' : PJ.reprise ? '✓ Valider le devis modifié' : '✓ Valider le devis') + '</button><div id="ok"></div>') +
     (PJ.salles.length || PJ.nom ? '<button class="ret" id="jraz" style="align-self:center;border-color:var(--muted);color:var(--muted)">Nouveau projet (tout effacer)</button>' : '');
   z.innerHTML = h;
   const champ = (id, cle) => { const el = $(id); el.oninput = () => { PJ[cle] = el.value; sauverPJ(); }; };
@@ -1360,9 +1361,12 @@ function afficherDevis() {
   remTotal();
   z.querySelectorAll('[data-mod]').forEach(b => b.oninput = () => { it(b.dataset.mod).note = b.value; sauverPJ(); });
   z.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { const i = it(b.dataset.q); i.qte = Math.max(1, Math.min(99, i.qte + +b.dataset.d)); sauverPJ(); afficherDevis(); });
-  $('jgo').onclick = () => PJ.recap ? apercuDevis(true) : envoyerDevis(false);
-  $('jvoir').onclick = () => apercuDevis(false);
-  $('jsave').onclick = () => envoyerDevis(true);
+  if ($('jgoc')) $('jgoc').onclick = envoyerConsoSeul;
+  else {
+    $('jgo').onclick = () => PJ.recap ? apercuDevis(true) : envoyerDevis(false);
+    $('jvoir').onclick = () => apercuDevis(false);
+    $('jsave').onclick = () => envoyerDevis(true);
+  }
   if ($('jfin')) { $('jfin').oninput = () => { PJ.finMontant = $('jfin').value; PJ.finAuto = false; sauverPJ(); majFin(); }; $('jfinon').onchange = e => { PJ.finActif = e.target.checked; sauverPJ(); }; majFin(); }
   if ($('jraz')) $('jraz').onclick = () => { if (!confirm('Effacer ce projet et en commencer un nouveau ?')) return; PJ = nouveauPJ(); sauverPJ(); afficherDevis(); };
   if ($('jliste')) $('jliste').onclick = listeDevis;
@@ -1472,6 +1476,24 @@ function majFin() {
   if (!M) { z.innerHTML = ''; return; }
   if (M < 1000 || M > 500000) { z.innerHTML = '<div>Montant hors barème (1 000 à 500 000 € TTC).</div>'; return; }
   z.innerHTML = (M < 10000 ? [36, 48, 60] : [60, 72, 84, 96]).map(m => { const l = finLoyer(F, M, m); return l ? '<div style="display:flex"><span style="flex:1">' + m + ' mois</span><b>' + eur(l) + ' TTC / mois</b></div>' : ''; }).join('');
+}
+// Case Consommable cochée sans aucun matériel : le questionnaire part seul, sans devis (Clément, 01/01/2027)
+function consoSeul() { return !!PJ.conso && !PJ.reprise && !PJ.salles.some(S => Object.values(S.items).some(i => i.on)); }
+async function envoyerConsoSeul() {
+  const mail = PJ.email.trim(), nom = (PJ.nom || PJ.cabinet).trim(), err = x => { if ($('err')) $('err').textContent = x; };
+  err('');
+  if (!nom) { err('Indiquez le praticien ou le cabinet.'); return; }
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)) { err('Indiquez l\'e-mail du praticien pour lui envoyer le questionnaire.'); return; }
+  if (!confirm('Envoyer le questionnaire consommable à ' + [PJ.prenom, nom].filter(Boolean).join(' ') + ' (' + mail + ') ?\n\nAucun devis matériel ne part.')) return;
+  const b = $('jgoc'), lib0 = b.textContent; b.disabled = true; b.textContent = 'Envoi…';
+  let r; try { r = await api('proj_conso', { praticien: { nom, prenom: PJ.prenom, tel: PJ.tel, email: mail, ville: PJ.ville }, tu: !!PJ.tu }); }
+  catch (e) { r = { message: e.message === 'code' ? 'Session expirée.' : 'Pas de réseau : vérifiez avant de renvoyer.' }; }
+  b.disabled = false; b.textContent = lib0;
+  if (!r.ok) { err(r.message || 'Questionnaire non envoyé.'); return; }
+  // Pièces ajoutées ou note écrite : gardées pour le devis à venir
+  if (PJ.salles.length || String(PJ.note || '').trim()) PJ.conso = false; else PJ = nouveauPJ();
+  sauverPJ(); afficherDevis();
+  $('ok').innerHTML = '<div class="ok">✓ Questionnaire consommable envoyé à ' + esc(mail) + ', sans devis</div>'; $('ok').scrollIntoView({ behavior: 'smooth' });
 }
 // Ce qui part au serveur, pour l'aperçu comme pour l'envoi : les mêmes données, donc les mêmes PDF
 function donneesDevis(enreg) {
