@@ -1,7 +1,7 @@
 // Coquille de l'appli gardée sur le téléphone (jamais les données ni les appels au serveur)
 // Page de l'appli : toujours la dernière version en ligne (copie gardée seulement si pas de réseau)
-const CACHE = 'ad-consommable-v93';
-const FICHIERS = ['./', 'index.html', 'logo.png', 'manifest.json', 'prets.js', '../agence/ameliorer.js', 'devis-rep.js', '../agence/recensement.js'];
+const CACHE = 'ad-consommable-v94';
+const FICHIERS = ['./', 'index.html', 'logo.png', 'manifest.json', 'prets.js', '../agence/ameliorer.js', 'devis-rep.js', '../questionnaire/envoi.js', '../agence/recensement.js'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(FICHIERS.map(f => new Request(f, { cache: 'reload' }))).catch(() => {}))); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== CACHE).map(x => caches.delete(x)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {

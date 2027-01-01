@@ -129,6 +129,8 @@ const DEVIS_OK = !D || !!D.voitTout || /^cl[ée]ment$/i.test(MOI);
 // Ma journée : ouverte aux techniciens par Clément (31/12/2026) ; les droits sont contrôlés par le serveur
 const CONSO_OUVERT = true;   // équipe consommable (Jessika, Mathylda, Sabrina) : ouvert le 31/12/2026 avec l'accord de Clément ; va avec la propriété VT_CONSO du serveur
 const JOUR_OK = DEVIS_OK || (CONSO_OUVERT && D.estAD === false && /^(jessika|mathylda|sabrina)$/i.test(MOI)) || (D.estAD !== false && /^(bruno|alexandre|matthieu|no[eë]l)$/i.test(MOI));
+// Questionnaire première installation : Clément, et l'équipe consommable dès que l'envoi est ouvert (droits contrôlés par le serveur)
+const QUEST_OK = DEVIS_OK || !!D.quest;
 const CABS = D && D.cabinets ? D.cabinets.map(c => c.nom) : [];
 async function post(body) { const r = await fetch(EXEC, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) }); return r.json(); }
 async function connecter(code) {
@@ -178,8 +180,8 @@ function decouper(txt) {
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let reco = null, ecoute = false, texteBase = '';
 function ecranDictee(auto) {
-  if ((MODE === 'devis' || MODE === 'fin' || MODE === 'bon') && !DEVIS_OK || MODE === 'jour' && !JOUR_OK) { MODE = 'tache'; ls.set('dict_mode', MODE); }
-  $('main').innerHTML = '<div class="modes' + (D && D.estAD === false ? '' : ' m5') + '"><button id="mT" class="' + (MODE === 'tache' ? 'on' : '') + '">📝 Tâche</button><button id="mP" class="' + (MODE === 'pret' ? 'on' : '') + '">🔧 Prêt</button><button id="mF" class="' + (MODE === 'fiche' ? 'on' : '') + '">🔎 Fiche client</button>' + (D && D.estAD === false ? (JOUR_OK ? '<button id="mJ" class="dsav ' + (MODE === 'jour' ? 'on' : '') + '">📅 Ma journée</button>' : '') : '<button id="mD" class="' + (MODE === 'panne' ? 'on' : '') + '">🛠 SAV</button><button id="mI" class="' + (MODE === 'instr' ? 'on' : '') + '">🔩 Instru&shy;ments</button><button id="mR" class="' + (MODE === 'piece' ? 'on' : '') + '">⚙️ Pièces</button>' + (!D || D.estAD !== false ? '<button id="mS" class="dsav ' + (MODE === 'dsav' ? 'on' : '') + '">🧾 Devis SAV</button>' : '') + (JOUR_OK ? '<button id="mJ" class="dsav ' + (MODE === 'jour' ? 'on' : '') + '">📅 Ma journée</button>' : '') + (DEVIS_OK ? '<button id="mB" class="dsav ' + (MODE === 'bon' ? 'on' : '') + '">✍️ Bon d\'intervention</button><button id="mV" class="devis ' + (MODE === 'devis' ? 'on' : '') + '">📋 Devis matériel</button><button id="mN" class="' + (MODE === 'fin' ? 'on' : '') + '">💶 Finan&shy;cement</button>' : '')) + '</div>' +
+  if ((MODE === 'devis' || MODE === 'fin' || MODE === 'bon') && !DEVIS_OK || MODE === 'jour' && !JOUR_OK || MODE === 'quest' && !QUEST_OK) { MODE = 'tache'; ls.set('dict_mode', MODE); }
+  $('main').innerHTML = '<div class="modes' + (D && D.estAD === false ? '' : ' m5') + '"><button id="mT" class="' + (MODE === 'tache' ? 'on' : '') + '">📝 Tâche</button><button id="mP" class="' + (MODE === 'pret' ? 'on' : '') + '">🔧 Prêt</button><button id="mF" class="' + (MODE === 'fiche' ? 'on' : '') + '">🔎 Fiche client</button>' + (D && D.estAD === false ? (JOUR_OK ? '<button id="mJ" class="dsav ' + (MODE === 'jour' ? 'on' : '') + '">📅 Ma journée</button>' : '') : '<button id="mD" class="' + (MODE === 'panne' ? 'on' : '') + '">🛠 SAV</button><button id="mI" class="' + (MODE === 'instr' ? 'on' : '') + '">🔩 Instru&shy;ments</button><button id="mR" class="' + (MODE === 'piece' ? 'on' : '') + '">⚙️ Pièces</button>' + (!D || D.estAD !== false ? '<button id="mS" class="dsav ' + (MODE === 'dsav' ? 'on' : '') + '">🧾 Devis SAV</button>' : '') + (JOUR_OK ? '<button id="mJ" class="dsav ' + (MODE === 'jour' ? 'on' : '') + '">📅 Ma journée</button>' : '') + (DEVIS_OK ? '<button id="mB" class="dsav ' + (MODE === 'bon' ? 'on' : '') + '">✍️ Bon d\'intervention</button><button id="mV" class="devis ' + (MODE === 'devis' ? 'on' : '') + '">📋 Devis matériel</button><button id="mN" class="' + (MODE === 'fin' ? 'on' : '') + '">💶 Finan&shy;cement</button>' : '')) + (QUEST_OK ? '<button id="mQ" class="dsav ' + (MODE === 'quest' ? 'on' : '') + '">🎒 Questionnaire 1re installation</button>' : '') + '</div>' +
     '<button class="mic' + (MODE === 'panne' || MODE === 'bon' ? ' petit' : '') + '" id="mic"aria-label="Dicter"><svg width="58" height="58" viewBox="0 0 24 24" fill="none" stroke="#E3A72F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8"/></svg></button>' +
     '<div class="etat" id="etat">' + (SR ? (MODE === 'pret' ? 'Dictez le cabinet et le matériel prêté' : MODE === 'devis' ? 'Le micro dicte la note du projet' : MODE === 'dsav' ? 'Le micro dicte l\'intervention à prévoir' : MODE === 'bon' ? 'Le micro dicte votre rapport d\'intervention' : MODE === 'instr' ? 'Le micro dicte la panne de l\'instrument' : MODE === 'piece' ? 'Le micro dicte la nature de la panne' : MODE === 'panne' ? 'Dites une pièce, un appareil ou un code erreur' : MODE === 'fiche' ? 'Dites un cabinet ou un n° de série' : 'Touchez le micro et dictez la tâche') : 'Dictez avec le micro du clavier') + '</div>' +
     (MODE === 'devis' ? '<div id="devis"></div>' : MODE === 'dsav' ? zoneDevisSav() : MODE === 'bon' ? zoneBonSav() : MODE === 'instr' ? zoneInstr() : MODE === 'piece' ? zonePiece() : MODE === 'panne' ? zonePanne() : MODE === 'fiche' ? zoneFiche() : MODE === 'pret' ? zonePret() : '<label>1. Praticien / cabinet (vide = tâche interne)</label><input id="cab" list="cabs" placeholder="Tapez le nom : Dr Marty…" autocomplete="off">' +
@@ -201,6 +203,8 @@ function ecranDictee(auto) {
   if ($('mB')) $('mB').onclick = () => { MODE = 'bon'; ls.set('dict_mode', MODE); arreter(); ecranDictee(false); };
   if ($('mN')) $('mN').onclick = () => { MODE = 'fin'; ls.set('dict_mode', MODE); arreter(); ecranDictee(false); };
   if (MODE === 'jour') { const mo = document.querySelector('#main .modes'); $('main').innerHTML = ''; $('main').appendChild(mo); mo.insertAdjacentHTML('afterend', zoneJour()); initJour(JOUR_OUVRIR); JOUR_OUVRIR = ''; return; }
+  if ($('mQ')) $('mQ').onclick = () => { MODE = 'quest'; ls.set('dict_mode', MODE); arreter(); ecranDictee(false); };
+  if (MODE === 'quest') { const mo = document.querySelector('#main .modes'); $('main').innerHTML = ''; $('main').appendChild(mo); const q = document.createElement('div'); $('main').appendChild(q); vueQuestionnaire(q); return; }
   if (MODE === 'fin') { const mo = document.querySelector('#main .modes'); $('main').innerHTML = ''; $('main').appendChild(mo); mo.insertAdjacentHTML('afterend', zoneFinCalc()); initFinCalc(); return; }
   $('mic').onclick = () => ecoute ? arreter() : demarrer();
   if (MODE === 'pret') { initPret(); if (PRE_CAB) { $('pcab').value = PRE_CAB; cabManuel = true; PRE_CAB = ''; listePret(); } return; }
@@ -306,7 +310,7 @@ function derniers() {
   $('dern').innerHTML = l.length ? '<div style="border:0;font-weight:700;color:var(--navy)">Dernières tâches dictées</div>' + l.map(x => '<div>' + esc(x.d) + ' · ' + (x.c ? '<b>' + esc(x.c) + '</b> : ' : '') + esc(x.t) + (x.p !== MOI ? ' <i>(' + esc(x.p) + ')</i>' : '') + '</div>').join('') : '';
 }
 // ----- Prêt de matériel : « Thomasset, une turbine NSK et un détartreur » -----
-let MODE = ['pret', 'fiche', 'panne', 'devis', 'instr', 'piece', 'fin', 'dsav', 'bon'].indexOf(ls.get('dict_mode')) >= 0 ? ls.get('dict_mode') : 'tache', PRETS = null, PRE_CAB = '';
+let MODE = ['pret', 'fiche', 'panne', 'devis', 'instr', 'piece', 'fin', 'dsav', 'bon', 'quest'].indexOf(ls.get('dict_mode')) >= 0 ? ls.get('dict_mode') : 'tache', PRETS = null, PRE_CAB = '';
 try { PRETS = JSON.parse(ls.get('dict_prets') || 'null'); } catch (e) {}
 function zonePret() {
   return '<label>Ce que vous avez dicté</label><textarea id="ptx" style="min-height:64px" placeholder="Ex. : Dr Marty, une turbine NSK et un détartreur"></textarea>' +
@@ -1927,6 +1931,7 @@ function bonPiece(x, w) {
 <script src="veille.js"></script>
 <script src="../agence/ameliorer.js"></script>
 <script src="../consommable/devis-rep.js"></script>
+<script src="../questionnaire/envoi.js"></script>
 <script>
 const DEVIS_URL = new URLSearchParams(location.search).get('devis');
 // « Devis matériel » ouvert dans l'Agence, sur l'ordinateur : seulement cet écran, sans le bandeau ni les autres boutons
