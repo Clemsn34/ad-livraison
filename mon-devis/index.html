@@ -60,7 +60,7 @@ async function api(d) {
 }
 function devis(d) {
   return '<div class="card"><p><b>Devis ' + esc(d.n) + '</b> du ' + esc(d.date) + '<br>' + esc(d.cabinet) + '</p><p>' + d.appareils.map(a => '<b>' + esc(a) + '</b>').join('<br>') + '<br>' + esc(d.description).replace(/\n/g, '<br>') + '</p>' +
-    d.lignes.map(l => '<div class="l"><span>' + (l.q > 1 ? l.q + ' × ' : '') + esc(l.lib) + (l.pour ? '<br><small>pour ' + esc(l.pour) + '</small>' : '') + '</span><b>' + (l.offert ? 'OFFERT' : eur(l.ttc)) + '</b></div>').join('') + '<div class="tot">' + eur(d.ttc) + ' TTC</div></div>' +
+    d.lignes.map(l => '<div class="l"><span>' + (l.q > 1 ? l.q + ' × ' : '') + esc(l.lib) + (l.pour ? '<br><small>pour ' + esc(l.pour) + '</small>' : '') + (l.detail ? '<small style="display:block;white-space:pre-line;margin-top:6px;line-height:1.45">' + esc(l.detail) + '</small>' : '') + '</span><b>' + (l.offert ? 'OFFERT' : eur(l.ttc)) + '</b></div>').join('') + '<div class="tot">' + eur(d.ttc) + ' TTC</div></div>' +
     (d.pdf ? '<button class="clair" id="pdf">Voir le devis en PDF</button><p class="ko" id="e2" style="margin:0"></p>' : '');
 }
 let veille = null;
