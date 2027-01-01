@@ -59,23 +59,25 @@
        en écrivant à <a id="mail" href="mailto:consommable@alternativedentaire.fr">consommable@alternativedentaire.fr</a>.
        Vous pouvez aussi saisir la CNIL (<a href="https://www.cnil.fr" target="_blank">cnil.fr</a>).</p>
   </div>
-  <p class="muted" style="margin-top:20px">Dernière mise à jour : novembre 2026.</p>
+  <p class="muted" style="margin-top:20px">Dernière mise à jour : janvier 2027.</p>
 </main>
 <script>
   // Informations de l'éditeur (les lignes vides ne s'affichent pas)
   var EDITEUR = {
     nom: 'Alternative Dentaire Consommable',
-    forme: '',          // ex. SAS au capital de … €
-    siret: '',          // ex. SIRET 123 456 789 00012
-    adresse: 'Showroom de Lavérune (Montpellier), 34880 Lavérune',
-    directeur: '',      // directeur de la publication
+    forme: 'SASU au capital de 2 000 €',
+    siret: 'SIRET : 848 155 412 00036',
+    tva: 'TVA intracommunautaire : FR78 848155412',
+    rcs: 'RCS Montpellier 848 155 412',
+    adresse: '10 rue de la Prade, 34880 Lavérune',
+    directeur: 'Jessika Nolka', // directrice de la publication
     telephone: '04 69 960 360',
     email: 'consommable@alternativedentaire.fr'
   };
   document.getElementById('editeur').innerHTML = [
     '<b>' + EDITEUR.nom + '</b>' + (EDITEUR.forme ? ', ' + EDITEUR.forme : ''),
-    EDITEUR.siret, EDITEUR.adresse,
-    EDITEUR.directeur ? 'Directeur de la publication : ' + EDITEUR.directeur : '',
+    EDITEUR.siret, EDITEUR.rcs, EDITEUR.tva, EDITEUR.adresse,
+    EDITEUR.directeur ? 'Directrice de la publication : ' + EDITEUR.directeur : '',
     'Téléphone : ' + EDITEUR.telephone, 'E-mail : ' + EDITEUR.email
   ].filter(Boolean).join('<br>');
 </script>
