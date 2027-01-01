@@ -323,7 +323,7 @@
   };
   let FICHE = new URLSearchParams(location.search).get('f') || '', FICHE_VUE = '', FICHE_LU = false, FICHE_ERR = false, VIS = {}, DATE_LIEN = new URLSearchParams(location.search).get('d') || '';
   // D'où vient la personne (?src=) : repris dans le récap de l'Agence
-  const ORIGINES = { pc: 'PC du cabinet', qr: 'QR code', insta: 'Instagram', mail: 'E-mail' }, ORIGINE = ORIGINES[new URLSearchParams(location.search).get('src')] || 'Page d\'inscription';
+  const ORIGINES = { pc: 'PC du cabinet', qr: 'QR code', insta: 'Instagram', fb: 'Facebook', linkedin: 'LinkedIn', sms: 'SMS', mail: 'E-mail' }, ORIGINE = ORIGINES[new URLSearchParams(location.search).get('src')] || 'Page d\'inscription';
   let evs = [], tous = [], passes = [], choix = -1, profil = '';
   // Omnipratique, implantologie et orthodontie se cumulent (un praticien peut cocher les trois)
   const CUMUL = ['omni', 'implanto', 'ortho'];
