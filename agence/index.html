@@ -776,7 +776,7 @@ function reduirePhotoBrute(file) {
         debuts.push({ p, marque: m[2], art });
       } else debuts.push({ p, marque: m[2] });
     }
-    const CAT = [[/scialytique|éclairage|eclairage|plafonnier|lampe op|maia/i, 'Éclairage / scialytique'], [/fauteuil|unit\b|table dentaire|linda|eurus|flex/i, 'Fauteuil / unit'],
+    const CAT = [[/^(\S+ ){0,2}(:\s*)?(ordinateur|serveur|onduleur|téléviseur|moniteur|écran(?! (tactile|à mémoire|soudé|full hd sur)))(?=\s|$)/i, 'Informatique'], [/scialytique|éclairage|eclairage|plafonnier|lampe op|maia/i, 'Éclairage / scialytique'], [/fauteuil|unit\b|table dentaire|linda|eurus|flex/i, 'Fauteuil / unit'],
       [/cône|cone beam|panoramique|pano\b|cbct|pax-? ?i/i, 'Panoramique / cône beam'], [/capteur|rvg|radio|rétro|retro|générateur|phot|vistascan mini nano/i, 'Radio intra-orale / capteur'],
       [/scanner|empreinte|cfao|fraiseuse|imprimante 3d/i, 'Scanner intra-oral / CFAO'], [/autoclave|thermo|stérilis|sterilis|soudeuse|déminéral|deminéral|lavage/i, 'Stérilisation (autoclave, thermodésinfecteur)'],
       [/compresseur|aspiration|séparateur|amalgame/i, 'Compresseur / aspiration'], [/turbine|contre-angle|micromoteur|moteur|pièce à main|détartreur|detartreur/i, 'Instruments rotatifs (turbine, contre-angle, moteur)'],
