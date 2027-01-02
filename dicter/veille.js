@@ -58,7 +58,8 @@ async function vjSuite() {
   if (vjAv || !vjR) return; vjAv = true; const l = [vjR.pour, ...(vjR.techs || [])].filter((p, i, t) => t.indexOf(p) === i);
   try { for (const p of l) { const t = Date.now(); if (t - (vjTout[p] || 0) < 10 * 60000) continue; const r = await api('vt_jours', { pour: p }); if (!r.ok) break; vjTout[p] = t; if (r.jours.length) vjRanger(r.jours, t); } } catch (e) {} vjAv = false;
 }
-const VJ_OUTILS = ['Caisse d\'installation', 'Échelle', 'Perfo', 'Scie circulaire', 'Scellement chimique', 'Laser'];
+// Même liste dans widget/version.json (lue par le widget)
+const VJ_OUTILS = ['Caisse d\'installation', 'Diable', 'Échelle', 'Perfo', 'Scie circulaire', 'Scellement chimique', 'Laser'];
 const vjH = h => h.replace(/^0/, '').replace(':', ' h ').replace(/ h 00$/, ' h');
 function vjMontrer() {
   const r = vjR, d = new Date(r.jour + 'T12:00:00'), moi = r.adresse !== undefined, sien = moi || r.conso === 1, chef = r.moi === 'Clément', qui = p => p.pris ? (p.pris === r.moi ? '✓ pris par vous' : '✓ pris par ' + p.pris) : '', bs = 'style="border-color:var(--navy);color:var(--navy)"', u = r.rdv[0];
